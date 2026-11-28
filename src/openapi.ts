@@ -22,13 +22,63 @@ export function openApiDocument(): Record<string, unknown> {
         get: {
           operationId: 'listTokens',
           summary: 'List commodity-token readings',
-          description: 'XRPL is the default. ledger=solana, stellar, or all selects the other public readings. status on XRPL rows is the legacy worst raw check, not a rating.',
+          description: 'XRPL is the default. ledger=solana, stellar, or all selects the other public readings. status on XRPL rows is the legacy worst raw check, not a rating. marketActivity is that ledger\'s 7-day volume, with method, source, and asOf. ledger=all returns marketActivity.xrpl, marketActivity.solana, and marketActivity.stellar. Those totals are not added together. Stellar token rows include claimableBalances (count and amount held). A missing read is not measured, not zero.',
           parameters: [{
             name: 'ledger', in: 'query', required: false,
             schema: { type: 'string', enum: ['xrpl', 'solana', 'stellar', 'all'] },
           }],
           responses: {
-            '200': json({ type: 'object', additionalProperties: true }, 'Token readings. Fields vary by ledger.'),
+            '200': json({
+              type: 'object',
+              additionalProperties: true,
+              properties: {
+                ledger: { type: 'string' },
+                marketActivity: {
+                  description: 'One ledger, or xrpl/solana/stellar when ledger=all. No combined cross-chain total.',
+                  type: 'object',
+                  additionalProperties: true,
+                  properties: {
+                    ledger: { type: 'string', enum: ['xrpl', 'solana', 'stellar'] },
+                    windowDays: { type: 'integer' },
+                    usdTotal: { type: ['number', 'null'], description: 'Null when not measured. Not a sum across ledgers.' },
+                    volumeUsd: { type: ['number', 'null'] },
+                    measured: { type: 'boolean' },
+                    method: { type: 'string' },
+                    source: { type: 'string', description: 'xrplmeta-exchanges, geckoterminal, or horizon-trade-aggregations.' },
+                    asOf: { type: ['string', 'null'] },
+                    label: { type: 'string', description: 'Not measured, Measured zero, or No market / 0 issued.' },
+                  },
+                },
+                tokens: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    additionalProperties: true,
+                    properties: {
+                      id: { type: 'string' },
+                      ledger: { type: 'string' },
+                      marketActivity: { type: 'object', additionalProperties: true },
+                      claimableBalances: {
+                        description: 'Stellar classic assets only. Claimable balances lock tokens for a named recipient, optionally with time conditions.',
+                        type: 'object',
+                        additionalProperties: true,
+                        properties: {
+                          explanation: { type: 'string' },
+                          measured: { type: 'boolean' },
+                          count: { type: ['integer', 'null'] },
+                          amount: { type: ['number', 'null'] },
+                          label: { type: 'string' },
+                          source: { type: 'string' },
+                          method: { type: 'string' },
+                          asOf: { type: ['string', 'null'] },
+                          authClawbackEnabled: { type: 'boolean', description: 'Present only when the issuer flag was already read.' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            }, 'Token readings. Fields vary by ledger. Volumes are per ledger.'),
             '400': json({ type: 'object', properties: { error: { type: 'string' } } }, 'Unknown ledger query.'),
             '503': json({ type: 'object', properties: { error: { type: 'string' } } }, 'XRPL snapshot is not loaded yet.'),
           },

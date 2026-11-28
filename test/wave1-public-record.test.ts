@@ -129,7 +129,7 @@ test('MCP tool results carry the reading, the canonical URL, and the disclaimer'
     listTokens: () => ({ tokens: [] }), tokenReading: () => null, escrow: async () => ({ rows: [] }),
   });
   const names = ((listed.body as { result: { tools: { name: string }[] } }).result.tools).map(tool => tool.name);
-  assert.deepEqual(names, ['list_commodity_tokens', 'get_token_reading', 'get_attestation_freshness', 'get_xrpl_escrow_readiness']);
+  assert.deepEqual(names, ['list_commodity_tokens', 'get_token_reading', 'get_attestation_freshness', 'get_xrpl_escrow_readiness', 'get_stellar_claimable_balances']);
   const called = await handleMcpMessage({
     jsonrpc: '2.0', id: 3, method: 'tools/call',
     params: { name: 'get_attestation_freshness', arguments: { tokenId: 'solana-paxg' } },
@@ -191,7 +191,7 @@ test('pages, sitemap, llms, OpenAPI, and MCP stay issuer-neutral', async () => {
     assert.match(pax.html, /Public attestation: Yes \(dated\)/);
     assert.match(pax.html, /Live PoR feed: No/);
     assert.match(pax.html, /External explorer: <a[^>]+>Solscan<\/a>/);
-    assert.match(pax.html, /Trust line locking \(XLS-85\): Not available on this ledger/);
+    assert.equal(/Trust line locking \(XLS-85\)/.test(pax.html), false);
     assert.match(pax.html, /History building/);
     assert.match(pax.html, /has not audited any vault/);
     assert.match(pax.html, /Issuer report/);

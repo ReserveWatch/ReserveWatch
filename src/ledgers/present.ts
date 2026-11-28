@@ -1,6 +1,7 @@
 // Maps a Solana or Stellar ChainReading onto the XRPL comparison model
 // (market / controls / identity). Does not invent an OK / WARN / CRITICAL
-// overall, an xrp-ledger.toml result, an AMM table, or 7-day DEX volume.
+// overall, an xrp-ledger.toml result, or an AMM table. 7-day volume is a
+// separate labeled figure passed in by the caller. A missing figure is not measured.
 
 import { PEG_CRIT_PCT, PEG_WARN_PCT } from '../monitor.js';
 import { presentationFromParts, type PresentItem, type Presentation } from '../presentation.js';
@@ -97,7 +98,7 @@ function marketItems(row: ChainReading, dev: number | null, graded: ChainCheck['
   }
 
   if (dev == null || row.pricePerOz == null) {
-    items.push(gap('chain-price-none', 'No quoted price', 'No quoted price was read. Absence of a price is not a peg break. 7-day DEX volume is not available on this ledger.'));
+    items.push(gap('chain-price-none', 'No quoted price', 'No quoted price was read. Absence of a price is not a peg break.'));
   } else if (graded === 'na') {
     items.push(gap('chain-price-thin', 'Thin-market price', `About ${fmtNum(row.pricePerOz)} USD per troy oz (${pct(dev)} vs spot). The quote is too thin to grade, or spot was not read with it. That raw figure is not a broken peg.`));
   } else if (graded === 'critical') {
@@ -186,13 +187,13 @@ function identityItems(row: ChainReading): PresentItem[] {
   return items;
 }
 
-function figures(row: ChainReading): string {
+function figures(row: ChainReading, volumeLine: string): string {
   const parts: string[] = [];
   if (row.supply === 0 && row.ledger === 'stellar') parts.push('0 issued on Stellar.');
   else if (row.supply != null) parts.push(`${fmtNum(row.supply)} ${row.displayCode}, about ${fmtNum(troyOz(row.supply, row.gramsPerToken))} troy oz. This count is tokens, not a vault check.`);
   else parts.push('Supply was not read this run.');
   parts.push(row.pegNote || 'Price vs spot is not available.');
-  parts.push('7-day DEX volume is not available on this ledger.');
+  parts.push(volumeLine);
   parts.push('AMM pools are not available on this ledger.');
   return parts.join(' ');
 }
@@ -204,14 +205,14 @@ export function chainSupplyFace(row: ChainReading): { primary: string; unit: str
 }
 
 /** Classify one Solana or Stellar reading for the same cards and token panels as XRPL. */
-export function presentFromChain(row: ChainReading): ChainPresented {
+export function presentFromChain(row: ChainReading, volumeLine = '7-day volume not measured.'): ChainPresented {
   const dev = deviation(row);
   const graded = pegResult(row);
   const reliable = graded === 'ok' || graded === 'warn' || graded === 'critical';
   const presentation = presentationFromParts({
     legacyOverall: null,
     legacyNote: CHAIN_LEGACY_NOTE,
-    marketFigures: figures(row),
+    marketFigures: figures(row, volumeLine),
     market: marketItems(row, dev, graded),
     controls: controlItems(row),
     identity: identityItems(row),
