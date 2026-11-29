@@ -14,13 +14,16 @@ import { LEARN_GUIDES, CLAWBACK_FAQ, type LearnGuide, type LearnCtx } from './co
 import { seoHead, robotsTxt, sitemapXml, llmsTxt, orgLd, orgRef, websiteLd, datasetLd, breadcrumbLd, faqPageLd, tokenThingLd, snapshotsDatasetLd, classPublicPath, DEFAULT_DESCRIPTION, TAGLINE, SITE_URL, OG_IMAGE_PATH, type SeoMeta } from './seo.js';
 import { presentFromReport, PRESENTATION_MODEL, type PresentItem, type PresentTone } from './presentation.js';
 import { renderCardShell, renderDetailLead, renderHomeCard, renderLeadShell } from './face.js';
-import { activityPlain, industryTotal, isoWeek, loadActivities, pctLabel, rememberWeek, unknownActivity, type VolumeWeek } from './volume.js';
+import { activityPlain, industryTotal, isoWeek, loadActivities, pctLabel, rememberWeek, unknownActivity, VOLUME_METHOD, VOLUME_SOURCE, type VolumeWeek } from './volume.js';
 import { stateAnswer, summarizeState, type StateToken } from './state.js';
 import { badgeEmbed, badgeSvg } from './badge.js';
 import { clipAtWord, dayNeighbors, describeHeadlines, latestNews, loadNews, newsAnchor, newsByLedger, newsByTag, newsDayTitle, newsDays, newsItemPath, newsLongDay, newsMonDay, newsMonths, newsRss, newsTagTitle, newsWeek, newsWeekTitle, NEWS_ARCHIVE_TITLE, NEWS_INDEX_TITLE, NEWS_LEDGERS, NEWS_TAGS, snapshotPath, weekItems, type NewsFile, type NewsItem, type NewsLedger, type NewsTag } from './content/news.js';
 import { CHAIN_TOKENS, chainTokenById, chainTokensByClass } from './ledgers/registry.js';
 import { readChainLedgers, SOLANA_ENDPOINT, HORIZON_ENDPOINT, SOROBAN_ENDPOINT, type ChainReading } from './ledgers/read.js';
 import { placeholderChainReading, presentFromChain } from './ledgers/present.js';
+import { CLAIMABLE_EXPLANATION, SOLANA_VOLUME_METHOD, STELLAR_VOLUME_METHOD, separateLedgers, type LedgerMarketActivity, type TokenMarketActivity } from './ledgers/markets.js';
+import { claimableFor, claimableList, refreshChainMarkets, solanaActivity, solanaLedgerActivity, stellarActivity, stellarLedgerActivity, type ChainMarketFact } from './ledgers/market-cache.js';
+import type { ClaimableReading } from './ledgers/stellar-markets.js';
 import { fmtNum, troyOz } from './ledgers/parse.js';
 import { eventsRss, historySection, readEvents, readingFromChain, readingFromXrpl, recordHistory, supplyThreshold, tokenHistory } from './history.js';
 import { ATTESTATION_CHECKED, ATTESTATION_DISCLAIMER, presentAttestation, presentAttestations, PUBLIC_RECORD_DISCLAIMER } from './content/attestations.js';
@@ -80,6 +83,7 @@ async function refresh() {
   try { chainReadings = await readChainLedgers(); freshChain = chainReadings; }
   catch (e) { console.error('[ledgers] read failed', e); }
   finally { running = false; }
+  void refreshChainMarkets(chainMarketFacts(), false).catch(e => console.error('[markets] read failed', e));
   try { rlusdLock = await readAllowTrustLineLocking(RLUSD_ISSUER); }
   catch { rlusdLock = { value: null, error: 'RPC unavailable' }; }
   try {
@@ -244,6 +248,8 @@ footer nav a{font-weight:650;text-decoration:none}
 .fail{color:var(--rw-critical)}
 .activity{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 28px;margin:4px 0 22px}
 .activity h2{font-family:var(--sans);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--rw-gold-ink);margin:0;width:100%;font-weight:750}
+.activity-ledgers{display:flex;flex-direction:column;gap:18px;width:100%}
+.activity-ledgers h3{margin:0;font-family:var(--sans);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--rw-gold-ink);font-weight:750}
 .activity-total{margin:0;font-family:var(--serif);font-size:clamp(1.8rem,3vw,2.4rem);line-height:1.05;color:var(--rw-navy);font-weight:500}
 .activity-total span,.chg{display:block;font-family:var(--sans);font-size:.95rem;color:var(--rw-muted);font-weight:450;margin-top:4px}
 .volume{margin:8px 0 0;font-size:.98rem;color:var(--rw-navy)}
@@ -328,10 +334,46 @@ function viewOf(t: TokenReport) {
   return presentFromReport(t);
 }
 
-function marketActivityHtml(note = ''): string {
+function chainMarketFacts(): ChainMarketFact[] {
+  return CHAIN_TOKENS.map(token => {
+    const live = chainReadings.find(row => row.id === token.id);
+    return { id: token.id, supply: live?.supply ?? null, clawback: live?.clawback ?? null };
+  });
+}
+function tokenActivity(id: string, ledger: 'solana' | 'stellar'): TokenMarketActivity {
+  return ledger === 'solana' ? solanaActivity(id) : stellarActivity(id);
+}
+function volumeFiguresLine(row: TokenMarketActivity): string {
+  if (!row.measured || row.volumeUsd == null) return '7-day volume not measured.';
+  if (row.label === 'No market / 0 issued') return 'No market / 0 issued. This is a measured zero, not a missing read.';
+  if (row.volumeUsd === 0) return '7-day volume $0. Measured zero.';
+  const digits = row.volumeUsd >= 100 ? 0 : 2;
+  return `7-day volume ${usd(row.volumeUsd, digits)}.`;
+}
+function ledgerVolumeText(m: LedgerMarketActivity): string {
+  if (!m.measured || m.usdTotal == null) return '7-day volume not measured.';
+  if (m.label === 'No market / 0 issued') return 'No market / 0 issued. This is a measured zero, not a missing read.';
+  const digits = m.usdTotal >= 100 ? 0 : 2;
+  const figure = m.usdTotal === 0 ? '$0. Measured zero.' : usd(m.usdTotal, digits);
+  const extra = m.tokensUnknown ? ` ${m.tokensUnknown} not measured, left out of this figure.` : '';
+  return `${figure} Rolling 7-day volume.${extra}`;
+}
+function chainVolumeBlock(ledger: 'solana' | 'stellar', heading: 'h2' | 'h3'): string {
+  const m = ledger === 'solana' ? solanaLedgerActivity() : stellarLedgerActivity();
+  const name = ledger === 'solana' ? 'Solana' : 'Stellar';
+  const method = ledger === 'solana' ? SOLANA_VOLUME_METHOD : STELLAR_VOLUME_METHOD;
+  const title = heading === 'h2' ? `<h2>Market activity · ${name}</h2>` : `<h3>${name}</h3>`;
+  const when = m.asOf ? `<p class="chg">As of ${esc(m.asOf)}</p>` : '';
+  return `<div data-ledger="${ledger}" data-volume-scope="ledger">${title}<p class="volume">${esc(ledgerVolumeText(m))}</p><p>${esc(method)}</p>${when}</div>`;
+}
+function marketActivityHtml(): string {
   const m = snap?.marketActivity;
-  const preface = note ? `<p class="volume">${esc(note)}</p>` : '';
-  if (!m || m.usdTotal == null) return `<section class="activity" aria-label="Market activity"><h2>Market activity</h2>${preface}<p class="volume">7-day volume not measured.</p></section>`;
+  const inner = !m || m.usdTotal == null
+    ? '<p class="volume">7-day volume not measured.</p>'
+    : xrplVolumeInner(m);
+  return `<section class="activity" data-ledger="xrpl" data-volume-scope="ledger" aria-label="Market activity"><h2>Market activity · XRP Ledger</h2>${inner}</section>`;
+}
+function xrplVolumeInner(m: NonNullable<Snapshot['marketActivity']>): string {
   const change = m.direction === 'down' && m.changePct != null ? `Down ${pctLabel(m.changePct)}% vs the prior 7 days`
     : m.direction === 'up' && m.changePct != null ? `Up ${pctLabel(m.changePct)}% vs the prior 7 days`
     : m.direction === 'flat' ? 'About the same as the prior 7 days'
@@ -348,7 +390,7 @@ function marketActivityHtml(note = ''): string {
     m.tokensUnpriced ? `${m.tokensUnpriced} traded with no USD price` : '',
     m.changeExcluded ? `${m.changeExcluded} left out of the comparison` : '',
   ].filter(Boolean).join(' · ');
-  return `<section class="activity" aria-label="Market activity"><div><h2>Market activity</h2>${preface}<p class="activity-total">${usd(m.usdTotal, 0)} <span>rolling 7-day volume${extra ? ` · ${esc(extra)}` : ''}</span></p><p class="chg">${esc(change)}</p></div>${spark}<details class="fold"><summary>How volume is measured</summary><div class="fold-body"><p>${esc(m.method)}</p><p>${esc(m.historyNote)}</p></div></details></section>`;
+  return `<div><p class="activity-total">${usd(m.usdTotal, 0)} <span>rolling 7-day volume${extra ? ` · ${esc(extra)}` : ''}</span></p><p class="chg">${esc(change)}</p></div>${spark}<details class="fold"><summary>How volume is measured</summary><div class="fold-body"><p>${esc(m.method)}</p><p>${esc(m.historyNote)}</p></div></details>`;
 }
 
 type LedgerTab = 'xrpl' | 'solana' | 'stellar' | 'all';
@@ -417,7 +459,7 @@ function ledgerBoard(which: LedgerTab): string {
   )).join('');
   const chain = which === 'xrpl' ? '' : CHAIN_TOKENS.filter(token => which === 'all' || token.ledger === which).map(token => {
     const row = chainReadings.find(item => item.id === token.id) ?? placeholderChainReading(token);
-    const view = presentFromChain(row);
+    const view = presentFromChain(row, volumeFiguresLine(tokenActivity(token.id, token.ledger)));
     return renderCardShell({
       tokenHref: `/token/${token.id}`,
       name: token.name,
@@ -473,9 +515,13 @@ ${extra}</div></details>`;
 }
 function activitySection(which: LedgerTab): string {
   if (which === 'xrpl') return marketActivityHtml();
-  if (which === 'all') return marketActivityHtml('The figure below is the XRP Ledger. Solana and Stellar 7-day volume is not available on this ledger.');
-  const name = which === 'solana' ? 'Solana' : 'Stellar';
-  return `<section class="activity" aria-label="Market activity"><h2>Market activity</h2><p class="volume">Not available on this ledger. 7-day DEX volume is an XRP Ledger reading. ReserveWatch does not publish a ${name} volume.</p></section>`;
+  if (which === 'solana' || which === 'stellar') {
+    return `<section class="activity" aria-label="Market activity">${chainVolumeBlock(which, 'h2')}</section>`;
+  }
+  const xrpl = snap?.marketActivity && snap.marketActivity.usdTotal != null
+    ? `<div data-ledger="xrpl" data-volume-scope="ledger"><h3>XRP Ledger</h3>${xrplVolumeInner(snap.marketActivity)}</div>`
+    : `<div data-ledger="xrpl" data-volume-scope="ledger"><h3>XRP Ledger</h3><p class="volume">7-day volume not measured.</p></div>`;
+  return `<section class="activity" aria-label="Market activity"><h2>Market activity</h2><p class="volume">Each ledger is shown on its own. These figures are not added together.</p><div class="activity-ledgers">${xrpl}${chainVolumeBlock('solana', 'h3')}${chainVolumeBlock('stellar', 'h3')}</div></section>`;
 }
 function ledgerNewsSection(which: Exclude<LedgerTab, 'xrpl'>): string {
   const items = which === 'all'
@@ -529,10 +575,11 @@ function ledgerAnswer(which: Exclude<LedgerTab, 'xrpl'>): string {
   const day = (which === 'all' ? (snap?.updatedAt || clock.when) : clock.when).slice(0, 10);
   const when = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : 'the latest reading';
   if (which === 'all') {
-    return `As of ${when}, ReserveWatch listed ${rows.length} commodity tokens on XRPL, Solana, and Stellar. The 7-day volume section is the XRP Ledger reading. Solana and Stellar volume is not available on this ledger. The legacy OK, WARN, and CRITICAL overall is on XRPL cards only. It is not a buy or sell rating and not proof of reserves.`;
+    return `As of ${when}, ReserveWatch listed ${rows.length} commodity tokens on XRPL, Solana, and Stellar. 7-day volume is shown separately for each ledger and those figures are not added together. The legacy OK, WARN, and CRITICAL overall is on XRPL cards only. It is not a buy or sell rating and not proof of reserves.`;
   }
   const name = which === 'solana' ? 'Solana' : 'Stellar';
-  return `As of ${when}, ReserveWatch listed ${rows.length} commodity tokens on ${name}. 7-day DEX volume is not available on this ledger. The legacy OK, WARN, and CRITICAL overall is not available on this ledger. This is not a buy or sell rating and not proof of reserves.`;
+  const volume = which === 'solana' ? SOLANA_VOLUME_METHOD : STELLAR_VOLUME_METHOD;
+  return `As of ${when}, ReserveWatch listed ${rows.length} commodity tokens on ${name}. ${volume} The legacy OK, WARN, and CRITICAL overall is not available on this ledger. This is not a buy or sell rating and not proof of reserves.`;
 }
 function escrowSection(): string {
   const flags = (snap?.tokens ?? []).map(token => ({
@@ -543,6 +590,40 @@ function escrowSection(): string {
   }));
   const rlusd = rlusdEscrowRow(rlusdLock?.value ?? null, rlusdLock?.error || 'Not read this run');
   return escrowTableHtml([...commodityEscrowRows(flags), rlusd]);
+}
+function claimableAmount(row: ClaimableReading, code: string): string {
+  if (!row.measured || row.count == null || row.amount == null) return 'Not measured';
+  if (row.label === 'Measured zero' || (row.count === 0 && row.amount === 0)) return 'Measured zero';
+  const amount = row.amount.toLocaleString('en-US', { maximumFractionDigits: 7 });
+  return `${row.count.toLocaleString('en-US')} open · ${amount} ${code} held`;
+}
+function claimableSection(): string {
+  const rows = CHAIN_TOKENS.filter(token => token.ledger === 'stellar').map(token => {
+    const reading = claimableFor(token.id);
+    const claw = reading.authClawbackEnabled === true
+      ? ' Issuer flag auth_clawback_enabled was enabled in this reading.'
+      : reading.authClawbackEnabled === false
+        ? ' Issuer flag auth_clawback_enabled was not enabled in this reading.'
+        : '';
+    return `<tr><td><a href="/token/${esc(token.id)}">${esc(token.name)}</a></td><td>${esc(claimableAmount(reading, token.displayCode))}</td><td>${esc(reading.note)}${esc(claw)}</td></tr>`;
+  }).join('');
+  return `<section id="claimable-balances" aria-label="Claimable balances (Stellar)"><h2>Claimable balances (Stellar)</h2>
+<p class="answer">${esc(CLAIMABLE_EXPLANATION)}</p>
+<div class="table-wrap"><table><tr><th>Token</th><th>Open claimable balances</th><th>Note</th></tr>${rows}</table></div></section>`;
+}
+function claimableTokenSection(tokenId: string, code: string, clawback: boolean | null): string {
+  const reading = claimableFor(tokenId);
+  const shown = clawback === true || clawback === false ? clawback : reading.authClawbackEnabled;
+  const claw = shown === true
+    ? '<p>The issuer flag auth_clawback_enabled was enabled in this reading.</p>'
+    : shown === false
+      ? '<p>The issuer flag auth_clawback_enabled was not enabled in this reading.</p>'
+      : '';
+  return `<section id="claimable-balances" aria-label="Claimable balances (Stellar)"><h2>Claimable balances (Stellar)</h2>
+<p>${esc(CLAIMABLE_EXPLANATION)}</p>
+<p>${esc(claimableAmount(reading, code))}.</p>
+${claw}
+<p class="meter-cap">${esc(reading.note)}</p></section>`;
 }
 function xrplCite(t: TokenReport): [string, string] {
   const day = (t.updatedAt || new Date().toISOString()).slice(0, 10);
@@ -557,17 +638,17 @@ function xrplCite(t: TokenReport): [string, string] {
 }
 function listPage() {
   return page({
-    title: 'On-chain reserve health · ReserveWatch',
+    title: 'ReserveWatch · Tokenized commodity reserve health',
     description: DEFAULT_DESCRIPTION, path: '/', refresh: true,
     jsonLd: [orgLd(CONTACT_EMAIL), websiteLd(), datasetLd(snap?.updatedAt)],
     body: `<div class="mast"><h1>${esc(TAGLINE)}</h1>
 <p class="lede">Public readings for tokenized assets. XRPL is the default view. Solana and Stellar are the other tabs. Not a buy or sell list.</p>
+${header()}
+${escrowSection()}
 ${ledgerSwitch('xrpl', ledgerBoard('xrpl'))}
 ${homeAnswer()}
-${header()}
 ${legendRow()}
-${labelsFold('xrpl')}
-${escrowSection()}</div>
+${labelsFold('xrpl')}</div>
 ${classStrip('xrpl')}
 ${activitySection('xrpl')}
 ${latestNewsHtml()}
@@ -950,7 +1031,8 @@ const METHODOLOGY = () => `
 <p>The home page defaults to the XRP Ledger. Solana and Stellar are separate readings. A failed read on one ledger does not change the others.</p>
 <p><b>Solana.</b> Supply and mint or freeze authority come from a public Solana RPC (<code>getTokenSupply</code> and <code>getAccountInfo</code>). Holder count is not available on this ledger yet when the public endpoint does not return it. That gap is not a penalty. A mint or freeze authority is an issuer control, the same kind of fact as an XRPL flag. It is not an event.</p>
 <p><b>Stellar.</b> A classic asset is read from Horizon: supply, trustlines, and the issuer flags AUTH_REQUIRED, AUTHORIZATION_REVOCABLE, and CLAWBACK. A SEP-41 contract supply is a Soroban <code>total_supply</code> call. Published contract controls, such as a blocklist, forced transfer, and named roles, are shown as issuer features. They are not an event. Trustlines are accounts, not proof of metal.</p>
-<p><b>Price vs spot</b> uses a public quote when the endpoint returns one. A thin quote is shown and is not graded. 7-day DEX volume and AMM pool tables are not available on these ledgers. Bridged tokens are labeled bridged. None of these readings is a vault check, an audit, or a reason to buy or sell.</p>`;
+<p><b>Price vs spot</b> uses a public quote when the endpoint returns one. A thin quote is shown and is not graded. AMM pool tables are not published for these ledgers. 7-day volume is a separate labeled figure for each ledger: Solana sums GeckoTerminal daily USD OHLCV for Circle USDC, Tether USDT, and wrapped SOL pools, and leaves out gold-versus-gold pools. Stellar sums Horizon SDEX trade aggregations against USD stables. Aqua volume is not included. A classic asset with 0 issued is labeled "No market / 0 issued". Those totals are not added to the XRP Ledger total or to each other. A missing read is not measured, not zero. Bridged tokens are labeled bridged. None of these readings is a vault check, an audit, or a reason to buy or sell.</p>
+<p>Claimable balances are Stellar's built-in way to lock tokens for a named recipient, optionally with time conditions. ReserveWatch counts open claimable balances and the amount held for each classic Stellar asset. That is not XRPL trust-line locking. Solana has no such line on these pages.</p>`;
 
 const ABOUT = () => `
 <p><b>${SITE_NAME}. ${TAGLINE}.</b> It reads public XRPL, Solana and Stellar data for tokenized commodities — on the XRP Ledger today ${trackedClassList()} — and compares issuer controls, liquidity, and public verification. The legacy OK / WARN / CRITICAL overall is still published, separately, as the worst raw check.</p>
@@ -1415,7 +1497,7 @@ function commodityPage(c: ClassPage) {
   const classFaqs = defs.length ? [
     { q: `Which ${meta.name} tokens does ReserveWatch track on the XRP Ledger?`, a: `As of the latest reading, the tracked ${meta.name} tokens are ${names}. Each has its own page with issuer controls, liquidity, and, where a price can be read, 7-day volume.` },
     { q: `Does an XRPL ${meta.name} token prove the commodity is in a vault?`, a: `No. On-ledger supply counts tokens. It does not show that a physical commodity exists. ReserveWatch does not audit vaults, and a measured reading is not a buy or sell rating.` },
-    ...(c.slug === 'gold' ? [{ q: 'Which gold commodity tokens does ReserveWatch track on Solana and Stellar?', a: `Solana: ${chainList('solana')}. Stellar: ${chainList('stellar')}. Each page shows public supply and issuer controls. 7-day DEX volume, AMM pools, and the legacy overall are not available on those ledgers. The reading does not show that gold is in a vault. ReserveWatch has not checked any vault.` }] : []),
+    ...(c.slug === 'gold' ? [{ q: 'Which gold commodity tokens does ReserveWatch track on Solana and Stellar?', a: `Solana: ${chainList('solana')}. Stellar: ${chainList('stellar')}. Each page shows public supply and issuer controls. 7-day volume is a separate labeled figure for each ledger and is not added to the XRP Ledger total. AMM pool tables and the legacy overall are not available on those ledgers. The reading does not show that gold is in a vault. ReserveWatch has not checked any vault.` }] : []),
     ...(c.slug === 'silver' ? [{ q: 'Does ReserveWatch track a silver commodity token on Solana or Stellar?', a: 'No. The silver tokens on this page are XRP Ledger tokens. No Solana or Stellar silver commodity token is in the tracked list. That is not a finding that no silver token exists on those networks. It means one has not been confirmed for this list. It is not a vault check.' }] : []),
     ...(c.slug === 'diamonds' ? [{ q: 'How does diamond tokenization work?', a: 'A diamond token is a record on a ledger that says it stands for a certified stone, or a share of a collection of stones. The ledger can show how many tokens exist and who holds them. It does not show that a stone is in a vault, and ReserveWatch does not check that.' }] : []),
   ] : [];
@@ -1553,7 +1635,7 @@ const FAQ_BLOCKS = (): { q: string; a: string; more: string }[] => [
   },
   {
     q: 'How is trading volume measured?',
-    a: `For each tracked commodity token, ${SITE_NAME} counts XRP Ledger DEX fills and AMM swaps against XRP, RLUSD, and USDV over a rolling 7 days, and compares that with the prior 7 days. The fills come from XRPL Meta's exchange list, indexed from public ledger history. Each row's size is the quote amount and its price is quote per token; the token amount is quote divided by that price. Dollars are the quote amount times the quote's USD price, using the current XRP/USD for an XRP leg and a nominal $1 for RLUSD and USDV. Those stables are quote assets, not commodity tokens. Where a spot price per token exists, a fill more than 5× from spot is left out. If those fills outweigh the ones kept, that week is not measured. The week-over-week change adds only tokens with a dollar figure for both weeks, so an unmeasured week cannot set it. If the list is cut off, the total is not measured rather than shown as zero. A measured zero is a week with no fills, and it is not a warning. The figure is trading activity only. It is not proof of reserves, not an audit, and not a signal to buy or sell. Snapshots saved before this reading do not include volume.`,
+    a: `For each tracked XRP Ledger commodity token, ${SITE_NAME} counts DEX fills and AMM swaps against XRP, RLUSD, and USDV over a rolling 7 days, and compares that with the prior 7 days. The fills come from XRPL Meta's exchange list, indexed from public ledger history. Each row's size is the quote amount and its price is quote per token; the token amount is quote divided by that price. Dollars are the quote amount times the quote's USD price, using the current XRP/USD for an XRP leg and a nominal $1 for RLUSD and USDV. Those stables are quote assets, not commodity tokens. Where a spot price per token exists, a fill more than 5× from spot is left out. If those fills outweigh the ones kept, that week is not measured. The week-over-week change adds only tokens with a dollar figure for both weeks, so an unmeasured week cannot set it. If the list is cut off, the total is not measured rather than shown as zero. A measured zero is a week with no fills, and it is not a warning. Solana volume is a separate GeckoTerminal reading of USDC, USDT, and SOL pools. Stellar volume is a separate Horizon SDEX reading against USD stables. The three totals are not added together. The figure is trading activity only. It is not proof of reserves, not an audit, and not a signal to buy or sell. Snapshots saved before this reading do not include volume.`,
     more: '<a href="/methodology">Methodology</a> · <a href="/">Market activity</a>',
   },
   {
@@ -1568,7 +1650,7 @@ const FAQ_BLOCKS = (): { q: string; a: string; more: string }[] => [
   },
   {
     q: 'Which commodity tokens does ReserveWatch read on Solana and Stellar?',
-    a: 'Solana gold: PAX Gold (PAXG), Tether Gold (XAUT0, labeled bridged), Matrixdock Gold (XAUm), DGLD, and VNX Gold (VNXAU). Stellar gold: Matrixdock Gold (XAUm) and VNX Gold (VNXAU). No silver commodity token is tracked on Solana or Stellar. Holder counts, when the endpoint does not return them, plus AMM pools, order books, xrp-ledger.toml, 7-day DEX volume, and the legacy overall are not available on those ledgers. None of these readings is a vault check.',
+    a: 'Solana gold: PAX Gold (PAXG), Tether Gold (XAUT0, labeled bridged), Matrixdock Gold (XAUm), DGLD, and VNX Gold (VNXAU). Stellar gold: Matrixdock Gold (XAUm) and VNX Gold (VNXAU). No silver commodity token is tracked on Solana or Stellar. Holder counts, when the endpoint does not return them, plus AMM pool tables, order books, xrp-ledger.toml, and the legacy overall are not available on those ledgers. 7-day volume is labeled separately for each ledger and is not added into one total. None of these readings is a vault check.',
     more: '<a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/gold">Gold</a> · <a href="/silver">Silver</a>',
   },
   {
@@ -1613,12 +1695,58 @@ const commodityJson = (c: ClassPage) => ({
   })),
 });
 
+function xrplLedgerMarket(): LedgerMarketActivity {
+  const m = snap?.marketActivity;
+  if (!m || m.usdTotal == null) {
+    return {
+      ledger: 'xrpl', windowDays: 7, usdTotal: null, measured: false,
+      method: m?.method || VOLUME_METHOD, source: m?.source || VOLUME_SOURCE,
+      asOf: m?.asOf ?? null, label: 'Not measured',
+      tokensMeasured: m?.tokensPriced ?? 0, tokensUnknown: m?.tokensUnknown ?? 0,
+    };
+  }
+  return {
+    ledger: 'xrpl', windowDays: m.windowDays, usdTotal: m.usdTotal, measured: true,
+    method: m.method, source: m.source, asOf: m.asOf,
+    label: m.usdTotal === 0 ? 'Measured zero' : '',
+    tokensMeasured: m.tokensPriced, tokensUnknown: m.tokensUnknown,
+  };
+}
+function xrplTokenMarket(t: TokenReport) {
+  const a = t.activity;
+  const measured = !!(a && a.measured && a.usdPriced && a.recent.complete && a.recent.usdVolume != null);
+  const volumeUsd = measured ? a.recent.usdVolume : null;
+  return {
+    ledger: 'xrpl' as const,
+    windowDays: 7,
+    volumeUsd,
+    measured,
+    method: VOLUME_METHOD,
+    source: a?.source ?? VOLUME_SOURCE,
+    asOf: snap?.marketActivity?.asOf ?? snap?.updatedAt ?? null,
+    label: !measured ? 'Not measured' : volumeUsd === 0 ? 'Measured zero' : '',
+    note: a?.note ?? '7-day volume not measured.',
+  };
+}
+function ledgerMarket(which: 'xrpl' | 'solana' | 'stellar'): LedgerMarketActivity {
+  if (which === 'xrpl') return xrplLedgerMarket();
+  if (which === 'solana') return solanaLedgerActivity();
+  return stellarLedgerActivity();
+}
 /** Live JSON keeps status and checks exactly as measured. presentation is additive. */
 function publicToken(t: TokenReport) {
-  return { ...t, ledger: t.ledger ?? 'xrpl', presentation: viewOf(t), attestation: presentAttestation(t.id) };
+  return { ...t, ledger: t.ledger ?? 'xrpl', presentation: viewOf(t), attestation: presentAttestation(t.id), marketActivity: xrplTokenMarket(t) };
 }
 function publicChain(row: ChainReading) {
-  return { ...row, presentation: presentFromChain(row).presentation, attestation: presentAttestation(row.id) };
+  const activity = tokenActivity(row.id, row.ledger);
+  const body = {
+    ...row,
+    presentation: presentFromChain(row, volumeFiguresLine(activity)).presentation,
+    attestation: presentAttestation(row.id),
+    marketActivity: activity,
+  };
+  if (row.ledger !== 'stellar') return body;
+  return { ...body, claimableBalances: claimableFor(row.id) };
 }
 function mcpContext(): McpContext {
   return {
@@ -1639,8 +1767,25 @@ function mcpContext(): McpContext {
       if (chain) return publicChain(chain);
       const token = snap?.tokens.find(row => row.id === id);
       if (token) return publicToken(token);
-      const known = chainTokenById(id) ?? TOKENS.find(item => item.id === id);
-      return known ? { id, name: known.name, reading: 'not loaded' } : null;
+      const chainKnown = chainTokenById(id);
+      if (chainKnown) {
+        return {
+          id, name: chainKnown.name, reading: 'not loaded',
+          marketActivity: tokenActivity(id, chainKnown.ledger),
+          ...(chainKnown.ledger === 'stellar' ? { claimableBalances: claimableFor(id) } : {}),
+        };
+      }
+      const known = TOKENS.find(item => item.id === id);
+      return known ? {
+        id, name: known.name, reading: 'not loaded',
+        marketActivity: { ledger: 'xrpl', windowDays: 7, volumeUsd: null, measured: false, method: VOLUME_METHOD, source: VOLUME_SOURCE, asOf: null, label: 'Not measured', note: '7-day volume not measured.' },
+      } : null;
+    },
+    claimableBalances: (tokenId?: string) => {
+      if (!tokenId) return { explanation: CLAIMABLE_EXPLANATION, entries: claimableList() };
+      const token = chainTokenById(tokenId);
+      if (!token || token.ledger !== 'stellar') return { error: 'Unknown token id.', tokenId };
+      return { ...claimableFor(tokenId), explanation: CLAIMABLE_EXPLANATION };
     },
     escrow: async () => {
       const flags = (snap?.tokens ?? []).map(token => ({
@@ -1655,16 +1800,16 @@ function mcpContext(): McpContext {
 }
 function ledgerFaqs(which: Exclude<LedgerTab, 'xrpl'>): { q: string; a: string }[] {
   if (which === 'solana') return [
-    { q: 'What does a Solana commodity-token reading show?', a: 'It shows public Solana supply for each listed gold commodity token, and mint or freeze authority when the endpoint returns them. Holder count, AMM pools, order books, xrp-ledger.toml, 7-day DEX volume, and the legacy OK, WARN, and CRITICAL overall are not available on this ledger. A missing field is not a failed check and not a zero.' },
+    { q: 'What does a Solana commodity-token reading show?', a: 'It shows public Solana supply for each listed gold commodity token, and mint or freeze authority when the endpoint returns them. 7-day volume sums GeckoTerminal daily USD OHLCV for Circle USDC, Tether USDT, and wrapped SOL pools, and leaves out gold-versus-gold pools. A missing volume read is not measured, not zero. Holder count, AMM pool tables, order books, xrp-ledger.toml, and the legacy OK, WARN, and CRITICAL overall are not available on this ledger. A missing field is not a failed check and not a zero.' },
     { q: 'Does a Solana commodity-token reading prove gold is in a vault?', a: 'No. The ledger counts tokens and can show issuer controls. It does not show that gold exists, is insured, or can be redeemed. ReserveWatch has not checked any vault, reserve, or audit. The reading is not a buy or sell rating.' },
   ];
   if (which === 'stellar') return [
-    { q: 'What does a Stellar commodity-token reading show?', a: 'It shows public Stellar supply for each listed gold commodity token. A classic asset can also show issuer flags and trustlines. A contract token can show published controls, such as a blocklist or forced transfer. Those controls are features, not an event. Trustlines are accounts, not holders of metal. 7-day DEX volume, AMM pools, and the legacy overall are not available on this ledger.' },
+    { q: 'What does a Stellar commodity-token reading show?', a: 'It shows public Stellar supply for each listed gold commodity token. A classic asset can also show issuer flags and trustlines. A contract token can show published controls, such as a blocklist or forced transfer. Those controls are features, not an event. Trustlines are accounts, not holders of metal. 7-day volume sums Horizon SDEX trade aggregations against USD stables. Aqua volume is not included. A classic asset with 0 issued is labeled No market / 0 issued. Claimable balances are Stellar\'s built-in way to lock tokens for a named recipient, optionally with time conditions. AMM pool tables and the legacy overall are not available on this ledger.' },
     { q: 'Does a Stellar commodity-token reading prove gold is in a vault?', a: 'No. On-ledger supply counts tokens. It does not show that gold is in a vault. A token with 0 issued on Stellar stays listed and is left out of the ounce total. ReserveWatch has not checked any vault, reserve, or audit.' },
   ];
   return [
     { q: 'Which commodity tokens are on this page?', a: 'The board lists tracked commodity tokens on XRPL, Solana, and Stellar. Solana and Stellar entries are gold. Other classes stay on their commodity pages until a public issuer is confirmed. This is not every token on those networks.' },
-    { q: 'Is the 7-day volume a total for all three ledgers?', a: 'No. The volume section is the XRP Ledger reading. Solana and Stellar 7-day volume is not available on this ledger. A missing figure is not shown as zero. The figure is not a buy or sell rating and not proof of reserves.' },
+    { q: 'Is the 7-day volume a total for all three ledgers?', a: 'No. XRP Ledger, Solana, and Stellar each have their own labeled 7-day volume. Those figures are not added together. A missing figure is not measured, not zero. The figure is not a buy or sell rating and not proof of reserves.' },
   ];
 }
 function ledgerDataset(which: Exclude<LedgerTab, 'xrpl'>, copy: { h1: string; description: string }, path: string) {
@@ -1672,7 +1817,7 @@ function ledgerDataset(which: Exclude<LedgerTab, 'xrpl'>, copy: { h1: string; de
     ? 'Public Solana RPC reads of mint supply and mint or freeze authority, plus a public gold spot price when a quote exists. Not a vault inspection.'
     : which === 'stellar'
       ? 'Public Stellar Horizon and Soroban reads of supply and issuer controls, plus a public gold spot price when a quote exists. Not a vault inspection.'
-      : 'Public XRPL, Solana, and Stellar readings for tracked commodity tokens. Solana and Stellar 7-day volume is not part of this dataset. Not a vault inspection.';
+      : 'Public XRPL, Solana, and Stellar readings for tracked commodity tokens. 7-day volume is labeled separately for each ledger and is not added together. Not a vault inspection.';
   const keywords = which === 'all'
     ? ['commodity tokens', 'XRPL', 'Solana', 'Stellar', 'tokenized gold']
     : ['commodity tokens', 'tokenized gold', which === 'solana' ? 'Solana' : 'Stellar'];
@@ -1701,6 +1846,7 @@ function ledgerPage(which: Exclude<LedgerTab, 'xrpl'>) {
     ],
     body: `<div class="mast"><h1>${esc(copy.h1)}</h1>
 <p class="lede">${esc(copy.lede)}</p>
+${which === 'all' ? escrowSection() : ''}
 ${ledgerSwitch(which, ledgerBoard(which))}
 <p class="answer">${esc(ledgerAnswer(which))}</p>
 <h2>Short answers</h2>${faqs.map(item => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join('')}
@@ -1710,6 +1856,7 @@ ${legendRow()}
 ${labelsFold(which)}</div>
 ${classStrip(which)}
 ${activitySection(which)}
+${which === 'stellar' ? claimableSection() : ''}
 ${ledgerNewsSection(which)}
 ${todayLine(which)}`,
   });
@@ -1721,12 +1868,13 @@ function chainSupplyProse(token: NonNullable<ReturnType<typeof chainTokenById>>,
 }
 function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, live?: ChainReading) {
   const row = live ?? placeholderChainReading(token);
-  const view = presentFromChain(row);
+  const activity = tokenActivity(token.id, token.ledger);
+  const view = presentFromChain(row, volumeFiguresLine(activity));
   const chainName = token.ledger === 'solana' ? 'Solana' : 'Stellar';
   const gold = commodityMeta('XAU');
   const day = row.updatedAt ? row.updatedAt.slice(0, 10) : '';
   const holders = row.holders == null ? 'Holder count is not available' : `${row.holders.toLocaleString('en-US')} holder accounts were reported`;
-  const answer = `${day ? `As of ${day}, ` : ''}${token.name} on ${chainName} shows ${chainSupplyProse(token, row)}. ${holders}. ${row.pegNote} 7-day DEX volume, AMM pools, and the legacy overall are not available on this ledger. This is not a buy or sell rating. ReserveWatch has not checked any vault.`;
+  const answer = `${day ? `As of ${day}, ` : ''}${token.name} on ${chainName} shows ${chainSupplyProse(token, row)}. ${holders}. ${row.pegNote} ${volumeFiguresLine(activity)} AMM pools and the legacy overall are not available on this ledger. This is not a buy or sell rating. ReserveWatch has not checked any vault.`;
   const na = 'Not available on this ledger';
   const kv = (label: string, value: string) => `<div class="kv"><b>${label}</b>${value}</div>`;
   const addressName = token.kind === 'mint' ? 'Mint' : token.kind === 'sep41' ? 'Contract' : 'Asset code';
@@ -1750,7 +1898,7 @@ function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, l
   const description = `${token.displayCode} gold commodity token on ${chainName}: supply and issuer controls. Not a vault check.`;
   const faqs = [
     { q: `Is ${token.displayCode} on ${chainName} backed?`, a: `${token.name} on ${chainName} is a public ledger reading. ReserveWatch can show reported supply and issuer controls. It cannot show that gold is in a vault, that a reserve was audited, or that a holder can redeem. ReserveWatch has not checked any vault. This is not a buy or sell rating.` },
-    { q: `What can the ${chainName} ledger not show for ${token.displayCode}?`, a: 'Holder counts when the endpoint does not return them, AMM pools, order books, xrp-ledger.toml, 7-day DEX volume, and the legacy OK, WARN, and CRITICAL overall are not available on this ledger. Those gaps are the ledger boundary. They are not a failed check and not proof that metal is missing.' },
+    { q: `What can the ${chainName} ledger not show for ${token.displayCode}?`, a: 'Holder counts when the endpoint does not return them, AMM pool tables, order books, xrp-ledger.toml, and the legacy OK, WARN, and CRITICAL overall are not available on this ledger. 7-day volume is a separate labeled figure. A missing volume read is not measured, not zero. Those gaps are the ledger boundary. They are not a failed check and not proof that metal is missing.' },
     ...(token.bridged ? [{ q: `Is ${token.displayCode} on ${chainName} a bridged commodity token?`, a: `${token.name} is labeled bridged. ReserveWatch reads the ${chainName} token the project publishes. It does not check the token on another network, and it does not check a vault.` }] : []),
   ];
   const siblings = CHAIN_TOKENS.filter(item => item.ledger === token.ledger && item.id !== token.id);
@@ -1769,7 +1917,7 @@ function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, l
         properties: [
           { name: 'Supply', value: chainSupplyProse(token, row) },
           { name: 'Holders', value: row.holders == null ? 'not available' : String(row.holders) },
-          { name: '7-day volume', value: na },
+          { name: '7-day volume', value: volumeFiguresLine(activity) },
         ],
       }),
     ],
@@ -1798,9 +1946,10 @@ ${kv('Spot gold', spot)}
 ${kv('Quoted price', quoted)}
 ${kv('Peg', esc(row.pegNote))}
 ${kv('Transfer fee', fee ? `${fee} bps` : 'No transfer fee in this reading')}
-${kv('7-day volume', na)}
+${kv('7-day volume', `${esc(volumeFiguresLine(activity))}<div class="muted">${esc(activity.method)}</div>`)}
 </div>
 ${evidenceRowHtml(token.id, chainFlags(row), chainExplorers(token))}
+${token.ledger === 'stellar' ? claimableTokenSection(token.id, token.displayCode, row.clawback) : ''}
 ${sparkSection(token.id, DATA_DIR)}
 <details class="fold"><summary>AMM pools, order book, and trust-line stats</summary><div class="fold-body"><p>Not available on this ledger. ReserveWatch does not publish an AMM table, an order book, a trust-line freeze count, or a legacy OK / WARN / CRITICAL overall for this token.</p></div></details>
 <details class="fold"><summary>Notes</summary><div class="fold-body"><ul>${token.notes.map(n => `<li>${esc(n)}</li>`).join('')}<li>Explorer: <a href="${esc(token.explorerUrl)}" target="_blank" rel="noopener">${esc(token.explorerUrl)}</a></li><li>Address source: <a href="${esc(token.sourceUrl)}" target="_blank" rel="noopener">${esc(token.sourceUrl)}</a></li><li>Issuer site: <a href="${esc(token.website)}" target="_blank" rel="noopener">${esc(token.website)}</a></li></ul></div></details>
@@ -1831,7 +1980,8 @@ function newsLedgerPage(ledger: NewsLedger, pageNo: number): string | null {
   });
 }
 function publicSnap(s: Snapshot) {
-  return { ...s, presentationModel: PRESENTATION_MODEL, tokens: s.tokens.map(publicToken) };
+  const marketActivity = s.marketActivity ? { ledger: 'xrpl' as const, ...s.marketActivity } : xrplLedgerMarket();
+  return { ...s, marketActivity, presentationModel: PRESENTATION_MODEL, tokens: s.tokens.map(publicToken) };
 }
 
 // ---------- Routes ----------
@@ -2153,7 +2303,11 @@ app.get('/api/tokens', (q, r) => {
   if (which === 'solana' || which === 'stellar' || which === 'all') {
     const extra = chainReadings.filter(row => which === 'all' || row.ledger === which).map(row => publicChain(row));
     const xrpl = which === 'all' && snap ? publicSnap(snap).tokens : [];
-    r.json({ ledger: which, updatedAt: extra[0]?.updatedAt ?? snap?.updatedAt ?? null, tokens: [...xrpl, ...extra] });
+    const parts = separateLedgers([ledgerMarket('xrpl'), ledgerMarket('solana'), ledgerMarket('stellar')]);
+    const marketActivity = which === 'all'
+      ? Object.fromEntries(parts.map(row => [row.ledger, row]))
+      : ledgerMarket(which);
+    r.json({ ledger: which, updatedAt: extra[0]?.updatedAt ?? snap?.updatedAt ?? null, marketActivity, tokens: [...xrpl, ...extra] });
     return;
   }
   snap ? r.json(publicSnap(snap)) : r.status(503).json({ error: lastError ?? 'warming up' });
@@ -2162,6 +2316,8 @@ app.get('/api/history/:tokenId', (q, r) => { r.json(tokenHistory(String(q.params
 app.get('/api/tokens/:id', (q, r) => {
   const chain = chainReadings.find(row => row.id === q.params.id);
   if (chain) return void r.json(publicChain(chain));
+  const knownChain = chainTokenById(String(q.params.id));
+  if (knownChain) return void r.json(publicChain(placeholderChainReading(knownChain)));
   const t = snap?.tokens.find(x => x.id === q.params.id);
   t ? r.json(publicToken(t)) : r.status(404).json({ error: 'not found' });
 });

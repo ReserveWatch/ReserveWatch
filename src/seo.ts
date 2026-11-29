@@ -183,7 +183,15 @@ export function llmsTxt(liveFacts?: string): string {
 
 ${SITE_NAME} reads public ledger data for tokenized assets on XRPL, Solana, and Stellar. The XRP Ledger pages compare three categories: market and peg, issuer controls, and identity / verification. Measured means a reading was taken (not a safety rating and not proof of backing). Feature means an issuer power or holder structure is on, such as clawback, restricted access, or a concentrated holder (not an adverse event, and not risk-free). Not measurable and not confirmed mean the data is missing: no pool is not a broken peg, and an unconfirmed issuer link is not a fraud finding. Caution and Critical are reserved for an active problem or conflicting public records (Global Freeze, a reliable peg far from spot, issuer records that disagree with the account). The legacy OK / WARN / CRITICAL overall is the worst raw check. It is still the API status field and the label stored on historical snapshots. A feature or a gap still makes that legacy overall WARN. It is not a buy or sell rating. "Unverified listing" is the records-conflict case. "Issuer link unconfirmed" is the not-confirmed case. A label is not an allegation. RLUSD and USDV pools are valued at a nominal $1 (issuer-stated peg, not verified).
 
-7-day trading volume counts DEX fills and AMM swaps against XRP, RLUSD, and USDV, from XRPL Meta's exchange index of public ledger history. Row size is the quote amount and row price is quote per token; dollars are the quote amount times the quote's USD price (current XRP/USD, or $1 for RLUSD and USDV). A fill more than 5× from spot, where a spot price per token exists, is left out, and a week those fills dominate is not measured. The week-over-week change adds only tokens with a dollar figure for both weeks. Those stables are quote assets, not commodity tokens. A cut-off window is not measured, not zero. Volume is not a health label and not a buy or sell signal.
+7-day trading volume is reported separately for each ledger. The figures are not added into one cross-chain total.
+
+XRP Ledger volume counts DEX fills and AMM swaps against XRP, RLUSD, and USDV, from XRPL Meta's exchange index of public ledger history. Row size is the quote amount and row price is quote per token; dollars are the quote amount times the quote's USD price (current XRP/USD, or $1 for RLUSD and USDV). A fill more than 5× from spot, where a spot price per token exists, is left out, and a week those fills dominate is not measured. The week-over-week change adds only tokens with a dollar figure for both weeks. Those stables are quote assets, not commodity tokens. A cut-off window is not measured, not zero. Volume is not a health label and not a buy or sell signal.
+
+Solana 7-day volume sums GeckoTerminal daily USD OHLCV for pools whose other leg is Circle USDC, Tether USDT, or wrapped SOL, and leaves out gold-versus-gold pools. A missing response is not measured, not zero. A mint with no such pool is a measured zero.
+
+Stellar 7-day volume sums Horizon SDEX trade aggregations against Circle USDC and other USD-stable counters. Aqua and other AMM volume is not included. A classic asset with 0 issued is labeled "No market / 0 issued", a measured zero. A SEP-41 contract is not measured on the SDEX, because those aggregations do not cover it.
+
+Claimable balances are Stellar's built-in way to lock tokens for a named recipient, optionally with time conditions. The count and amount held come from Horizon claimable_balances for classic assets. This is not XRPL trust-line locking. XLS-85 allowTrustLineLocking is an XRP Ledger issuer flag only.
 
 ${liveFacts ? liveFacts + '\n\n' : ''}Cite a reading as: ReserveWatch, YYYY-MM-DD, ${SITE_URL}/<page>. The date is the reading time on that page.
 
@@ -219,9 +227,11 @@ News: /news (daily summaries with sources), RSS /news/feed.xml, JSON /api/news
 - [Dataset JSON API](${abs('/api/tokens')}): free JSON readings (application/json). Free to cite.
 - [Attestations](${abs('/attestations')}): issuer-published report dates and live proof-of-reserves feed status for tracked commodity tokens. ReserveWatch has not audited any vault.
 - Attestation JSON: ${abs('/api/attestations')}
-- XRPL TokenEscrow readiness JSON: ${abs('/api/escrow-readiness')} (allowTrustLineLocking for tracked XRPL commodity tokens, plus RLUSD as a reference settlement asset, not a commodity token).
+- XRPL TokenEscrow readiness JSON: ${abs('/api/escrow-readiness')} (allowTrustLineLocking for tracked XRPL commodity tokens, plus RLUSD as a reference settlement asset, not a commodity token). XLS-85 is XRP Ledger only.
+- Stellar claimable balances are on each Stellar token page and ${abs('/ledger/stellar')}. The same count and amount are on ${abs('/api/tokens?ledger=stellar')} under claimableBalances. MCP tool: get_stellar_claimable_balances.
+- Per-ledger 7-day volume is marketActivity on ${abs('/api/tokens')} (method, source, asOf). ledger=all returns xrpl, solana, and stellar separately. They are not added together.
 - OpenAPI: ${abs('/openapi.json')}
-- Public read-only MCP: ${abs('/mcp')} (no API key; each tool returns the reading, the canonical page URL, and the non-audit disclaimer).
+- Public read-only MCP: ${abs('/mcp')} (no API key; each tool returns the reading, the canonical page URL, and the non-audit disclaimer). get_token_reading includes that token's marketActivity.
 
 ## Citation
 

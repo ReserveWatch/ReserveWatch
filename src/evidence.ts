@@ -110,20 +110,21 @@ export function xrplFlags(flags: Record<string, boolean> | null | undefined): Fl
 
 export function chainFlags(row: ChainReading | null): FlagFacts {
   const offLedger = 'Not available on this ledger';
-  if (!row) return { freeze: 'Not read this run', clawback: offLedger, requireAuth: offLedger, locking: offLedger };
+  // XLS-85 trust-line locking is an XRPL flag. Solana and Stellar omit that line.
+  if (!row) return { freeze: 'Not read this run', clawback: offLedger, requireAuth: offLedger, locking: '' };
   if (row.ledger === 'solana') {
     return {
       freeze: row.freezeAuthority ? 'Enabled' : 'Not read this run',
       clawback: offLedger,
       requireAuth: offLedger,
-      locking: offLedger,
+      locking: '',
     };
   }
   return {
     freeze: triState(row.revocable),
     clawback: triState(row.clawback),
     requireAuth: triState(row.authRequired),
-    locking: offLedger,
+    locking: '',
   };
 }
 
@@ -133,13 +134,14 @@ export function evidenceRowHtml(tokenId: string, flags: FlagFacts, explorers: Ex
   const por = view.livePorFeed && view.livePorUrl
     ? `<a href="${esc(view.livePorUrl)}" target="_blank" rel="noopener">${esc(view.livePorName || 'Issuer feed')}</a>`
     : esc(porPhrase(view));
+  const locking = flags.locking ? `<li>Trust line locking (XLS-85): ${esc(flags.locking)}</li>` : '';
   return `<ul class="flag-row" aria-label="Evidence flags">
 <li>Public attestation: ${esc(attestationPhrase(view))}${dated}</li>
 <li>Live PoR feed: ${por}</li>
 <li>Freeze: ${esc(flags.freeze)}</li>
 <li>Clawback: ${esc(flags.clawback)}</li>
 <li>RequireAuth: ${esc(flags.requireAuth)}</li>
-<li>Trust line locking (XLS-85): ${esc(flags.locking)}</li>
+${locking}
 <li>${explorerHtml(explorers)}</li>
 </ul>
 <p class="meter-cap">${esc(ATTESTATION_DISCLAIMER)}</p>`;

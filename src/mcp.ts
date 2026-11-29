@@ -33,6 +33,8 @@ export interface McpContext {
   listTokens: () => unknown;
   tokenReading: (id: string) => unknown | null;
   escrow: () => Promise<unknown>;
+  /** Open Stellar claimable balances. Optional so older callers still type-check. */
+  claimableBalances?: (tokenId?: string) => unknown;
 }
 
 const TOOLS = [
@@ -43,7 +45,7 @@ const TOOLS = [
   },
   {
     name: 'get_token_reading',
-    description: 'Return the cached public reading for one commodity token id, plus its canonical page URL. Read only. Not a vault audit.',
+    description: 'Return the cached public reading for one commodity token id, including that ledger\'s marketActivity (7-day volume, method, source, asOf), plus its canonical page URL. Ledger volumes are not added together. Read only. Not a vault audit.',
     inputSchema: {
       type: 'object',
       properties: { tokenId: { type: 'string', description: 'ReserveWatch token id, for example solana-paxg or meld-gld.' } },
@@ -62,8 +64,17 @@ const TOOLS = [
   },
   {
     name: 'get_xrpl_escrow_readiness',
-    description: 'allowTrustLineLocking (XLS-85) for tracked XRPL commodity tokens, plus RLUSD as a reference settlement asset, not a commodity token. Read only.',
+    description: 'allowTrustLineLocking (XLS-85) for tracked XRPL commodity tokens, plus RLUSD as a reference settlement asset, not a commodity token. XRP Ledger only. Stellar claimable balances are a separate tool. Read only.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'get_stellar_claimable_balances',
+    description: 'Open Stellar claimable balances for tracked classic assets: count and amount held. Claimable balances are Stellar\'s built-in way to lock tokens for a named recipient, optionally with time conditions. Not XRPL trust-line locking and not a vault check. Read only.',
+    inputSchema: {
+      type: 'object',
+      properties: { tokenId: { type: 'string', description: 'Optional Stellar token id. Omit for every tracked Stellar asset.' } },
+      additionalProperties: false,
+    },
   },
 ];
 
@@ -119,6 +130,12 @@ async function callTool(name: string, args: Record<string, unknown>, ctx: McpCon
   }
   if (name === 'get_xrpl_escrow_readiness') {
     return toolResult(await ctx.escrow(), `${SITE_URL}/#token-escrow`);
+  }
+  if (name === 'get_stellar_claimable_balances') {
+    const tokenId = typeof args.tokenId === 'string' ? args.tokenId : '';
+    const data = ctx.claimableBalances ? ctx.claimableBalances(tokenId || undefined) : { label: 'Not measured' };
+    const url = tokenId ? `${SITE_URL}/token/${tokenId}` : `${SITE_URL}/ledger/stellar`;
+    return toolResult(data, url);
   }
   return toolResult({ error: 'Unknown tool.', name }, `${SITE_URL}/`, true);
 }
