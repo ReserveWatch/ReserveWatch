@@ -72,7 +72,7 @@ test('api responses are noindex, robots.txt still allows them, and pages do not 
     assert.equal(mcpList.status, 200);
     assert.equal(mcpList.headers.get('x-robots-tag'), 'noindex');
     const listed = await mcpList.json() as { result: { tools: { name: string }[] } };
-    assert.deepEqual(listed.result.tools.map(tool => tool.name), ['list_commodity_tokens', 'get_token_reading', 'get_attestation_freshness', 'get_xrpl_escrow_readiness']);
+    assert.deepEqual(listed.result.tools.map(tool => tool.name), ['list_commodity_tokens', 'get_token_reading', 'get_attestation_freshness', 'get_xrpl_escrow_readiness', 'get_stellar_claimable_balances']);
     const mcpCall = await fetch(`http://127.0.0.1:${port}/mcp`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
