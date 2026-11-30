@@ -156,6 +156,7 @@ export const faqPageLd = (items: FaqItem[]) => ({
 export const robotsTxt = () => `# ${SITE_NAME} — ${SITE_URL}
 # Search and AI crawlers are allowed, including GPTBot, ClaudeBot, Google-Extended, PerplexityBot, Applebot-Extended, and CCBot.
 # Machine-readable summary: ${SITE_URL}/llms.txt
+# Full text for AI crawlers: ${SITE_URL}/llms-full.txt
 User-agent: *
 Allow: /
 Disallow: /api/refresh
@@ -181,6 +182,8 @@ export function llmsTxt(liveFacts?: string): string {
   return `# ${SITE_NAME}
 
 > ${DEFAULT_DESCRIPTION}
+
+Full text for AI crawlers: ${abs('/llms-full.txt')}
 
 ${SITE_NAME} reads public ledger data for tokenized assets on XRPL, Solana, and Stellar. The XRP Ledger pages compare three categories: market and peg, issuer controls, and identity / verification. Measured means a reading was taken (not a safety rating and not proof of backing). Feature means an issuer power or holder structure is on, such as clawback, restricted access, or a concentrated holder (not an adverse event, and not risk-free). Not measurable and not confirmed mean the data is missing: no pool is not a broken peg, and an unconfirmed issuer link is not a fraud finding. Caution and Critical are reserved for an active problem or conflicting public records (Global Freeze, a reliable peg far from spot, issuer records that disagree with the account). The legacy OK / WARN / CRITICAL overall is the worst raw check. It is still the API status field and the label stored on historical snapshots. A feature or a gap still makes that legacy overall WARN. It is not a buy or sell rating. "Unverified listing" is the records-conflict case. "Issuer link unconfirmed" is the not-confirmed case. A label is not an allegation. RLUSD and USDV pools are valued at a nominal $1 (issuer-stated peg, not verified).
 
@@ -225,6 +228,7 @@ ${CLASS_PAGES.filter(c => TOKENS.some(t => c.codes.includes(t.metal))).map(c => 
 News: /news (daily summaries with sources), RSS /news/feed.xml, JSON /api/news
 - [About](${abs('/about')}): what ${SITE_NAME} watches and what it does not do.
 - [Independence](${abs('/independent')}): not a custodian, issuer, vault auditor, or investment advice.
+- [llms-full.txt](${abs('/llms-full.txt')}): full-text companion. Tokens, per-ledger volume, XLS-85, Stellar claimable balances, attestations, methodology, and FAQ.
 - [Dataset JSON API](${abs('/api/tokens')}): free JSON readings (application/json). Free to cite.
 - [Attestations](${abs('/attestations')}): issuer-published report dates and live proof-of-reserves feed status for tracked commodity tokens. ReserveWatch has not audited any vault.
 - Attestation JSON: ${abs('/api/attestations')}
@@ -281,6 +285,7 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs('/terms'), lastmod: legalDate, changefreq: 'yearly', priority: '0.3' },
     { loc: abs('/contact'), lastmod: legalDate, changefreq: 'yearly', priority: '0.3' },
     { loc: abs('/llms.txt'), lastmod: '2026-11-24', changefreq: 'monthly', priority: '0.3' },
+    { loc: abs('/llms-full.txt'), lastmod: '2026-11-30', changefreq: 'daily', priority: '0.3' },
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
