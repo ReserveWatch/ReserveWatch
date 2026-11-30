@@ -9,9 +9,18 @@ export const SOLANA_VOLUME_SOURCE = 'geckoterminal';
 export const STELLAR_VOLUME_SOURCE = 'horizon-trade-aggregations';
 export const CLAIMABLE_SOURCE = 'horizon-claimable-balances';
 
+/** How many qualifying pools get a daily OHLCV call. The pool list itself is one call per token. */
+export const SOLANA_MAX_POOLS_PER_TOKEN = 3;
+/** Pool liquidity (reserve, USD) at or above this can be counted. */
+export const SOLANA_MIN_POOL_RESERVE_USD = 1_000;
+/** Pool 24-hour USD volume at or above this can be counted. */
+export const SOLANA_MIN_POOL_VOLUME_24H_USD = 100;
+
+const solanaUsd = (n: number) => '$' + n.toLocaleString('en-US');
+
 /** One sentence. Shown on the Solana ledger page and in the API method field. */
 export const SOLANA_VOLUME_METHOD =
-  'Solana 7-day volume sums GeckoTerminal daily USD OHLCV for pools whose other leg is Circle USDC, Tether USDT, or wrapped SOL, and leaves out gold-versus-gold pools.';
+  `Solana 7-day volume sums GeckoTerminal daily USD OHLCV for up to the top ${SOLANA_MAX_POOLS_PER_TOKEN} pools per token whose other leg is Circle USDC, Tether USDT, or wrapped SOL and whose liquidity is at least ${solanaUsd(SOLANA_MIN_POOL_RESERVE_USD)} or whose 24-hour volume is at least ${solanaUsd(SOLANA_MIN_POOL_VOLUME_24H_USD)}, and leaves out gold-versus-gold pools.`;
 
 /** One sentence. Shown on the Stellar ledger page and in the API method field. */
 export const STELLAR_VOLUME_METHOD =
@@ -104,6 +113,29 @@ export function rollupLedger(
 
 export function emptyLedger(ledger: 'solana' | 'stellar', method: string, source: string): LedgerMarketActivity {
   return rollupLedger(ledger, [], method, source, null);
+}
+
+/**
+ * Solana ledger total only when every token was measured.
+ * A partial sum is not stored as usdTotal and is not labeled as the ledger total.
+ */
+export function solanaLedgerFrom(rows: TokenMarketActivity[], asOf: string | null): LedgerMarketActivity {
+  const base = rollupLedger('solana', rows, SOLANA_VOLUME_METHOD, SOLANA_VOLUME_SOURCE, asOf);
+  const total = rows.length;
+  const measured = base.tokensMeasured;
+  if (total === 0 || measured === 0) {
+    return { ...base, usdTotal: null, measured: false, asOf: null, label: 'Not measured' };
+  }
+  if (measured < total) {
+    return {
+      ...base,
+      usdTotal: null,
+      measured: false,
+      asOf: null,
+      label: `Partial: ${measured} of ${total} tokens measured`,
+    };
+  }
+  return base;
 }
 
 /** The three ledger objects, unchanged. There is no fourth combined total. */

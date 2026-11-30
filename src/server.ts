@@ -22,7 +22,7 @@ import { CHAIN_TOKENS, chainTokenById, chainTokensByClass } from './ledgers/regi
 import { readChainLedgers, SOLANA_ENDPOINT, HORIZON_ENDPOINT, SOROBAN_ENDPOINT, type ChainReading } from './ledgers/read.js';
 import { placeholderChainReading, presentFromChain } from './ledgers/present.js';
 import { CLAIMABLE_EXPLANATION, SOLANA_VOLUME_METHOD, STELLAR_VOLUME_METHOD, separateLedgers, type LedgerMarketActivity, type TokenMarketActivity } from './ledgers/markets.js';
-import { claimableFor, claimableList, refreshChainMarkets, solanaActivity, solanaLedgerActivity, stellarActivity, stellarLedgerActivity, type ChainMarketFact } from './ledgers/market-cache.js';
+import { claimableFor, claimableList, configureSolanaVolumeDir, refreshChainMarkets, solanaActivity, solanaLedgerActivity, stellarActivity, stellarLedgerActivity, type ChainMarketFact } from './ledgers/market-cache.js';
 import type { ClaimableReading } from './ledgers/stellar-markets.js';
 import { fmtNum, troyOz } from './ledgers/parse.js';
 import { eventsRss, historySection, readEvents, readingFromChain, readingFromXrpl, recordHistory, supplyThreshold, tokenHistory } from './history.js';
@@ -36,6 +36,8 @@ import { sparkSection } from './sparklines.js';
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
 const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
+// Last Solana volume reading. Loaded for page renders. Fetches happen on the poll schedule, not on a page request.
+configureSolanaVolumeDir(DATA_DIR);
 // Static brand assets (logo, favicons). Resolved relative to this file so it works from src/ (tsx) and dist/ (node).
 const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'josh@thereservewatch.com';
 const SITE_NAME = 'ReserveWatch';
@@ -83,6 +85,7 @@ async function refresh() {
   try { chainReadings = await readChainLedgers(); freshChain = chainReadings; }
   catch (e) { console.error('[ledgers] read failed', e); }
   finally { running = false; }
+  // Solana volume is read here, on the poll, and from POST /api/refresh. A page GET only reads the cache.
   void refreshChainMarkets(chainMarketFacts(), false).catch(e => console.error('[markets] read failed', e));
   try { rlusdLock = await readAllowTrustLineLocking(RLUSD_ISSUER); }
   catch { rlusdLock = { value: null, error: 'RPC unavailable' }; }
@@ -351,6 +354,7 @@ function volumeFiguresLine(row: TokenMarketActivity): string {
   return `7-day volume ${usd(row.volumeUsd, digits)}.`;
 }
 function ledgerVolumeText(m: LedgerMarketActivity): string {
+  if (m.label.startsWith('Partial:')) return `${m.label}.`;
   if (!m.measured || m.usdTotal == null) return '7-day volume not measured.';
   if (m.label === 'No market / 0 issued') return 'No market / 0 issued. This is a measured zero, not a missing read.';
   const digits = m.usdTotal >= 100 ? 0 : 2;
@@ -1031,7 +1035,7 @@ const METHODOLOGY = () => `
 <p>The home page defaults to the XRP Ledger. Solana and Stellar are separate readings. A failed read on one ledger does not change the others.</p>
 <p><b>Solana.</b> Supply and mint or freeze authority come from a public Solana RPC (<code>getTokenSupply</code> and <code>getAccountInfo</code>). Holder count is not available on this ledger yet when the public endpoint does not return it. That gap is not a penalty. A mint or freeze authority is an issuer control, the same kind of fact as an XRPL flag. It is not an event.</p>
 <p><b>Stellar.</b> A classic asset is read from Horizon: supply, trustlines, and the issuer flags AUTH_REQUIRED, AUTHORIZATION_REVOCABLE, and CLAWBACK. A SEP-41 contract supply is a Soroban <code>total_supply</code> call. Published contract controls, such as a blocklist, forced transfer, and named roles, are shown as issuer features. They are not an event. Trustlines are accounts, not proof of metal.</p>
-<p><b>Price vs spot</b> uses a public quote when the endpoint returns one. A thin quote is shown and is not graded. AMM pool tables are not published for these ledgers. 7-day volume is a separate labeled figure for each ledger: Solana sums GeckoTerminal daily USD OHLCV for Circle USDC, Tether USDT, and wrapped SOL pools, and leaves out gold-versus-gold pools. Stellar sums Horizon SDEX trade aggregations against USD stables. Aqua volume is not included. A classic asset with 0 issued is labeled "No market / 0 issued". Those totals are not added to the XRP Ledger total or to each other. A missing read is not measured, not zero. Bridged tokens are labeled bridged. None of these readings is a vault check, an audit, or a reason to buy or sell.</p>
+<p><b>Price vs spot</b> uses a public quote when the endpoint returns one. A thin quote is shown and is not graded. AMM pool tables are not published for these ledgers. 7-day volume is a separate labeled figure for each ledger. ${SOLANA_VOLUME_METHOD} Stellar sums Horizon SDEX trade aggregations against USD stables. Aqua volume is not included. A classic asset with 0 issued is labeled "No market / 0 issued". Those totals are not added to the XRP Ledger total or to each other. A missing read is not measured, not zero. A Solana total is shown only when every Solana token was measured. Bridged tokens are labeled bridged. None of these readings is a vault check, an audit, or a reason to buy or sell.</p>
 <p>Claimable balances are Stellar's built-in way to lock tokens for a named recipient, optionally with time conditions. ReserveWatch counts open claimable balances and the amount held for each classic Stellar asset. That is not XRPL trust-line locking. Solana has no such line on these pages.</p>`;
 
 const ABOUT = () => `
@@ -1635,7 +1639,7 @@ const FAQ_BLOCKS = (): { q: string; a: string; more: string }[] => [
   },
   {
     q: 'How is trading volume measured?',
-    a: `For each tracked XRP Ledger commodity token, ${SITE_NAME} counts DEX fills and AMM swaps against XRP, RLUSD, and USDV over a rolling 7 days, and compares that with the prior 7 days. The fills come from XRPL Meta's exchange list, indexed from public ledger history. Each row's size is the quote amount and its price is quote per token; the token amount is quote divided by that price. Dollars are the quote amount times the quote's USD price, using the current XRP/USD for an XRP leg and a nominal $1 for RLUSD and USDV. Those stables are quote assets, not commodity tokens. Where a spot price per token exists, a fill more than 5× from spot is left out. If those fills outweigh the ones kept, that week is not measured. The week-over-week change adds only tokens with a dollar figure for both weeks, so an unmeasured week cannot set it. If the list is cut off, the total is not measured rather than shown as zero. A measured zero is a week with no fills, and it is not a warning. Solana volume is a separate GeckoTerminal reading of USDC, USDT, and SOL pools. Stellar volume is a separate Horizon SDEX reading against USD stables. The three totals are not added together. The figure is trading activity only. It is not proof of reserves, not an audit, and not a signal to buy or sell. Snapshots saved before this reading do not include volume.`,
+    a: `For each tracked XRP Ledger commodity token, ${SITE_NAME} counts DEX fills and AMM swaps against XRP, RLUSD, and USDV over a rolling 7 days, and compares that with the prior 7 days. The fills come from XRPL Meta's exchange list, indexed from public ledger history. Each row's size is the quote amount and its price is quote per token; the token amount is quote divided by that price. Dollars are the quote amount times the quote's USD price, using the current XRP/USD for an XRP leg and a nominal $1 for RLUSD and USDV. Those stables are quote assets, not commodity tokens. Where a spot price per token exists, a fill more than 5× from spot is left out. If those fills outweigh the ones kept, that week is not measured. The week-over-week change adds only tokens with a dollar figure for both weeks, so an unmeasured week cannot set it. If the list is cut off, the total is not measured rather than shown as zero. A measured zero is a week with no fills, and it is not a warning. ${SOLANA_VOLUME_METHOD} Stellar volume is a separate Horizon SDEX reading against USD stables. The three totals are not added together. A Solana total is shown only when every Solana token was measured. The figure is trading activity only. It is not proof of reserves, not an audit, and not a signal to buy or sell. Snapshots saved before this reading do not include volume.`,
     more: '<a href="/methodology">Methodology</a> · <a href="/">Market activity</a>',
   },
   {
@@ -1800,7 +1804,7 @@ function mcpContext(): McpContext {
 }
 function ledgerFaqs(which: Exclude<LedgerTab, 'xrpl'>): { q: string; a: string }[] {
   if (which === 'solana') return [
-    { q: 'What does a Solana commodity-token reading show?', a: 'It shows public Solana supply for each listed gold commodity token, and mint or freeze authority when the endpoint returns them. 7-day volume sums GeckoTerminal daily USD OHLCV for Circle USDC, Tether USDT, and wrapped SOL pools, and leaves out gold-versus-gold pools. A missing volume read is not measured, not zero. Holder count, AMM pool tables, order books, xrp-ledger.toml, and the legacy OK, WARN, and CRITICAL overall are not available on this ledger. A missing field is not a failed check and not a zero.' },
+    { q: 'What does a Solana commodity-token reading show?', a: `It shows public Solana supply for each listed gold commodity token, and mint or freeze authority when the endpoint returns them. ${SOLANA_VOLUME_METHOD} A missing volume read is not measured, not zero. The ledger total is shown only when every Solana token was measured. Holder count, AMM pool tables, order books, xrp-ledger.toml, and the legacy OK, WARN, and CRITICAL overall are not available on this ledger. A missing field is not a failed check and not a zero.` },
     { q: 'Does a Solana commodity-token reading prove gold is in a vault?', a: 'No. The ledger counts tokens and can show issuer controls. It does not show that gold exists, is insured, or can be redeemed. ReserveWatch has not checked any vault, reserve, or audit. The reading is not a buy or sell rating.' },
   ];
   if (which === 'stellar') return [
