@@ -1,6 +1,7 @@
 // Lightweight on-site SEO helpers for ReserveWatch: canonical URLs, meta/OG/Twitter tags,
 // JSON-LD, robots.txt and sitemap.xml. No dependencies; everything is server-rendered strings.
 import { TOKENS } from './config/tokens.js';
+import { SOLANA_VOLUME_METHOD } from './ledgers/markets.js';
 import { CHAIN_TOKENS } from './ledgers/registry.js';
 import { loadNews, newsDays, type NewsFile } from './content/news.js';
 import { SNAPSHOTS } from './content/snapshots.js';
@@ -187,7 +188,7 @@ ${SITE_NAME} reads public ledger data for tokenized assets on XRPL, Solana, and 
 
 XRP Ledger volume counts DEX fills and AMM swaps against XRP, RLUSD, and USDV, from XRPL Meta's exchange index of public ledger history. Row size is the quote amount and row price is quote per token; dollars are the quote amount times the quote's USD price (current XRP/USD, or $1 for RLUSD and USDV). A fill more than 5× from spot, where a spot price per token exists, is left out, and a week those fills dominate is not measured. The week-over-week change adds only tokens with a dollar figure for both weeks. Those stables are quote assets, not commodity tokens. A cut-off window is not measured, not zero. Volume is not a health label and not a buy or sell signal.
 
-Solana 7-day volume sums GeckoTerminal daily USD OHLCV for pools whose other leg is Circle USDC, Tether USDT, or wrapped SOL, and leaves out gold-versus-gold pools. A missing response is not measured, not zero. A mint with no such pool is a measured zero.
+${SOLANA_VOLUME_METHOD} A missing response is not measured, not zero. A mint with no such pool is a measured zero. The Solana total is shown only when every Solana token was measured.
 
 Stellar 7-day volume sums Horizon SDEX trade aggregations against Circle USDC and other USD-stable counters. Aqua and other AMM volume is not included. A classic asset with 0 issued is labeled "No market / 0 issued", a measured zero. A SEP-41 contract is not measured on the SDEX, because those aggregations do not cover it.
 

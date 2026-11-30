@@ -46,7 +46,7 @@ export function openApiDocument(): Record<string, unknown> {
                     method: { type: 'string' },
                     source: { type: 'string', description: 'xrplmeta-exchanges, geckoterminal, or horizon-trade-aggregations.' },
                     asOf: { type: ['string', 'null'] },
-                    label: { type: 'string', description: 'Not measured, Measured zero, or No market / 0 issued.' },
+                    label: { type: 'string', description: 'Not measured, Partial: N of M tokens measured, Measured zero, or No market / 0 issued. A partial Solana label is not a summed total.' },
                   },
                 },
                 tokens: {

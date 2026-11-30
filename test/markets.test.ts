@@ -3,8 +3,12 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import { CLAIMABLE_PAGE_CAP, CLAIMABLE_PAGE_LIMIT, CIRCLE_USDC, loadStellarMarkets, parseClaimablePage, stableCountersFromTrades, sumCounterVolume } from '../src/ledgers/stellar-markets.ts';
-import { loadSolanaVolumes, selectPools, sumOhlcvUsd, USDC_MINT, WSOL_MINT } from '../src/ledgers/gecko-volume.ts';
-import { CLAIMABLE_EXPLANATION, rollupLedger, separateLedgers, type LedgerMarketActivity, type TokenMarketActivity } from '../src/ledgers/markets.ts';
+import { GECKO_MAX_ATTEMPTS, GeckoLimiter, loadSolanaVolumes, pickOhlcvPools, retryAfterMs, selectPools, sumOhlcvUsd, USDC_MINT, WSOL_MINT } from '../src/ledgers/gecko-volume.ts';
+import { CLAIMABLE_EXPLANATION, measuredToken, rollupLedger, separateLedgers, SOLANA_MAX_POOLS_PER_TOKEN, SOLANA_MIN_POOL_RESERVE_USD, SOLANA_MIN_POOL_VOLUME_24H_USD, SOLANA_VOLUME_METHOD, SOLANA_VOLUME_SOURCE, solanaLedgerFrom, unmeasuredToken, type LedgerMarketActivity, type TokenMarketActivity } from '../src/ledgers/markets.ts';
+import { emptySolanaCache, FAIL_TTL_MS, mergeSolanaVolume, nextSolanaCache, readSolanaVolumeSnapshot, shouldRefreshSolana, solanaTokensToFetch, SUCCESS_TTL_MS, writeSolanaVolumeSnapshot, type SolanaVolumeSnapshot } from '../src/ledgers/market-cache.ts';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { openApiDocument } from '../src/openapi.ts';
 import { llmsTxt } from '../src/seo.ts';
 import { app } from '../src/server.ts';
@@ -74,7 +78,7 @@ test('pool selection counts USDC, USDT, and SOL and skips gold-versus-gold and f
       },
     }],
   }, PAXG, new Set([PAXG, XAUT]));
-  assert.deepEqual(fromIds, [{ address: 'PoolUsdc', quote: 'USDC' }]);
+  assert.deepEqual(fromIds, [{ address: 'PoolUsdc', quote: 'USDC', reserveUsd: null, volume24hUsd: null }]);
 });
 
 test('Solana volume sums counted pools, fails soft, and treats no pools as a measured zero', async () => {
@@ -272,6 +276,10 @@ test('pages, API, OpenAPI, MCP, and llms keep volume and claimable balances per 
     assert.equal(solana.html.includes('Claimable balances'), false);
     assert.match(solana.html, /Market activity · Solana/);
     assert.match(solana.html, /GeckoTerminal daily USD OHLCV/);
+    assert.match(solana.html, /top 3 pools per token/);
+    assert.match(solana.html, /\$1,000/);
+    assert.match(solana.html, /\$100/);
+    assert.match(solana.html, /gold-versus-gold/);
     assert.match(solana.html, /7-day volume not measured/);
     assert.equal((solana.html.match(/data-volume-scope="ledger"/g) ?? []).length, 1);
     assert.match(stellar.html, /Horizon SDEX trade aggregations/);
@@ -350,5 +358,279 @@ test('pages, API, OpenAPI, MCP, and llms keep volume and claimable balances per 
     assert.ok(claimBody.result.structuredContent.data.entries.some(entry => entry.tokenId === 'stellar-xaum'));
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+test('Retry-After accepts seconds and an HTTP date', () => {
+  const now = Date.parse('2026-11-28T12:00:00.000Z');
+  assert.equal(retryAfterMs('7', now), 7000);
+  assert.equal(retryAfterMs('  1.5 ', now), 1500);
+  assert.equal(retryAfterMs('0', now), 0);
+  assert.equal(retryAfterMs(null, now), null);
+  assert.equal(retryAfterMs('nope', now), null);
+  assert.equal(retryAfterMs(new Date(now + 12_000).toUTCString(), now), 12_000);
+  assert.equal(retryAfterMs(new Date(now - 5_000).toUTCString(), now), 0);
+});
+
+test('the Solana method sentence names the top-3 pool cap and the liquidity threshold', () => {
+  assert.match(SOLANA_VOLUME_METHOD, new RegExp(`top ${SOLANA_MAX_POOLS_PER_TOKEN} pools`));
+  assert.match(SOLANA_VOLUME_METHOD, new RegExp(`\\$${SOLANA_MIN_POOL_RESERVE_USD.toLocaleString('en-US')}`));
+  assert.match(SOLANA_VOLUME_METHOD, new RegExp(`\\$${SOLANA_MIN_POOL_VOLUME_24H_USD.toLocaleString('en-US')}`));
+  assert.match(SOLANA_VOLUME_METHOD, /GeckoTerminal daily USD OHLCV/);
+  assert.equal(SOLANA_VOLUME_METHOD.split('.').length, 2);
+});
+
+function sizedPool(pool: string, base: string, quote: string, reserve: number | null, h24: number | null) {
+  return {
+    id: `solana_${pool}`,
+    attributes: {
+      address: pool,
+      ...(reserve == null ? {} : { reserve_in_usd: String(reserve) }),
+      ...(h24 == null ? {} : { volume_usd: { h24: String(h24) } }),
+    },
+    relationships: {
+      base_token: { data: { id: `solana_${base}`, type: 'token' } },
+      quote_token: { data: { id: `solana_${quote}`, type: 'token' } },
+    },
+  };
+}
+
+test('pools under the liquidity threshold are a measured zero and do not request OHLCV', async () => {
+  const calls: string[] = [];
+  const result = await loadSolanaVolumes([{ id: 'solana-paxg', address: PAXG, displayCode: 'PAXG' }], {
+    now: NOW, minIntervalMs: 0, sleep: async () => {},
+    fetchImpl: async (url) => {
+      calls.push(url);
+      if (url.includes('/pools?')) return json({ data: [sizedPool('Dust', PAXG, USDC_MINT, 10, 1)] });
+      throw new Error(url);
+    },
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(result.byId['solana-paxg'].measured, true);
+  assert.equal(result.byId['solana-paxg'].volumeUsd, 0);
+  assert.equal(result.byId['solana-paxg'].label, 'Measured zero');
+  assert.match(result.byId['solana-paxg'].note, /liquidity threshold/);
+  assert.equal(result.ledger.usdTotal, 0);
+});
+
+test('OHLCV uses one pool list and only the top 3 pools above the threshold', async () => {
+  const rows = [
+    sizedPool('Big', PAXG, USDC_MINT, 50_000, 10_000),
+    sizedPool('Gold', XAUT, PAXG, 80_000, 90_000),
+    sizedPool('Dust', PAXG, USDC_MINT, 10, 1),
+    sizedPool('Mid', PAXG, USDT, 4_000, 50),
+    sizedPool('Vol', PAXG, WSOL_MINT, 100, 5_000),
+    sizedPool('Low', PAXG, USDC_MINT, 1_500, 0),
+    sizedPool('TinyVol', PAXG, USDT, 0, 99),
+    ...Array.from({ length: 14 }, (_, i) => sizedPool(`Pad${i}`, PAXG, USDC_MINT, 1, 1)),
+  ];
+  const selected = selectPools({ data: rows }, PAXG, new Set([PAXG, XAUT]));
+  assert.ok(selected);
+  assert.equal(selected.some(pool => pool.address === 'Gold'), false);
+  assert.equal(selected.find(pool => pool.address === 'Big')?.reserveUsd, 50_000);
+  const picked = pickOhlcvPools(selected);
+  assert.deepEqual(picked.map(pool => pool.address), ['Big', 'Vol', 'Mid']);
+  const calls: string[] = [];
+  const result = await loadSolanaVolumes([{ id: 'solana-paxg', address: PAXG, displayCode: 'PAXG' }], {
+    now: NOW, minIntervalMs: 0, sleep: async () => {},
+    fetchImpl: async (url) => {
+      calls.push(url);
+      if (url.includes('/pools?')) return json({ data: rows });
+      if (url.includes('/ohlcv/')) return json(ohlcv([10]));
+      throw new Error(url);
+    },
+  });
+  assert.equal(calls.filter(url => url.includes('/pools?')).length, 1);
+  assert.equal(calls.some(url => url.includes('page=2')), false);
+  const ohlcvCalls = calls.filter(url => url.includes('/ohlcv/'));
+  assert.deepEqual(ohlcvCalls.map(url => url.match(/pools\/([^/]+)\//)?.[1]), ['Big', 'Vol', 'Mid']);
+  assert.equal(result.byId['solana-paxg'].volumeUsd, 30);
+  assert.equal(result.ledger.usdTotal, 30);
+});
+
+test('GeckoTerminal calls are serialized and wait at least 2.5s', async () => {
+  let nowMs = 1_000_000;
+  const waits: number[] = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const tokens = [{ id: 'solana-paxg', address: PAXG, displayCode: 'PAXG' }, { id: 'solana-xaut0', address: XAUT, displayCode: 'XAUT0' }];
+  const result = await loadSolanaVolumes(tokens, {
+    now: NOW, minIntervalMs: 2500, clock: () => nowMs,
+    sleep: async (ms) => { waits.push(ms); nowMs += ms; },
+    fetchImpl: async (url) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      inFlight -= 1;
+      if (url.includes(`/tokens/${PAXG}/pools`)) return json(poolBody([{ pool: 'PoolUsdc', base: PAXG, quote: USDC_MINT, baseSym: 'PAXG', quoteSym: 'USDC' }]));
+      if (url.includes(`/tokens/${XAUT}/pools`)) return json(poolBody([{ pool: 'PoolSol', base: XAUT, quote: WSOL_MINT, baseSym: 'XAUT0', quoteSym: 'SOL' }]));
+      if (url.includes('/pools/PoolUsdc/')) return json(ohlcv([100]));
+      if (url.includes('/pools/PoolSol/')) return json(ohlcv([7]));
+      throw new Error(url);
+    },
+  });
+  assert.equal(maxInFlight, 1);
+  assert.deepEqual(waits, [2500, 2500, 2500]);
+  assert.equal(result.ledger.usdTotal, 107);
+});
+
+test('a shared limiter serializes overlapping Solana reads', async () => {
+  let nowMs = 0;
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const waits: number[] = [];
+  const limiter = new GeckoLimiter(2500, async (ms) => { waits.push(ms); nowMs += ms; }, () => nowMs);
+  const fetchImpl = async (url: string) => {
+    inFlight += 1;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    await Promise.resolve();
+    inFlight -= 1;
+    if (url.includes('/pools?')) return json({ data: [], included: [] });
+    throw new Error(url);
+  };
+  await Promise.all([
+    loadSolanaVolumes([{ id: 'solana-paxg', address: PAXG, displayCode: 'PAXG' }], { now: NOW, limiter, fetchImpl }),
+    loadSolanaVolumes([{ id: 'solana-xaut0', address: XAUT, displayCode: 'XAUT0' }], { now: NOW, limiter, fetchImpl }),
+  ]);
+  assert.equal(maxInFlight, 1);
+  assert.deepEqual(waits, [2500]);
+});
+
+test('Retry-After 0 backs off instead of retrying immediately', async () => {
+  let nowMs = 0;
+  const waits: number[] = [];
+  let tries = 0;
+  const result = await loadSolanaVolumes([{ id: 'solana-paxg', address: PAXG, displayCode: 'PAXG' }], {
+    now: NOW, minIntervalMs: 2500, maxAttempts: 3, clock: () => nowMs,
+    sleep: async (ms) => { waits.push(ms); nowMs += ms; },
+    fetchImpl: async () => {
+      tries += 1;
+      if (tries < 3) return new Response('', { status: 429, headers: { 'retry-after': '0' } });
+      return json({ data: [], included: [] });
+    },
+  });
+  assert.deepEqual(waits, [5000, 10000]);
+  assert.equal(tries, 3);
+  assert.equal(result.byId['solana-paxg'].measured, true);
+  assert.equal(result.byId['solana-paxg'].volumeUsd, 0);
+});
+
+test('a 429 waits for Retry-After, then finishes the token', async () => {
+  let nowMs = 5_000_000;
+  const waits: number[] = [];
+  let pools = 0;
+  const result = await loadSolanaVolumes([{ id: 'solana-paxg', address: PAXG, displayCode: 'PAXG' }], {
+    now: NOW, minIntervalMs: 2500, clock: () => nowMs,
+    sleep: async (ms) => { waits.push(ms); nowMs += ms; },
+    fetchImpl: async (url) => {
+      if (url.includes('/pools?')) {
+        pools += 1;
+        if (pools === 1) return new Response('', { status: 429, headers: { 'retry-after': '7' } });
+        return json(poolBody([{ pool: 'PoolUsdc', base: PAXG, quote: USDC_MINT, baseSym: 'PAXG', quoteSym: 'USDC' }]));
+      }
+      if (url.includes('/ohlcv/')) return json(ohlcv([40, 10]));
+      throw new Error(url);
+    },
+  });
+  assert.equal(pools, 2);
+  assert.ok(waits.includes(7000));
+  assert.equal(result.byId['solana-paxg'].volumeUsd, 50);
+  assert.equal(result.ledger.usdTotal, 50);
+});
+
+test('a 429 that persists keeps tokens already measured and does not sum them into the ledger total', async () => {
+  let nowMs = 0;
+  const waits: number[] = [];
+  let xautTries = 0;
+  const tokens = [{ id: 'solana-paxg', address: PAXG, displayCode: 'PAXG' }, { id: 'solana-xaut0', address: XAUT, displayCode: 'XAUT0' }];
+  const result = await loadSolanaVolumes(tokens, {
+    now: NOW, minIntervalMs: 2500, clock: () => nowMs,
+    sleep: async (ms) => { waits.push(ms); nowMs += ms; },
+    fetchImpl: async (url) => {
+      if (url.includes(`/tokens/${XAUT}/`)) {
+        xautTries += 1;
+        return new Response('', { status: 429 });
+      }
+      if (url.includes(`/tokens/${PAXG}/pools`)) return json(poolBody([{ pool: 'PoolUsdc', base: PAXG, quote: USDC_MINT, baseSym: 'PAXG', quoteSym: 'USDC' }]));
+      if (url.includes('/pools/PoolUsdc/')) return json(ohlcv([80]));
+      throw new Error(url);
+    },
+  });
+  assert.equal(xautTries, GECKO_MAX_ATTEMPTS);
+  assert.equal(result.byId['solana-paxg'].volumeUsd, 80);
+  assert.equal(result.byId['solana-paxg'].measured, true);
+  assert.equal(result.byId['solana-xaut0'].measured, false);
+  assert.equal(result.byId['solana-xaut0'].volumeUsd, null);
+  assert.equal(result.ledger.usdTotal, null);
+  assert.equal(result.ledger.measured, false);
+  assert.equal(result.ledger.label, 'Partial: 1 of 2 tokens measured');
+  assert.equal(result.sourceReachable, false);
+  assert.ok(waits.includes(5000));
+  assert.ok(waits.includes(10000));
+});
+
+test('partial Solana progress keeps the last good token and withholds the ledger total', () => {
+  const tokens = [{ id: 'solana-paxg' }, { id: 'solana-xaut0' }];
+  const pax = measuredToken('solana-paxg', 'solana', 140, SOLANA_VOLUME_METHOD, SOLANA_VOLUME_SOURCE, NOW.toISOString(), '', 'counted');
+  const xaut = measuredToken('solana-xaut0', 'solana', 7, SOLANA_VOLUME_METHOD, SOLANA_VOLUME_SOURCE, new Date(NOW.getTime() + 1000).toISOString(), '', 'counted');
+  const missed = unmeasuredToken('solana-xaut0', 'solana', SOLANA_VOLUME_METHOD, SOLANA_VOLUME_SOURCE, 'rate limit');
+  const blank = solanaLedgerFrom([], null);
+  const first = nextSolanaCache(emptySolanaCache(), tokens, {
+    sourceReachable: false, byId: { 'solana-paxg': pax, 'solana-xaut0': missed }, ledger: blank,
+  }, NOW.getTime());
+  assert.equal(first.value?.byId['solana-paxg'].volumeUsd, 140);
+  assert.equal(first.value?.byId['solana-xaut0'].measured, false);
+  assert.equal(first.value?.ledger.usdTotal, null);
+  assert.equal(first.value?.ledger.label, 'Partial: 1 of 2 tokens measured');
+  assert.equal(first.failAt, NOW.getTime());
+  assert.equal(shouldRefreshSolana(first, tokens, NOW.getTime() + 1000, false), false);
+  assert.equal(shouldRefreshSolana(first, tokens, NOW.getTime() + FAIL_TTL_MS + 1, false), true);
+  assert.deepEqual(solanaTokensToFetch(tokens, first, NOW.getTime() + FAIL_TTL_MS + 1, false).map(token => token.id), ['solana-xaut0']);
+
+  const doneAt = NOW.getTime() + FAIL_TTL_MS + 1;
+  const second = nextSolanaCache(first, tokens, {
+    sourceReachable: false, byId: { 'solana-xaut0': xaut }, ledger: blank,
+  }, doneAt);
+  assert.equal(second.value?.byId['solana-paxg'].volumeUsd, 140);
+  assert.equal(second.value?.ledger.usdTotal, 147);
+  assert.equal(second.value?.ledger.label, '');
+  assert.equal(second.failAt, 0);
+  assert.equal(second.at, doneAt);
+  assert.equal(shouldRefreshSolana(second, tokens, doneAt + 1000, false), false);
+  assert.equal(shouldRefreshSolana(second, tokens, doneAt + SUCCESS_TTL_MS, false), true);
+
+  const kept = nextSolanaCache(second, tokens, {
+    sourceReachable: false,
+    byId: { 'solana-paxg': unmeasuredToken('solana-paxg', 'solana', SOLANA_VOLUME_METHOD, SOLANA_VOLUME_SOURCE, 'rate limit') },
+    ledger: blank,
+  }, doneAt + 5_000);
+  assert.equal(kept.value?.byId['solana-paxg'].volumeUsd, 140);
+  assert.equal(kept.value?.byId['solana-paxg'].asOf, pax.asOf);
+  assert.equal(kept.value?.ledger.usdTotal, 147);
+  assert.equal(kept.at, second.at);
+  assert.equal(kept.failAt, doneAt + 5_000);
+});
+
+test('a partial Solana snapshot round-trips without turning it into a total', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-solana-'));
+  try {
+    const tokens = [{ id: 'solana-paxg' }, { id: 'solana-xaut0' }];
+    const merged = mergeSolanaVolume(tokens, null, {
+      sourceReachable: false,
+      byId: {
+        'solana-paxg': measuredToken('solana-paxg', 'solana', 140, SOLANA_VOLUME_METHOD, SOLANA_VOLUME_SOURCE, NOW.toISOString(), '', 'counted'),
+      },
+      ledger: solanaLedgerFrom([], null),
+    }, NOW.toISOString());
+    const snapshot: SolanaVolumeSnapshot = { at: 0, failAt: NOW.getTime(), value: merged };
+    writeSolanaVolumeSnapshot(dir, snapshot);
+    const read = readSolanaVolumeSnapshot(dir);
+    assert.equal(read?.value.byId['solana-paxg'].volumeUsd, 140);
+    assert.equal(read?.value.byId['solana-xaut0'].measured, false);
+    assert.equal(read?.value.ledger.usdTotal, null);
+    assert.equal(read?.value.ledger.label, 'Partial: 1 of 2 tokens measured');
+    assert.equal(read?.failAt, NOW.getTime());
+    assert.equal(readSolanaVolumeSnapshot(path.join(dir, 'missing')), null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
