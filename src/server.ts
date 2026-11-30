@@ -12,6 +12,7 @@ import { SNAPSHOTS, type WeeklySnapshot, type SnapToken } from './content/snapsh
 import { BRIEFS, HOW_TO_ADD, type Brief } from './content/briefs.js';
 import { LEARN_GUIDES, CLAWBACK_FAQ, type LearnGuide, type LearnCtx } from './content/learn.js';
 import { seoHead, robotsTxt, sitemapXml, llmsTxt, orgLd, orgRef, websiteLd, datasetLd, breadcrumbLd, faqPageLd, tokenThingLd, snapshotsDatasetLd, classPublicPath, DEFAULT_DESCRIPTION, TAGLINE, SITE_URL, OG_IMAGE_PATH, type SeoMeta } from './seo.js';
+import { llmsFullTxt, type LlmsPage } from './llms-full.js';
 import { presentFromReport, PRESENTATION_MODEL, type PresentItem, type PresentTone } from './presentation.js';
 import { renderCardShell, renderDetailLead, renderHomeCard, renderLeadShell } from './face.js';
 import { activityPlain, industryTotal, isoWeek, loadActivities, pctLabel, rememberWeek, unknownActivity, VOLUME_METHOD, VOLUME_SOURCE, type VolumeWeek } from './volume.js';
@@ -1359,7 +1360,7 @@ function learnIndex() {
 <h2>See it in the data</h2><p><a href="/snapshots">Ledger snapshots</a> · <a href="/methodology">Methodology</a> · <a href="/faq">FAQ</a> · <a href="/api/tokens">JSON API</a></p></div>` });
 }
 
-function clawbackPillar() {
+function clawbackArticleHtml(): string {
   const ts: { id: string; name: string; clawback: boolean; globalFreeze: boolean; noFreeze: boolean; frozenLines: number | null; requireAuth: boolean }[] =
     snap?.tokens.length ? snap.tokens.map(t => ({ id: t.id, name: t.name, clawback: !!t.flags.allowTrustLineClawback, globalFreeze: !!t.flags.globalFreeze, noFreeze: !!t.flags.noFreeze, frozenLines: t.holders.frozenLines, requireAuth: !!t.flags.requireAuthorization }))
       : (SNAPSHOTS[0]?.tokens ?? []);
@@ -1368,19 +1369,7 @@ function clawbackPillar() {
   const list = (xs: typeof ts) => xs.length ? xs.map(link).join(', ') : '<i>none of the tracked tokens</i>';
   const cb = ts.filter(t => t.clawback), gf = ts.filter(t => t.globalFreeze), nf = ts.filter(t => t.noFreeze), fl = ts.filter(t => (t.frozenLines ?? 0) > 0);
   const rows = ts.map(t => `<tr><td>${link(t)}</td><td>${t.clawback ? '<b>on</b>' : 'off'}</td><td>${t.noFreeze ? 'yes (gave up freeze)' : 'no (can freeze)'}</td><td>${t.globalFreeze ? '<b>on</b>' : 'off'}</td><td>${fmt(t.frozenLines, 0)}</td><td>${t.requireAuth ? 'yes' : 'no'}</td></tr>`).join('');
-  const path = '/learn/clawback-freeze-trust-lines';
-  const h1 = 'Clawback, freeze and trust lines on XRPL: what they mean for metal tokens';
-  const description = 'What clawback, freeze, and trust lines let an XRPL issuer do. A control is not a finding of wrongdoing. Not advice.';
-  return page({
-    title: 'Clawback and freeze on XRPL · ReserveWatch', description, path, ogType: 'article',
-    jsonLd: [
-      breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Learn', path: '/learn' }, { name: 'Clawback, freeze and trust lines', path }]),
-      { '@context': 'https://schema.org', '@type': 'Article', headline: h1, description, datePublished: '2026-10-30', dateModified: COMPARE_UPDATED_ISO,
-        mainEntityOfPage: SITE_URL + path, author: { '@id': SITE_URL + '/#organization' }, publisher: orgRef() },
-      faqPageLd(CLAWBACK_FAQ),
-    ],
-    body: `<div class="legal"><h1>${esc(h1)}</h1><p class="muted">Last updated ${COMPARE_UPDATED}</p>
-<p class="notice"><b>Short version:</b> On the XRP Ledger, a gold, silver, platinum or other commodity token is an IOU from an issuer, and you hold it through a <b>trust line</b>. The issuer's account settings decide whether it can <b>freeze</b> your tokens or <b>claw them back</b>. ReserveWatch reads those settings straight from the ledger for every token it tracks. This is education, not investment advice, and these settings say nothing about whether metal sits in a vault.</p>
+  return `<p class="notice"><b>Short version:</b> On the XRP Ledger, a gold, silver, platinum or other commodity token is an IOU from an issuer, and you hold it through a <b>trust line</b>. The issuer's account settings decide whether it can <b>freeze</b> your tokens or <b>claw them back</b>. ReserveWatch reads those settings straight from the ledger for every token it tracks. This is education, not investment advice, and these settings say nothing about whether metal sits in a vault.</p>
 
 <h2>1. Trust lines: how you hold a token</h2>
 <p>XRP is the ledger's own coin. Every other token — including metal tokens — is issued by a specific account (the <b>issuer</b>). Before you can hold one, your account must open a <b>trust line</b> to that issuer. Think of it as saying, "I agree to hold up to this many of your tokens."</p>
@@ -1431,7 +1420,23 @@ function clawbackPillar() {
 
 <h2>How to check it yourself</h2>
 <p>Open the issuer address on a public explorer (each ReserveWatch token page links to XRPScan) and look at the account flags, or query the ledger's <code>account_info</code> method. ReserveWatch shows the same flags on every token page and in the free <a href="/api/tokens">JSON API</a>.</p>
-<p class="muted">Related: <a href="/methodology">How the health checks work</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/glossary">Glossary</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p></div>` });
+<p class="muted">Related: <a href="/methodology">How the health checks work</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/glossary">Glossary</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`;
+}
+
+function clawbackPillar() {
+  const path = '/learn/clawback-freeze-trust-lines';
+  const h1 = 'Clawback, freeze and trust lines on XRPL: what they mean for metal tokens';
+  const description = 'What clawback, freeze, and trust lines let an XRPL issuer do. A control is not a finding of wrongdoing. Not advice.';
+  return page({
+    title: 'Clawback and freeze on XRPL · ReserveWatch', description, path, ogType: 'article',
+    jsonLd: [
+      breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Learn', path: '/learn' }, { name: 'Clawback, freeze and trust lines', path }]),
+      { '@context': 'https://schema.org', '@type': 'Article', headline: h1, description, datePublished: '2026-10-30', dateModified: COMPARE_UPDATED_ISO,
+        mainEntityOfPage: SITE_URL + path, author: { '@id': SITE_URL + '/#organization' }, publisher: orgRef() },
+      faqPageLd(CLAWBACK_FAQ),
+    ],
+    body: `<div class="legal"><h1>${esc(h1)}</h1><p class="muted">Last updated ${COMPARE_UPDATED}</p>
+${clawbackArticleHtml()}</div>` });
 }
 
 // ---------- Commodity hubs (/commodities, /commodities/:slug) ----------
@@ -2018,6 +2023,33 @@ app.get('/robots.txt', (_q, r) => { r.type('text/plain').set('Cache-Control', 'p
 app.get('/llms.txt', (_q, r) => {
   const facts = snap ? stateAnswer(summarizeState(stateRows(), snap.updatedAt, snap.marketActivity)) : '';
   r.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(llmsTxt(facts));
+});
+function llmsFullPages(): LlmsPage[] {
+  const ctx: LearnCtx = {
+    lowLiqUsd: LOW_LIQ_USD, pegWarnPct: PEG_WARN_PCT, pegCritPct: PEG_CRIT_PCT,
+    maxSpreadPct: MAX_SPREAD_PCT, concWarnPct: CONC_WARN_PCT, badge, liveTable: '',
+  };
+  return [
+    { title: 'How readings are labeled', path: '/methodology', html: `<p>ReserveWatch separates measured facts, issuer features, and missing data from active problems. The legacy OK, WARN, or CRITICAL overall is the worst raw check. It is not a buy or sell rating and not proof of reserves.</p>${METHODOLOGY()}` },
+    { title: 'Frequently asked questions', path: '/faq', html: `<p>ReserveWatch publishes automated readings of public XRPL, Solana and Stellar data. These answers use the same plain words as the methodology and learn guides. They are not investment advice, not a vault audit, and not proof of reserves.</p>${FAQ_BLOCKS().map(b => `<h2>${b.q}</h2><p>${b.a}</p>`).join('')}` },
+    { title: 'About ReserveWatch', path: '/about', html: ABOUT() },
+    { title: 'Independence', path: '/independent', html: INDEPENDENT() },
+    { title: 'Disclaimer', path: '/disclaimer', html: DISCLAIMER },
+    { title: 'Clawback, freeze and trust lines', path: '/learn/clawback-freeze-trust-lines', html: clawbackArticleHtml() },
+    ...LEARN_GUIDES.map(g => ({ title: g.h1, path: `/learn/${g.slug}`, html: g.body(ctx) })),
+  ];
+}
+app.get('/llms-full.txt', (_q, r) => {
+  r.set('Content-Type', 'text/plain; charset=utf-8');
+  r.set('Cache-Control', 'public, max-age=3600');
+  r.send(llmsFullTxt({
+    updatedAt: snap?.updatedAt ?? null,
+    xrplTokens: snap?.tokens ?? [],
+    chainReadings,
+    rlusdLock,
+    xrplMarket: snap?.marketActivity ?? null,
+    pages: llmsFullPages(),
+  }));
 });
 // Crawlers that request /.well-known/llms.txt land on the same summary. /llms.txt stays the canonical URL.
 app.get('/.well-known/llms.txt', (_q, r) => {
