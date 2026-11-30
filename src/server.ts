@@ -629,6 +629,13 @@ function claimableTokenSection(tokenId: string, code: string, clawback: boolean 
 ${claw}
 <p class="meter-cap">${esc(reading.note)}</p></section>`;
 }
+/** Full tables after the board and the rest of the page. Solana has neither reading. */
+function bottomLedgerTables(which: LedgerTab): string {
+  if (which === 'solana') return '';
+  const claimable = claimableSection();
+  if (which === 'stellar') return claimable;
+  return `${escrowSection()}${claimable}`;
+}
 function xrplCite(t: TokenReport): [string, string] {
   const day = (t.updatedAt || new Date().toISOString()).slice(0, 10);
   const metal = commodityMeta(t.metal).name;
@@ -647,16 +654,16 @@ function listPage() {
     jsonLd: [orgLd(CONTACT_EMAIL), websiteLd(), datasetLd(snap?.updatedAt)],
     body: `<div class="mast"><h1>${esc(TAGLINE)}</h1>
 <p class="lede">Public readings for tokenized assets. XRPL is the default view. Solana and Stellar are the other tabs. Not a buy or sell list.</p>
-${header()}
-${escrowSection()}
 ${ledgerSwitch('xrpl', ledgerBoard('xrpl'))}
 ${homeAnswer()}
+${header()}
 ${legendRow()}
 ${labelsFold('xrpl')}</div>
 ${classStrip('xrpl')}
 ${activitySection('xrpl')}
 ${latestNewsHtml()}
-${todayLine('xrpl')}` });
+${todayLine('xrpl')}
+${bottomLedgerTables('xrpl')}` });
 }
 
 const METAL_NAME: Record<string, string> = Object.fromEntries(Object.entries(COMMODITY_META).map(([k, v]) => [k, v.name]));
@@ -1850,7 +1857,6 @@ function ledgerPage(which: Exclude<LedgerTab, 'xrpl'>) {
     ],
     body: `<div class="mast"><h1>${esc(copy.h1)}</h1>
 <p class="lede">${esc(copy.lede)}</p>
-${which === 'all' ? escrowSection() : ''}
 ${ledgerSwitch(which, ledgerBoard(which))}
 <p class="answer">${esc(ledgerAnswer(which))}</p>
 <h2>Short answers</h2>${faqs.map(item => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join('')}
@@ -1860,9 +1866,9 @@ ${legendRow()}
 ${labelsFold(which)}</div>
 ${classStrip(which)}
 ${activitySection(which)}
-${which === 'stellar' ? claimableSection() : ''}
 ${ledgerNewsSection(which)}
-${todayLine(which)}`,
+${todayLine(which)}
+${bottomLedgerTables(which)}`,
   });
 }
 function chainSupplyProse(token: NonNullable<ReturnType<typeof chainTokenById>>, row: ChainReading): string {
