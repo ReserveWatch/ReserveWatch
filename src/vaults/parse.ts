@@ -188,8 +188,16 @@ export function parseBroker(o: any, asset: AssetRef): BrokerReading {
   };
 }
 
-/** Ledger status words. They describe the loan's on-ledger state, not its quality. */
-export type LoanStatus = 'Active' | 'Late' | 'Impaired' | 'Defaulted' | 'Repaid';
+/**
+ * Ledger status words. They describe the loan's on-ledger state, not its quality.
+ * "Late, in grace": the next payment due date has passed but the grace period has not ended, so the
+ * broker may impair (after the due date) but may not default yet. "Past grace": the grace period has
+ * ended and the broker has not marked the loan defaulted. Both come before any impairment or default.
+ */
+export type LoanStatus = 'Active' | 'Late, in grace' | 'Past grace' | 'Impaired' | 'Defaulted' | 'Repaid';
+export const LOAN_STATUSES: LoanStatus[] = ['Active', 'Late, in grace', 'Past grace', 'Impaired', 'Defaulted', 'Repaid'];
+/** CSS / URL slug for a status. */
+export const statusSlug = (s: LoanStatus) => ({ 'Active': 'active', 'Late, in grace': 'late', 'Past grace': 'pastgrace', 'Impaired': 'impaired', 'Defaulted': 'defaulted', 'Repaid': 'repaid' } as const)[s];
 
 export interface LoanReading {
   id: string;
@@ -201,8 +209,13 @@ export interface LoanReading {
   totalValueOutstanding: number | null;
   periodicPayment: number | null;
   interestRatePct: number | null;
+  /** LateInterestRate (absent = 0). */
+  lateInterestRatePct?: number | null;
+  /** LatePaymentFee (absent = 0). */
+  latePaymentFee?: number | null;
   startDate: string | null;
   nextPaymentDue: string | null;
+  previousPaymentDue?: string | null;
   /** Next due date + GracePeriod: the earliest moment LoanManage may mark a default. */
   graceEnds: string | null;
   paymentIntervalSec: number | null;
@@ -212,36 +225,106 @@ export interface LoanReading {
   prevLedger: number | null;
 }
 
-export function loanStatus(flags: number, paymentsRemaining: number | null, nextDue: number | null, nowRipple: number): LoanStatus {
+export function loanStatus(flags: number, paymentsRemaining: number | null, nextDue: number | null, nowRipple: number, gracePeriod = 0): LoanStatus {
   if (flags & LSF_LOAN_DEFAULT) return 'Defaulted';
   if (flags & LSF_LOAN_IMPAIRED) return 'Impaired';
   if (paymentsRemaining === 0) return 'Repaid';
-  if (nextDue != null && nowRipple > nextDue) return 'Late';
+  if (nextDue != null && nowRipple > nextDue) return nowRipple <= nextDue + gracePeriod ? 'Late, in grace' : 'Past grace';
   return 'Active';
 }
 
 export function parseLoan(o: any, asset: AssetRef, nowRipple: number): LoanReading {
   const remaining = o.PaymentRemaining ?? 0;
   const next = o.NextPaymentDueDate ?? null;
+  // An absent GracePeriod is 0, like every absent numeric field.
+  const grace = Number(o.GracePeriod ?? 0) || 0;
   return {
     id: String(o.index ?? o.LedgerIndex ?? ''),
     brokerId: String(o.LoanBrokerID ?? ''),
     borrower: String(o.Borrower ?? ''),
     asset,
-    status: loanStatus(Number(o.Flags) || 0, remaining, next, nowRipple),
+    status: loanStatus(Number(o.Flags) || 0, remaining, next, nowRipple, grace),
     principalOutstanding: amountOr0(o.PrincipalOutstanding, asset),
     totalValueOutstanding: amountOr0(o.TotalValueOutstanding, asset),
     periodicPayment: amount(o.PeriodicPayment, asset),
     interestRatePct: tenthBpsToPct(o.InterestRate ?? 0),
+    lateInterestRatePct: tenthBpsToPct(o.LateInterestRate ?? 0),
+    latePaymentFee: amountOr0(o.LatePaymentFee, asset),
     startDate: rippleToIso(o.StartDate),
     nextPaymentDue: rippleToIso(next),
-    graceEnds: next != null && o.GracePeriod != null ? rippleToIso(next + Number(o.GracePeriod)) : null,
+    previousPaymentDue: rippleToIso(o.PreviousPaymentDueDate ?? null),
+    graceEnds: next != null ? rippleToIso(next + grace) : null,
     paymentIntervalSec: o.PaymentInterval ?? null,
-    gracePeriodSec: o.GracePeriod ?? null,
+    gracePeriodSec: o.GracePeriod ?? 0,
     paymentsRemaining: remaining,
     prevTx: o.PreviousTxnID ?? null,
     prevLedger: o.PreviousTxnLgrSeq ?? null,
   };
+}
+
+// ---------- Payment calendar (from ledger fields) ----------
+
+export interface ScheduledPayment {
+  loanId: string;
+  brokerId: string;
+  asset: AssetRef;
+  /** 1 = the next payment on the ledger. */
+  n: number;
+  of: number;
+  due: string;
+  graceEnds: string;
+  amount: number | null;
+  /** Due date already passed at the reading time (only possible for n = 1). */
+  overdue: boolean;
+  status: LoanStatus;
+}
+
+/**
+ * Remaining scheduled payments: NextPaymentDueDate + PaymentInterval × k for k < PaymentRemaining.
+ * A schedule read from the ledger, not a prediction that any payment will be made. Defaulted,
+ * impaired-and-repaid, and repaid loans have no schedule.
+ */
+export function scheduledPayments(l: LoanReading, untilIso: string, max = 24, nowIso: string = new Date().toISOString()): ScheduledPayment[] {
+  if (l.status === 'Defaulted' || l.status === 'Repaid' || !l.nextPaymentDue || !l.paymentsRemaining) return [];
+  const t0 = Date.parse(l.nextPaymentDue);
+  const step = (l.paymentIntervalSec ?? 0) * 1000;
+  const grace = (l.gracePeriodSec ?? 0) * 1000;
+  const until = Date.parse(untilIso);
+  const now = Date.parse(nowIso);
+  const out: ScheduledPayment[] = [];
+  for (let k = 0; k < l.paymentsRemaining && out.length < max; k++) {
+    const t = t0 + k * step;
+    if (t > until) break;
+    out.push({ loanId: l.id, brokerId: l.brokerId, asset: l.asset, n: k + 1, of: l.paymentsRemaining, due: new Date(t).toISOString(), graceEnds: new Date(t + grace).toISOString(), amount: l.periodicPayment, overdue: k === 0 && t < now, status: l.status });
+    if (!step) break;
+  }
+  return out;
+}
+
+export type CalendarBucket = 'Overdue, in grace' | 'Overdue, past grace' | 'Next 24 hours' | '1–7 days' | '8–30 days' | '31–90 days';
+export const CALENDAR_BUCKETS: CalendarBucket[] = ['Overdue, in grace', 'Overdue, past grace', 'Next 24 hours', '1–7 days', '8–30 days', '31–90 days'];
+export interface CalendarRow { bucket: CalendarBucket; asset: AssetRef; payments: number; loans: number; amount: number }
+
+/** Scheduled payments over the next 90 days, one row per bucket and asset. Unlike assets are never added. */
+export function paymentCalendar(loans: LoanReading[], nowIso: string): CalendarRow[] {
+  const now = Date.parse(nowIso);
+  const until = new Date(now + 90 * 86400_000).toISOString();
+  const m = new Map<string, CalendarRow & { ids: Set<string> }>();
+  for (const l of loans) {
+    for (const p of scheduledPayments(l, until, 400, nowIso)) {
+      const t = Date.parse(p.due);
+      const d = (t - now) / 86400_000;
+      const bucket: CalendarBucket = t < now ? (Date.parse(p.graceEnds) >= now ? 'Overdue, in grace' : 'Overdue, past grace') : d <= 1 ? 'Next 24 hours' : d <= 7 ? '1–7 days' : d <= 30 ? '8–30 days' : '31–90 days';
+      const key = bucket + '|' + p.asset.key;
+      const row = m.get(key) ?? { bucket, asset: p.asset, payments: 0, loans: 0, amount: 0, ids: new Set<string>() };
+      row.payments++;
+      row.amount += p.amount ?? 0;
+      row.ids.add(p.loanId);
+      row.loans = row.ids.size;
+      m.set(key, row);
+    }
+  }
+  return [...m.values()].map(({ ids: _ids, ...r }) => r).sort((a, b) => CALENDAR_BUCKETS.indexOf(a.bucket) - CALENDAR_BUCKETS.indexOf(b.bucket) || b.payments - a.payments);
 }
 
 // ---------- Events from transactions ----------
@@ -363,4 +446,177 @@ export function usdEquivalent(rows: AssetTotal[], price: (a: AssetRef) => number
     if (p == null) unpriced.push(r.asset.code); else sum += pick(r) * p;
   }
   return { usd: unpriced.length || !rows.length ? null : sum, unpriced };
+}
+
+// ---------- Settings change log (from transaction history) ----------
+
+export type SettingsChangeKind =
+  | 'Vault created' | 'Vault settings changed' | 'Vault deleted'
+  | 'Broker created' | 'Broker settings changed' | 'Broker deleted'
+  | 'Cover deposited' | 'Cover withdrawn' | 'Cover clawed back' | 'Cover used on default';
+
+export interface SettingChange { field: string; label: string; before: string | null; after: string | null }
+export interface SettingsChange {
+  kind: SettingsChangeKind;
+  objectId: string;
+  tx: string;
+  ledger: number | null;
+  at: string | null;
+  changes: SettingChange[];
+}
+
+type FieldKind = 'amount' | 'limit' | 'rate' | 'date' | 'raw' | 'flag';
+const VAULT_FIELDS: [string, string, FieldKind][] = [
+  ['AssetsMaximum', 'Deposit cap', 'limit'], ['DomainID', 'Permissioned domain', 'raw'], ['Data', 'Data field', 'raw'],
+  ['VaultKind', 'Vault kind', 'raw'], ['SubscriptionDate', 'Subscription ends', 'date'], ['RedemptionDate', 'Redemption opens', 'date'], ['Flags', 'Flags', 'flag'],
+];
+const BROKER_FIELDS: [string, string, FieldKind][] = [
+  ['DebtMaximum', 'Debt limit', 'limit'], ['CoverRateMinimum', 'Minimum cover rate', 'rate'], ['CoverRateLiquidation', 'Cover used on default (max, of minimum)', 'rate'],
+  ['ManagementFeeRate', 'Management fee', 'rate'], ['Data', 'Data field', 'raw'], ['CoverAvailable', 'First-loss cover', 'amount'],
+];
+
+function fmtField(kind: FieldKind, v: unknown, asset: AssetRef): string | null {
+  if (v == null) return null;
+  if (kind === 'amount') { const n = amount(v, asset); return n == null ? String(v) : `${n.toLocaleString('en-US', { maximumFractionDigits: 10 })} ${asset.code}`; }
+  if (kind === 'limit') { const n = amount(v, asset); return n == null ? String(v) : n === 0 ? 'No limit' : `${n.toLocaleString('en-US', { maximumFractionDigits: 10 })} ${asset.code}`; }
+  if (kind === 'rate') { const p = tenthBpsToPct(v); return p == null ? String(v) : `${p.toLocaleString('en-US', { maximumFractionDigits: 3 })}%`; }
+  if (kind === 'date') return rippleToIso(Number(v));
+  if (kind === 'flag') return `0x${Number(v).toString(16)}`;
+  return String(v);
+}
+
+/**
+ * Settings and cover changes for one Vault or LoanBroker, from account_tx entries with metadata.
+ * Each entry names the transaction, and every value comes from the object's metadata after the
+ * transaction (before values only when the metadata carries PreviousFields).
+ */
+export function settingsChangesFromTxs(entries: any[], objectId: string, type: 'Vault' | 'LoanBroker', asset: AssetRef): SettingsChange[] {
+  const out: SettingsChange[] = [];
+  const fields = type === 'Vault' ? VAULT_FIELDS : BROKER_FIELDS;
+  for (const e of entries) {
+    const { tx, meta, hash, ledger, at } = unwrapTx(e);
+    if (!tx || meta?.TransactionResult !== 'tesSUCCESS') continue;
+    const raw = (meta.AffectedNodes ?? []).find((n: AnyNode) => { const x = nodeOf(n); return x?.LedgerEntryType === type && x?.LedgerIndex === objectId; });
+    if (!raw) continue;
+    const created = !!raw.CreatedNode, deleted = !!raw.DeletedNode;
+    const node = nodeOf(raw);
+    const prev = node.PreviousFields ?? {};
+    const fin = node.FinalFields ?? node.NewFields ?? {};
+    const tt = String(tx.TransactionType);
+    let kind: SettingsChangeKind | null = null;
+    let watch = fields;
+    if (type === 'Vault') {
+      if (tt === 'VaultCreate' && created) kind = 'Vault created';
+      else if (tt === 'VaultSet') kind = 'Vault settings changed';
+      else if (tt === 'VaultDelete' || deleted) kind = 'Vault deleted';
+      watch = fields.filter(f => f[0] !== 'Flags' || created);
+    } else {
+      if (tt === 'LoanBrokerSet') kind = created ? 'Broker created' : 'Broker settings changed';
+      else if (tt === 'LoanBrokerDelete' || deleted) kind = 'Broker deleted';
+      else if (tt === 'LoanBrokerCoverDeposit') kind = 'Cover deposited';
+      else if (tt === 'LoanBrokerCoverWithdraw') kind = 'Cover withdrawn';
+      else if (tt === 'LoanBrokerCoverClawback') kind = 'Cover clawed back';
+      else if (tt === 'LoanManage' && 'CoverAvailable' in prev) kind = 'Cover used on default';
+      if (kind && kind.startsWith('Cover')) watch = fields.filter(f => f[0] === 'CoverAvailable');
+      else if (kind) watch = fields.filter(f => f[0] !== 'CoverAvailable');
+    }
+    if (!kind) continue;
+    const changes: SettingChange[] = [];
+    for (const [f, label, k] of watch) {
+      const after = fmtField(k, fin[f] ?? (k === 'amount' || k === 'limit' ? (deleted ? null : '0') : null), asset);
+      if (created) { if (fin[f] != null) changes.push({ field: f, label, before: null, after }); continue; }
+      if (f in prev) changes.push({ field: f, label, before: fmtField(k, prev[f], asset), after });
+      else if (tx[f] != null && kind.endsWith('settings changed')) changes.push({ field: f, label, before: null, after: fmtField(k, tx[f], asset) });
+      else if (k === 'amount' && kind.startsWith('Cover')) changes.push({ field: f, label, before: null, after });
+    }
+    if (kind.startsWith('Cover') && tx.Amount != null) {
+      const a = typeof tx.Amount === 'object' ? tx.Amount.value : tx.Amount;
+      changes.unshift({ field: 'Amount', label: 'Amount', before: null, after: fmtField('amount', a, asset) });
+    }
+    out.push({ kind, objectId, tx: hash, ledger, at, changes });
+  }
+  return out.sort((a, b) => (b.ledger ?? 0) - (a.ledger ?? 0));
+}
+
+// ---------- rwa.xyz-aligned loan record ----------
+
+/**
+ * One loan in field names aligned to the rwa.xyz loan schema (docs.rwa.xyz/schemas/loans), so
+ * aggregators can ingest it. Fields XLS-66 does not carry are null, never 0. xrpl_* fields keep the
+ * native ledger detail. See docs/vaults-api-schema.md for the mapping.
+ */
+export interface RwaLoan {
+  id: string;
+  status: 'active' | 'repaid' | 'late' | 'defaulted';
+  term_type: 'CLOSED_TERM';
+  created_date: string | null;
+  funding_start_date: null;
+  funding_end_date: null;
+  term_start_date: string | null;
+  term_end_date: string | null;
+  initial_principal_amount: null;
+  base_asset: { code: string; issuer: string | null; mpt_id: string | null; kind: string };
+  collateral_asset: null;
+  payment_interval_days: number | null;
+  num_of_payments_remaining: number | null;
+  amortization_type: null;
+  interest_rate: number | null;
+  late_fee_rate: number | null;
+  default_interest_rate: null;
+  onchain_address: string;
+  network: string;
+  protocol: string;
+  outstanding_principal_token: number | null;
+  written_off_principal_token: null;
+  periodic_payment_token: number | null;
+  next_payment_due_date: string | null;
+  grace_period_end_date: string | null;
+  xrpl_status: LoanStatus;
+  xrpl_loan_broker_id: string;
+  xrpl_borrower: string;
+  xrpl_total_value_outstanding_token: number | null;
+  xrpl_late_payment_fee_token: number | null;
+  xrpl_last_tx: string | null;
+  xrpl_last_ledger: number | null;
+}
+
+export function rwaLoan(l: LoanReading, network: VaultsNetwork): RwaLoan {
+  const status: RwaLoan['status'] = l.status === 'Defaulted' ? 'defaulted' : l.status === 'Repaid' ? 'repaid' : l.status === 'Active' ? 'active' : 'late';
+  const last = l.nextPaymentDue && l.paymentsRemaining && l.paymentIntervalSec != null
+    ? new Date(Date.parse(l.nextPaymentDue) + (l.paymentsRemaining - 1) * l.paymentIntervalSec * 1000).toISOString() : null;
+  const day = (iso: string | null) => (iso ? iso.slice(0, 10) : null);
+  return {
+    id: l.id,
+    status,
+    term_type: 'CLOSED_TERM',
+    created_date: day(l.startDate),
+    funding_start_date: null,
+    funding_end_date: null,
+    term_start_date: day(l.startDate),
+    term_end_date: status === 'active' || status === 'late' ? day(last) : null,
+    initial_principal_amount: null,
+    base_asset: { code: l.asset.code, issuer: l.asset.issuer ?? null, mpt_id: l.asset.mptId ?? null, kind: l.asset.kind },
+    collateral_asset: null,
+    payment_interval_days: l.paymentIntervalSec == null ? null : Math.round((l.paymentIntervalSec / 86400) * 10000) / 10000,
+    num_of_payments_remaining: l.paymentsRemaining,
+    amortization_type: null,
+    interest_rate: l.interestRatePct == null ? null : l.interestRatePct / 100,
+    late_fee_rate: l.lateInterestRatePct == null ? null : l.lateInterestRatePct / 100,
+    default_interest_rate: null,
+    onchain_address: l.id,
+    network: network === 'mainnet' ? 'XRP Ledger' : `XRP Ledger ${network}`,
+    protocol: 'XLS-66 Lending Protocol',
+    outstanding_principal_token: l.principalOutstanding,
+    written_off_principal_token: null,
+    periodic_payment_token: l.periodicPayment,
+    next_payment_due_date: l.status === 'Defaulted' || l.status === 'Repaid' ? null : l.nextPaymentDue,
+    grace_period_end_date: l.status === 'Defaulted' || l.status === 'Repaid' ? null : l.graceEnds,
+    xrpl_status: l.status,
+    xrpl_loan_broker_id: l.brokerId,
+    xrpl_borrower: l.borrower,
+    xrpl_total_value_outstanding_token: l.totalValueOutstanding,
+    xrpl_late_payment_fee_token: l.latePaymentFee ?? null,
+    xrpl_last_tx: l.prevTx,
+    xrpl_last_ledger: l.prevLedger,
+  };
 }
