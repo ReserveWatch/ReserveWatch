@@ -4,8 +4,9 @@ import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import { TOKENS } from '../src/config/tokens.ts';
 import {
-  ageDays, allAttestations, ATTESTATION_DISCLAIMER, freshnessLabel, freshnessStatus, presentAttestation, PUBLIC_RECORD_DISCLAIMER,
+  ageDays, allAttestations, ATTESTATION_DISCLAIMER, freshnessLabel, freshnessStatus, nextReportExpectedBy, presentAttestation, PUBLIC_RECORD_DISCLAIMER, REPORT_GRACE_DAYS,
 } from '../src/content/attestations.ts';
+import { ETH_TOKENS } from '../src/ledgers/ethereum.ts';
 import { CHAIN_TOKENS } from '../src/ledgers/registry.ts';
 import { commodityEscrowRows, escrowTableHtml, lockingFromAccount, LSF_ALLOW_TRUST_LINE_LOCKING, rlusdEscrowRow } from '../src/escrow.ts';
 import { handleMcpMessage } from '../src/mcp.ts';
@@ -17,56 +18,86 @@ import { app } from '../src/server.ts';
 const AS_OF = '2026-11-27';
 const RETIRED = 'peak' + 'academiccoaching';
 
-test('freshness follows cadence, grace, and a missing report date', () => {
-  assert.equal(freshnessStatus({ reportDate: null, cadenceDays: 30 }, AS_OF), 'UNPUBLISHED');
-  assert.equal(freshnessLabel('UNPUBLISHED', false), 'Not published / none found');
-  assert.equal(freshnessStatus({ reportDate: '2026-11-01', cadenceDays: 30 }, AS_OF), 'CURRENT');
+test('freshness follows the issuer-stated cadence plus the published grace, and a missing report date', () => {
+  assert.equal(REPORT_GRACE_DAYS, 45);
+  assert.equal(freshnessStatus({ reserveDate: null, cadenceDays: 30 }, AS_OF), 'UNPUBLISHED');
+  assert.equal(freshnessLabel('UNPUBLISHED'), 'Not published / none found');
   assert.equal(ageDays('2026-09-30', AS_OF), 58);
-  assert.equal(freshnessStatus({ reportDate: '2026-09-30', cadenceDays: 30 }, AS_OF), 'STALE');
-  assert.equal(freshnessStatus({ reportDate: '2026-09-27', cadenceDays: 30 }, AS_OF), 'OVERDUE');
-  assert.equal(freshnessStatus({ reportDate: '2026-09-30', cadenceDays: 90 }, AS_OF), 'CURRENT');
-  assert.equal(freshnessStatus({ reportDate: '2026-07-15', cadenceDays: 182 }, AS_OF), 'CURRENT');
-  assert.equal(freshnessStatus({ reportDate: '2026-06-01', cadenceDays: 90 }, AS_OF), 'OVERDUE');
-  assert.equal(freshnessStatus({ reportDate: '2026-09-28', cadenceDays: null }, AS_OF), 'CURRENT');
-  assert.equal(freshnessLabel('CURRENT', false), 'Dated report on file');
-  assert.equal(freshnessStatus({ reportDate: '2025-12-31', cadenceDays: null }, AS_OF), 'OVERDUE');
+  // 2026-09-30 + 30 + 45 = 2026-12-14. Within on Nov 27, overdue from Dec 15.
+  assert.equal(nextReportExpectedBy({ reserveDate: '2026-09-30', cadenceDays: 30 }), '2026-12-14');
+  assert.equal(freshnessStatus({ reserveDate: '2026-09-30', cadenceDays: 30 }, AS_OF), 'WITHIN_STATED_CADENCE');
+  assert.equal(freshnessStatus({ reserveDate: '2026-09-30', cadenceDays: 30 }, '2026-12-15'), 'OVERDUE_PER_STATED_CADENCE');
+  assert.equal(freshnessLabel('OVERDUE_PER_STATED_CADENCE'), "Overdue per issuer's stated cadence");
+  assert.equal(freshnessStatus({ reserveDate: '2026-10-30', cadenceDays: 30 }, AS_OF), 'WITHIN_STATED_CADENCE');
+  // The due date itself is still within; the day after is overdue.
+  assert.equal(freshnessStatus({ reserveDate: '2026-10-30', cadenceDays: 30 }, '2027-01-13'), 'WITHIN_STATED_CADENCE');
+  assert.equal(freshnessStatus({ reserveDate: '2026-10-30', cadenceDays: 30 }, '2027-01-14'), 'OVERDUE_PER_STATED_CADENCE');
+  assert.equal(freshnessStatus({ reserveDate: '2026-09-30', cadenceDays: 90 }, AS_OF), 'WITHIN_STATED_CADENCE');
+  // No stated cadence: no date is computed and nothing is called overdue.
+  assert.equal(freshnessStatus({ reserveDate: '2025-12-31', cadenceDays: null }, AS_OF), 'NO_STATED_CADENCE');
+  assert.equal(nextReportExpectedBy({ reserveDate: '2025-12-31', cadenceDays: null }), null);
+  assert.equal(freshnessLabel('NO_STATED_CADENCE'), 'Dated report on file; issuer states no cadence');
 });
 
-test('the registry covers every tracked token and does not invent a report date', () => {
+test('the registry covers every tracked token, keeps report fields separate, and does not invent a report date', () => {
   const rows = allAttestations();
-  const ids = [...TOKENS.map(token => token.id), ...CHAIN_TOKENS.map(token => token.id)];
+  const ids = [...TOKENS.map(token => token.id), ...CHAIN_TOKENS.map(token => token.id), ...ETH_TOKENS.map(token => token.id)];
   assert.deepEqual(rows.map(row => row.tokenId), ids);
   assert.equal(new Set(rows.map(row => row.tokenId)).size, rows.length);
-  for (const id of ['solana-paxg', 'solana-xaut0', 'solana-xaum', 'stellar-xaum', 'solana-dgld', 'solana-vnxau', 'stellar-vnxau']) {
-    const row = presentAttestation(id, AS_OF);
-    assert.ok(row.reportDate);
-    assert.ok(row.officialReportUrl);
-    assert.equal(row.checkedDate, '2026-11-27');
+  for (const id of ['solana-paxg', 'ethereum-paxg', 'solana-xaut0', 'ethereum-xaut', 'solana-xaum', 'stellar-xaum', 'solana-dgld', 'solana-vnxau', 'stellar-vnxau']) {
+    const row = presentAttestation(id, AS_OF, () => null);
+    assert.ok(row.reserveDate, id);
+    assert.ok(row.reportSignedDate, id);
+    assert.ok(row.reportSignedDate! >= row.reserveDate!, `${id} signed on or after the reserve date`);
+    assert.ok(row.engagementType, id);
+    assert.ok(row.independentFirm, id);
+    assert.match(row.sourcePdfUrl ?? '', /^https:\/\/.+/);
+    assert.match(row.sourcePdfSha256 ?? '', /^[0-9a-f]{64}$/);
+    assert.equal(row.registryCheckedDate, '2026-12-01');
+    assert.equal(row.checkedDate, row.registryCheckedDate);
+    assert.equal(row.reportDate, row.reserveDate);
+    assert.equal(row.accountingFirm, row.independentFirm);
     assert.equal(row.livePorFeed, false);
   }
-  const pax = presentAttestation('solana-paxg', AS_OF);
-  assert.equal(pax.accountingFirm, 'KPMG LLP');
-  assert.equal(pax.reportDate, '2026-09-30');
+  const pax = presentAttestation('solana-paxg', '2026-12-01', () => null);
+  assert.equal(pax.reserveDate, '2026-10-30');
+  assert.equal(pax.reportSignedDate, '2026-11-25');
+  assert.equal(pax.independentFirm, 'KPMG LLP');
+  assert.match(pax.engagementType!, /Examination/);
+  assert.equal(pax.sourcePdfUrl, 'https://framerusercontent.com/assets/MYK9AZ20FCoqgvSxOMgztIRvaM.pdf');
+  assert.equal(pax.sourcePdfSha256, 'fa03d2a471dacd39cf42c64df0031260f6a9c8e383b686e5f5826b30a1d18087');
   assert.equal(pax.cadenceDays, 30);
-  assert.equal(pax.status, 'STALE');
+  assert.equal(pax.status, 'WITHIN_STATED_CADENCE');
+  assert.equal(pax.nextReportExpectedBy, '2027-01-13');
   assert.equal(pax.barLookupUrl, 'https://paxg.com');
-  const xaut = presentAttestation('solana-xaut0', AS_OF);
+  const xaut = presentAttestation('solana-xaut0', '2026-12-01', () => null);
   assert.equal(xaut.issuer.includes('XAUT'), true);
-  assert.equal(xaut.status, 'CURRENT');
-  assert.equal(xaut.accountingFirm, 'BDO Italia S.p.A.');
-  const xaum = presentAttestation('solana-xaum', AS_OF);
-  assert.equal(xaum.status, 'CURRENT');
-  assert.ok(xaum.ageDays != null && xaum.ageDays > 120);
-  const dgld = presentAttestation('solana-dgld', AS_OF);
-  assert.equal(dgld.label, 'Dated report on file');
-  const vnx = presentAttestation('stellar-vnxau', AS_OF);
-  assert.equal(vnx.status, 'OVERDUE');
+  assert.equal(xaut.status, 'WITHIN_STATED_CADENCE');
+  assert.equal(xaut.independentFirm, 'BDO Advisory Services S.r.l.');
+  assert.match(xaut.engagementType!, /ISAE 3000R/);
+  assert.equal(xaut.reportSignedDate, '2026-10-30');
+  const xaum = presentAttestation('solana-xaum', '2026-12-01', () => null);
+  assert.equal(xaum.reserveDate, '2026-06-30');
+  assert.equal(xaum.reportSignedDate, '2026-07-17');
+  assert.equal(xaum.status, 'NO_STATED_CADENCE');
+  assert.equal(xaum.nextReportExpectedBy, null);
+  const dgld = presentAttestation('solana-dgld', '2026-12-01', () => null);
+  assert.equal(dgld.cadenceDays, 90);
+  assert.equal(dgld.nextReportExpectedBy, '2027-02-10');
+  assert.match(dgld.engagementType!, /Agreed-upon procedures/);
+  const vnx = presentAttestation('stellar-vnxau', '2026-12-01', () => null);
+  assert.equal(vnx.status, 'NO_STATED_CADENCE');
+  assert.equal(vnx.reportPageUrl, 'https://vnx.li/vnxau-transparency');
+  assert.equal(vnx.coverage.status, 'NOT_MEASURED');
+  assert.match(vnx.coverage.label, /no count for Stellar/);
   for (const token of TOKENS) {
     const row = presentAttestation(token.id, AS_OF);
+    assert.equal(row.reserveDate, null);
     assert.equal(row.reportDate, null);
     assert.equal(row.status, 'UNPUBLISHED');
     assert.equal(row.label, 'Not published / none found');
-    assert.equal(row.officialReportUrl, null);
+    assert.equal(row.sourcePdfUrl, null);
+    assert.equal(row.coverage.status, 'NOT_MEASURED');
   }
   const blob = JSON.stringify(rows);
   assert.equal(blob.toLowerCase().includes(RETIRED), false);
@@ -134,11 +165,14 @@ test('MCP tool results carry the reading, the canonical URL, and the disclaimer'
     jsonrpc: '2.0', id: 3, method: 'tools/call',
     params: { name: 'get_attestation_freshness', arguments: { tokenId: 'solana-paxg' } },
   }, { listTokens: () => ({ tokens: [] }), tokenReading: () => null, escrow: async () => ({ rows: [] }) });
-  const result = (called.body as { result: { content: { text: string }[]; structuredContent: { canonicalUrl: string; disclaimer: string; data: { reportDate: string } } } }).result;
-  assert.match(result.content[0].text, /2026-09-30/);
+  const result = (called.body as { result: { content: { text: string }[]; structuredContent: { canonicalUrl: string; disclaimer: string; data: { reportDate: string; reserveDate: string; reportSignedDate: string } } } }).result;
+  assert.match(result.content[0].text, /2026-10-30/);
+  assert.match(result.content[0].text, /fa03d2a471dacd39cf42c64df0031260f6a9c8e383b686e5f5826b30a1d18087/);
   assert.match(result.content[0].text, /https:\/\/thereservewatch\.com\/token\/solana-paxg/);
   assert.equal(result.structuredContent.disclaimer, PUBLIC_RECORD_DISCLAIMER);
-  assert.equal(result.structuredContent.data.reportDate, '2026-09-30');
+  assert.equal(result.structuredContent.data.reserveDate, '2026-10-30');
+  assert.equal(result.structuredContent.data.reportSignedDate, '2026-11-25');
+  assert.equal(result.structuredContent.data.reportDate, '2026-10-30');
   const note = await handleMcpMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, {
     listTokens: () => ({ tokens: [] }), tokenReading: () => null, escrow: async () => ({ rows: [] }),
   });

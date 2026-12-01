@@ -1,0 +1,222 @@
+// Daily issuer-report checker. Read only: it fetches public issuer pages, never posts, never
+// edits the registry. It flags (1) a report newer than the one in src/content/attestations.ts,
+// (2) a registry PDF whose bytes no longer match the stored SHA-256, and (3) any PDF link on an
+// issuer page that this checker has not seen before. A person reads any flagged PDF before the
+// registry changes.
+//
+// Usage: npx tsx scripts/check-issuer-reports.ts [--out DIR]
+// Writes DIR/YYYY-MM-DD.json, DIR/latest.json, DIR/latest.md and DIR/state.json (seen PDF links).
+// Exit code 0 when the run completed (even with findings), 1 only on a crash.
+
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ISSUER_REPORTS, ATTESTATION_CHECKED, type IssuerReport } from '../src/content/attestations.ts';
+
+const UA = 'ReserveWatch-issuer-report-checker/1.0 (+https://thereservewatch.com/attestations)';
+const outArg = process.argv.indexOf('--out');
+const OUT = path.resolve(outArg > -1 ? process.argv[outArg + 1] : 'issuer-report-checks');
+const MONTHS: Record<string, string> = {
+  january: '01', february: '02', march: '03', april: '04', may: '05', june: '06', july: '07', august: '08', september: '09', october: '10', november: '11', december: '12',
+  jan: '01', feb: '02', mar: '03', apr: '04', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+};
+
+type Level = 'NEW_REPORT' | 'PDF_CHANGED' | 'NEW_PDF_LINK' | 'UNREACHABLE' | 'OK' | 'INFO';
+interface Finding { issuer: string; level: Level; message: string; url?: string; newestSeen?: string | null }
+interface State { seen: Record<string, string[]> }
+
+type Got = { ok: boolean; status: number; text: string; bytes: Buffer };
+
+/** Some issuer CDNs (Cloudflare on docs.matrixdock.com) refuse Node's TLS client but serve curl
+ * with the same user agent, so a 403 or network error retries once through the curl binary. */
+function curlGet(url: string): Got {
+  try {
+    const out = execFileSync('curl', ['-sL', '--max-time', '30', '-A', UA, '-w', '\n%{http_code}', url], { maxBuffer: 64 * 1024 * 1024 });
+    const cut = out.lastIndexOf(0x0a);
+    const status = Number(out.subarray(cut + 1).toString()) || 0;
+    const bytes = out.subarray(0, cut);
+    return { ok: status >= 200 && status < 300, status, text: bytes.toString('utf8'), bytes };
+  } catch (e) {
+    return { ok: false, status: 0, text: String((e as Error).message || e), bytes: Buffer.alloc(0) };
+  }
+}
+
+async function get(url: string): Promise<Got> {
+  let got: Got;
+  try {
+    const res = await fetch(url, { headers: { 'user-agent': UA, accept: '*/*' }, redirect: 'follow', signal: AbortSignal.timeout(30_000) });
+    const bytes = Buffer.from(await res.arrayBuffer());
+    got = { ok: res.ok, status: res.status, text: bytes.toString('utf8'), bytes };
+  } catch (e) {
+    got = { ok: false, status: 0, text: String((e as Error).message || e), bytes: Buffer.alloc(0) };
+  }
+  if (got.status === 403 || got.status === 0) {
+    const viaCurl = curlGet(url);
+    if (viaCurl.ok) return viaCurl;
+  }
+  return got;
+}
+
+const sha256 = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+const reportFor = (issuer: string) => ISSUER_REPORTS.find(r => r.issuer === issuer)!;
+const monthKey = (iso: string) => iso.slice(0, 7);
+
+function compareNewest(issuer: string, report: IssuerReport, newest: string | null, url: string, unit: 'day' | 'month'): Finding {
+  if (!newest) return { issuer, level: 'UNREACHABLE', message: 'Report list could not be parsed. Check the page by hand.', url, newestSeen: null };
+  const stored = unit === 'month' ? monthKey(report.reserveDate) : report.reserveDate;
+  if (newest > stored) return { issuer, level: 'NEW_REPORT', message: `Issuer page lists a report for ${newest}; registry has ${report.reserveDate}. Read the new PDF and update src/content/attestations.ts plus the corrections log.`, url, newestSeen: newest };
+  return { issuer, level: 'OK', message: `Newest listed ${newest}; registry has ${report.reserveDate}.`, url, newestSeen: newest };
+}
+
+/** Paxos PAXG: each PDF link carries aria-label="Open October 2026 report". */
+async function paxos(): Promise<{ finding: Finding; links: string[] }> {
+  const r = reportFor('Paxos');
+  const page = await get(r.reportPageUrl);
+  if (!page.ok) return { finding: { issuer: r.issuer, level: 'UNREACHABLE', message: `HTTP ${page.status}`, url: r.reportPageUrl }, links: [] };
+  const rows = [...page.text.matchAll(/href="(https:\/\/framerusercontent\.com\/assets\/[A-Za-z0-9]+\.pdf)"[^>]*aria-label="Open ([A-Za-z]+) (\d{4}) report"/g)]
+    .map(m => ({ url: m[1], month: `${m[3]}-${MONTHS[m[2].toLowerCase()] ?? '00'}` }));
+  const newest = rows.map(x => x.month).sort().at(-1) ?? null;
+  const finding = compareNewest(r.issuer, r, newest, r.reportPageUrl, 'month');
+  const top = rows.find(x => x.month === newest);
+  if (top && finding.level === 'NEW_REPORT') finding.url = top.url;
+  return { finding, links: rows.map(x => x.url) };
+}
+
+/** Tether Gold: the reports list ships in the site bundle as {date:"YYYY-MM-DD",href:"/docs/reports/..."}. */
+async function tether(): Promise<{ finding: Finding; links: string[] }> {
+  const r = reportFor('Tether Gold (XAUT / XAUt0)');
+  const home = await get('https://gold.tether.to/');
+  const bundle = home.text.match(/src="(\/assets\/index-[A-Za-z0-9_-]+\.js)"/)?.[1];
+  if (!bundle) return { finding: { issuer: r.issuer, level: 'UNREACHABLE', message: 'Site bundle not found.', url: r.reportPageUrl }, links: [] };
+  const js = await get('https://gold.tether.to' + bundle);
+  const rows = [...js.text.matchAll(/\{date:"(\d{4}-\d{2}-\d{2})",href:"(\/docs\/reports\/[^"]+\.pdf)"\}/g)].map(m => ({ date: m[1], url: 'https://gold.tether.to' + m[2] }));
+  const newest = rows.map(x => x.date).sort().at(-1) ?? null;
+  const finding = compareNewest(r.issuer, r, newest, r.reportPageUrl, 'day');
+  const top = rows.find(x => x.date === newest);
+  if (top && finding.level === 'NEW_REPORT') finding.url = top.url;
+  return { finding, links: rows.map(x => x.url) };
+}
+
+/** Matrixdock: the docs page is markdown with "Bureau Veritas Audit Jul 2026.pdf" links. */
+async function matrixdock(): Promise<{ finding: Finding; links: string[] }> {
+  const r = reportFor('Matrixdock');
+  const md = await get('https://docs.matrixdock.com/english/gold-token-xaum/physical-gold-vault-audit.md');
+  const rows = [...md.text.matchAll(/\(<\.\.\/assets\/([^>]*Audit ([A-Za-z]{3}) (\d{4})\.pdf)>\)/g)]
+    .map(m => ({ url: 'https://docs.matrixdock.com/english/assets/' + encodeURIComponent(m[1]).replace(/%2F/g, '/'), month: `${m[3]}-${MONTHS[m[2].toLowerCase()] ?? '00'}` }));
+  const newest = rows.map(x => x.month).sort().at(-1) ?? null;
+  // Matrixdock reports are named by attendance month; the stored reserve date is the prior month end.
+  const storedMonth = monthKey(r.reportSignedDate ?? r.reserveDate);
+  const finding: Finding = !newest
+    ? { issuer: r.issuer, level: 'UNREACHABLE', message: 'Audit list could not be parsed.', url: r.reportPageUrl, newestSeen: null }
+    : newest > storedMonth
+      ? { issuer: r.issuer, level: 'NEW_REPORT', message: `Docs list a "${newest}" audit; registry has the report signed ${r.reportSignedDate}. Read the new PDF.`, url: rows.find(x => x.month === newest)?.url, newestSeen: newest }
+      : { issuer: r.issuer, level: 'OK', message: `Newest listed ${newest}; registry has the report signed ${r.reportSignedDate}.`, url: r.reportPageUrl, newestSeen: newest };
+  return { finding, links: rows.map(x => x.url) };
+}
+
+/** VNX: transparency page lists "31.12.2025 Gold reserve report ..." with a PDF link. */
+async function vnx(): Promise<{ finding: Finding; links: string[] }> {
+  const r = reportFor('VNX Commodities AG');
+  const page = await get(r.reportPageUrl);
+  if (!page.ok) return { finding: { issuer: r.issuer, level: 'UNREACHABLE', message: `HTTP ${page.status}`, url: r.reportPageUrl }, links: [] };
+  const links = [...new Set([...page.text.matchAll(/href="([^"]+\.pdf)"/gi)].map(m => new URL(m[1], r.reportPageUrl).href))];
+  const dates = [...page.text.matchAll(/\b(\d{2})\.(\d{2})\.(\d{4})\b/g)].map(m => `${m[3]}-${m[2]}-${m[1]}`);
+  return { finding: compareNewest(r.issuer, r, dates.sort().at(-1) ?? null, r.reportPageUrl, 'day'), links };
+}
+
+/** Gold Token SA: dgld.ch/audits lists every PDF; independent reports carry the firm name in the file name. */
+async function dgld(): Promise<{ finding: Finding; links: string[] }> {
+  const r = reportFor('Gold Token SA');
+  const page = await get(r.reportPageUrl);
+  if (!page.ok) return { finding: { issuer: r.issuer, level: 'UNREACHABLE', message: `HTTP ${page.status}`, url: r.reportPageUrl }, links: [] };
+  const links = [...new Set([...page.text.matchAll(/https:\/\/files\.dgld\.ch\/reports\/[^"'\s<>]+\.pdf/g)].map(m => m[0]))];
+  const independent = links.filter(u => /grant_thornton|audit|assurance|procedures/i.test(u));
+  const unknown = independent.filter(u => u !== r.sourcePdfUrl);
+  const finding: Finding = unknown.length
+    ? { issuer: r.issuer, level: 'NEW_REPORT', message: `Independent-report PDF not in the registry: ${unknown.join(', ')}. Read it.`, url: unknown[0], newestSeen: null }
+    : { issuer: r.issuer, level: 'OK', message: `Independent report on the audits page is still ${path.basename(r.sourcePdfUrl)}. ${links.length - independent.length} issuer inventory lists or deposit confirmations are also listed (issuer documents, not independent reports).`, url: r.reportPageUrl, newestSeen: null };
+  return { finding, links };
+}
+
+/** XRPL issuers with no dated report on file: list PDF links and report-like words so a new one is noticed. */
+const XRPL_PAGES: { issuer: string; url: string }[] = [
+  { issuer: 'Assetiko (gold, XAUa)', url: 'https://gold.assetiko.com' },
+  { issuer: 'Assetiko (silver, XAGa)', url: 'https://silver.assetiko.com' },
+  { issuer: 'Assetiko (platinum, XPTa)', url: 'https://platinum.assetiko.com' },
+  { issuer: 'Meld Gold', url: 'https://www.meld.gold/tokens' },
+  { issuer: 'Justoken', url: 'https://www.justoken.com' },
+  { issuer: 'Ctrl Alt', url: 'https://ctrl-alt.co' },
+];
+
+async function xrplPage(issuer: string, url: string): Promise<{ finding: Finding; links: string[] }> {
+  const page = await get(url);
+  if (!page.ok) return { finding: { issuer, level: 'UNREACHABLE', message: `HTTP ${page.status || 'no response'}`, url }, links: [] };
+  const links = [...new Set([...page.text.matchAll(/href="([^"]+\.pdf)"/gi)].map(m => { try { return new URL(m[1], url).href; } catch { return m[1]; } }))];
+  const words = [...new Set([...page.text.matchAll(/\b(attestation|audit(?:ed)? report|reserve report|proof of reserves?|assurance report|quarterly)\b/gi)].map(m => m[1].toLowerCase()))];
+  return { finding: { issuer, level: 'INFO', message: `${links.length} PDF link(s) on page${words.length ? `; mentions: ${words.join(', ')}` : '; no report wording found'}.`, url }, links };
+}
+
+/** Re-download every registry PDF and compare its SHA-256 with the stored value. */
+async function pdfHashes(): Promise<Finding[]> {
+  return Promise.all(ISSUER_REPORTS.map(async r => {
+    const pdf = await get(r.sourcePdfUrl);
+    if (!pdf.ok) return { issuer: r.issuer, level: 'UNREACHABLE' as Level, message: `Registry PDF returned HTTP ${pdf.status || 'no response'}.`, url: r.sourcePdfUrl };
+    const hash = sha256(pdf.bytes);
+    return hash === r.sourcePdfSha256
+      ? { issuer: r.issuer, level: 'OK' as Level, message: 'Registry PDF bytes match the stored SHA-256.', url: r.sourcePdfUrl }
+      : { issuer: r.issuer, level: 'PDF_CHANGED' as Level, message: `Registry PDF SHA-256 is now ${hash}; stored ${r.sourcePdfSha256}. The file at that URL changed.`, url: r.sourcePdfUrl };
+  }));
+}
+
+async function main() {
+  fs.mkdirSync(OUT, { recursive: true });
+  const statePath = path.join(OUT, 'state.json');
+  const state: State = fs.existsSync(statePath) ? JSON.parse(fs.readFileSync(statePath, 'utf8')) : { seen: {} };
+  const firstRun = !fs.existsSync(statePath);
+  const started = new Date();
+  const checks = await Promise.all([
+    paxos(), tether(), matrixdock(), vnx(), dgld(),
+    ...XRPL_PAGES.map(p => xrplPage(p.issuer, p.url)),
+  ]);
+  const findings: Finding[] = checks.map(c => c.finding);
+  for (const c of checks) {
+    const key = c.finding.issuer;
+    const seen = new Set(state.seen[key] ?? []);
+    const fresh = c.links.filter(u => !seen.has(u));
+    if (!firstRun && seen.size && fresh.length) {
+      for (const u of fresh) findings.push({ issuer: key, level: 'NEW_PDF_LINK', message: 'PDF link not seen on earlier runs.', url: u });
+    }
+    state.seen[key] = [...new Set([...seen, ...c.links])].sort();
+  }
+  findings.push(...await pdfHashes());
+  const day = started.toISOString().slice(0, 10);
+  const flagged = findings.filter(f => f.level === 'NEW_REPORT' || f.level === 'PDF_CHANGED' || f.level === 'NEW_PDF_LINK');
+  const unreachable = findings.filter(f => f.level === 'UNREACHABLE');
+  const result = {
+    checkedAt: started.toISOString(),
+    registryCheckedDate: ATTESTATION_CHECKED,
+    firstRun,
+    summary: flagged.length ? `ACTION: ${flagged.length} finding(s) need a person to read the issuer PDF.` : unreachable.length ? `No new reports. ${unreachable.length} page(s) unreachable or unparsed.` : 'No new reports. Registry PDFs unchanged.',
+    flagged,
+    unreachable,
+    findings,
+  };
+  fs.writeFileSync(path.join(OUT, `${day}.json`), JSON.stringify(result, null, 2) + '\n');
+  fs.writeFileSync(path.join(OUT, 'latest.json'), JSON.stringify(result, null, 2) + '\n');
+  fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + '\n');
+  const md = [
+    `# Issuer report check ${result.checkedAt}`,
+    '',
+    `Registry checked date in code: ${ATTESTATION_CHECKED}. ${result.summary}`,
+    '',
+    ...findings.map(f => `- **${f.level}** · ${f.issuer}: ${f.message}${f.url ? ` (${f.url})` : ''}`),
+    '',
+  ].join('\n');
+  fs.writeFileSync(path.join(OUT, 'latest.md'), md);
+  console.log(result.summary);
+  for (const f of [...flagged, ...unreachable]) console.log(`${f.level} ${f.issuer}: ${f.message}${f.url ? ` ${f.url}` : ''}`);
+  console.log(`Wrote ${path.join(OUT, 'latest.md')}`);
+}
+
+main().catch(e => { console.error(e); process.exit(1); });

@@ -4,6 +4,9 @@ import { attribution } from './vaults/licence.js';
 import { TOKENS } from './config/tokens.js';
 import { SOLANA_VOLUME_METHOD } from './ledgers/markets.js';
 import { CHAIN_TOKENS } from './ledgers/registry.js';
+import { ETH_TOKENS } from './ledgers/ethereum.js';
+import { ATTESTATION_CHECKED, NEXT_REPORT_RULE, presentAttestation } from './content/attestations.js';
+import { CORRECTIONS, CORRECTIONS_PATH } from './content/corrections.js';
 import { loadNews, newsDays, type NewsFile } from './content/news.js';
 import { SNAPSHOTS } from './content/snapshots.js';
 import { CLASS_PAGES } from './content/commodities.js';
@@ -214,6 +217,7 @@ ${liveFacts ? liveFacts + '\n\n' : ''}Cite a reading as: ReserveWatch, YYYY-MM-D
 - Solana JSON: ${abs('/api/tokens?ledger=solana')}. Stellar JSON: ${abs('/api/tokens?ledger=stellar')}. All three: ${abs('/api/tokens?ledger=all')}. Per-token JSON uses the page id, for example ${abs('/api/tokens/solana-paxg')}. Those API responses ask search engines not to index them. They are free to cite.
 - Solana gold commodity tokens: ${CHAIN_TOKENS.filter(t => t.ledger === 'solana').map(t => `${t.name} (${abs('/token/' + t.id)})`).join('; ')}.
 - Stellar gold commodity tokens: ${CHAIN_TOKENS.filter(t => t.ledger === 'stellar').map(t => `${t.name} (${abs('/token/' + t.id)})`).join('; ')}.
+- Ethereum gold commodity tokens (${abs('/ledger/ethereum')}): ${ETH_TOKENS.map(t => `${t.name}, contract ${t.address} (${abs('/token/' + t.id)})`).join('; ')}. Each page shows on-chain supply compared with the issuer's attested token count, the issuer's latest report dates, live PoR feed yes or no, the issuer's bar lookup, and the issuer controls readable from the contract. Ethereum JSON: ${abs('/api/tokens?ledger=ethereum')}. Ethereum supply is not added to any other network.
 - No silver or other non-gold commodity token is tracked on Solana or Stellar. ${abs('/silver')} says so. ${abs('/gold')} links the gold tokens on all three ledgers.
 - Badges: ${abs('/badge/{id}.svg')} for every tracked id, including Solana and Stellar. The image is a supply line, not a rating and not a vault check.
 - Alerts RSS: ${abs('/alerts/feed.xml')} plus ${abs('/alerts/feed.xml?ledger=xrpl')}, ${abs('/alerts/feed.xml?ledger=solana')}, and ${abs('/alerts/feed.xml?ledger=stellar')}.
@@ -234,8 +238,11 @@ News: /news (daily summaries with sources), RSS /news/feed.xml, JSON /api/news
 ${vaults ? `- [Vault reserves](${vaults.url}): on-chain reserve health for XRPL lending vaults (XLS-65 Single Asset Vault, XLS-66 Lending Protocol). Assets in vault vs lent out per asset, first-loss cover vs the on-ledger minimum, debt limits, phases, and impaired or defaulted loans. Ledger facts, not a default prediction or a safety rating. JSON: ${abs('/api/vaults')}. ${vaults.plain}
 - Vault reserves API (free, no key): ${abs('/api/vaults/v1/loans')} (rwa.xyz-aligned loan fields; collateral_asset is always null), ${abs('/api/vaults/v1/calendar')} (scheduled payments), ${abs('/api/vaults/v1/snapshots')} (daily snapshot index). Per vault: ${abs('/api/vaults/xrpl/{vaultId}')}. Per broker: ${abs('/api/vaults/xrpl/broker/{brokerId}')}. Amounts in different assets are never added together.
 - Vault reserves method and neutrality policy: ${abs('/vaults/method')}. Daily hashed snapshots: ${abs('/vaults/snapshots')}. Each file: ${abs('/vaults/snapshots/{YYYY-MM-DD}.json')}, never rewritten; its SHA-256 is in the index.
-- Vault reserves MCP tools at ${abs('/mcp')}: list_vaults, get_vault, get_broker, list_loans, get_payment_calendar, list_vault_snapshots, get_vault_snapshot. Read only.\n` : vaultsPrelaunch ? `- [Vault reserves](${abs('/vaults')}): pre-launch status of the XRPL SingleAssetVault, LendingProtocol and LendingProtocolV1_1 amendments, with earliest activation times if the majority holds. Readings, the API, MCP tools and daily snapshots start when the amendments are enabled on mainnet. XRPL lending loans carry no on-ledger collateral: ${abs('/learn/xrpl-lending-loans-collateral')}.\n` : ''}- [Attestations](${abs('/attestations')}): issuer-published report dates and live proof-of-reserves feed status for tracked commodity tokens. ReserveWatch has not audited any vault.
-- Attestation JSON: ${abs('/api/attestations')}
+- Vault reserves MCP tools at ${abs('/mcp')}: list_vaults, get_vault, get_broker, list_loans, get_payment_calendar, list_vault_snapshots, get_vault_snapshot. Read only.\n` : vaultsPrelaunch ? `- [Vault reserves](${abs('/vaults')}): pre-launch status of the XRPL SingleAssetVault, LendingProtocol and LendingProtocolV1_1 amendments, with earliest activation times if the majority holds. Readings, the API, MCP tools and daily snapshots start when the amendments are enabled on mainnet. XRPL lending loans carry no on-ledger collateral: ${abs('/learn/xrpl-lending-loans-collateral')}.\n` : ''}- [Attestations](${abs('/attestations')}): issuer report registry for tracked commodity tokens, checked ${ATTESTATION_CHECKED}. Separate fields for reserve date (as of), report signed date, engagement type as the report states it, independent firm, source PDF URL and its SHA-256, next report expected by, and report coverage of today's supply per network. ReserveWatch has not audited any vault.
+- Latest PAXG report on file: ${(() => { const v = presentAttestation('ethereum-paxg'); return `reserve date ${v.reserveDate}, signed ${v.reportSignedDate}, ${v.independentFirm}, ${v.sourcePdfUrl}`; })()}.
+- Next report rule: ${NEXT_REPORT_RULE}
+- Attestation JSON: ${abs('/api/attestations')}. MCP tool: get_attestation_freshness.
+- [Corrections log](${abs(CORRECTIONS_PATH)}): dated fixes with the old value, the new value, and the source. JSON: ${abs('/api/corrections')}.
 - XRPL TokenEscrow readiness JSON: ${abs('/api/escrow-readiness')} (allowTrustLineLocking for tracked XRPL commodity tokens, plus RLUSD as a reference settlement asset, not a commodity token). XLS-85 is XRP Ledger only.
 - Stellar claimable balances are on each Stellar token page and ${abs('/ledger/stellar')}. The same count and amount are on ${abs('/api/tokens?ledger=stellar')} under claimableBalances. MCP tool: get_stellar_claimable_balances.
 - Per-ledger 7-day volume is marketActivity on ${abs('/api/tokens')} (method, source, asOf). ledger=all returns xrpl, solana, and stellar separately. They are not added together.
@@ -260,14 +267,16 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
   const newest = days[0]?.date ?? legalDate;
   const urls: { loc: string; lastmod: string; changefreq: string; priority: string }[] = [
     { loc: abs('/'), lastmod: liveDate, changefreq: 'hourly', priority: '1.0' },
-    ...(['solana', 'stellar', 'all'] as const).map(id => ({ loc: abs(`/ledger/${id}`), lastmod: liveDate, changefreq: 'hourly', priority: id === 'all' ? '0.6' : '0.8' })),
+    ...(['solana', 'stellar', 'ethereum', 'all'] as const).map(id => ({ loc: abs(`/ledger/${id}`), lastmod: liveDate, changefreq: 'hourly', priority: id === 'all' ? '0.6' : '0.8' })),
     ...TOKENS.map(t => ({ loc: abs(`/token/${t.id}`), lastmod: liveDate, changefreq: 'hourly', priority: '0.8' })),
     ...CHAIN_TOKENS.map(t => ({ loc: abs(`/token/${t.id}`), lastmod: liveDate, changefreq: 'hourly', priority: '0.8' })),
+    ...ETH_TOKENS.map(t => ({ loc: abs(`/token/${t.id}`), lastmod: liveDate, changefreq: 'hourly', priority: '0.8' })),
     { loc: abs('/commodities'), lastmod: liveDate, changefreq: 'daily', priority: '0.8' },
     { loc: abs('/state'), lastmod: liveDate, changefreq: 'daily', priority: '0.9' },
     ...CLASS_PAGES.map(c => ({ loc: abs(classPublicPath(c.slug)), lastmod: TOKENS.some(t => c.codes.includes(t.metal)) ? liveDate : legalDate, changefreq: 'weekly', priority: TOKENS.some(t => c.codes.includes(t.metal)) ? '0.8' : '0.5' })),
-    { loc: abs('/attestations'), lastmod: '2026-11-27', changefreq: 'weekly', priority: '0.6' },
-    { loc: abs('/methodology'), lastmod: '2026-11-06', changefreq: 'monthly', priority: '0.6' },
+    { loc: abs('/attestations'), lastmod: ATTESTATION_CHECKED, changefreq: 'daily', priority: '0.7' },
+    { loc: abs(CORRECTIONS_PATH), lastmod: [...CORRECTIONS.map(c => c.date)].sort().at(-1) ?? legalDate, changefreq: 'weekly', priority: '0.5' },
+    { loc: abs('/methodology'), lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.6' },
     { loc: abs('/about'), lastmod: '2026-11-06', changefreq: 'monthly', priority: '0.5' },
     { loc: abs('/independent'), lastmod: '2026-11-06', changefreq: 'monthly', priority: '0.5' },
     { loc: abs('/alerts'), lastmod: liveDate, changefreq: 'daily', priority: '0.5' },
@@ -289,8 +298,8 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs(DATA_LICENSE_PATH), lastmod: '2026-11-20', changefreq: 'yearly', priority: '0.3' },
     { loc: abs('/terms'), lastmod: legalDate, changefreq: 'yearly', priority: '0.3' },
     { loc: abs('/contact'), lastmod: legalDate, changefreq: 'yearly', priority: '0.3' },
-    { loc: abs('/llms.txt'), lastmod: '2026-11-24', changefreq: 'monthly', priority: '0.3' },
-    { loc: abs('/llms-full.txt'), lastmod: '2026-11-30', changefreq: 'daily', priority: '0.3' },
+    { loc: abs('/llms.txt'), lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.3' },
+    { loc: abs('/llms-full.txt'), lastmod: '2026-12-01', changefreq: 'daily', priority: '0.3' },
     // Additive: vault reserve pages, only when the caller passes them (mainnet).
     ...extra.map(u => ({ loc: abs(u.path), lastmod: u.lastmod, changefreq: u.changefreq, priority: u.priority })),
   ];

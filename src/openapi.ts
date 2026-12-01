@@ -1,5 +1,58 @@
 // OpenAPI 3.1 description of the public read-only ReserveWatch endpoints.
 import { PUBLIC_RECORD_DISCLAIMER } from './content/attestations.js';
+
+const nullableString = { type: ['string', 'null'] };
+/** One /api/attestations entry. Facts only; no grade or score field exists. */
+const ATTESTATION_ENTRY = {
+  type: 'object',
+  additionalProperties: true,
+  properties: {
+    tokenId: { type: 'string' },
+    issuer: { type: 'string' },
+    network: { type: 'string', description: 'Network of this tracked token, as named in reports.' },
+    reserveDate: { ...nullableString, description: 'Reserve "as of" date, YYYY-MM-DD.' },
+    reserveAsOfText: nullableString,
+    reportSignedDate: { ...nullableString, description: 'Date the firm signed or issued the report.' },
+    engagementType: { ...nullableString, description: 'Engagement type exactly as the report states it.' },
+    engagementStandard: nullableString,
+    independentFirm: nullableString,
+    reportPageUrl: nullableString,
+    sourcePdfUrl: nullableString,
+    sourcePdfSha256: { ...nullableString, description: 'SHA-256 of the PDF bytes on the registry-checked date.' },
+    cadenceDays: { type: ['integer', 'null'], description: "Issuer's own stated cadence. Null when none is stated." },
+    cadenceStatement: nullableString,
+    cadenceSourceUrl: nullableString,
+    networkCounts: { type: ['array', 'null'], items: { type: 'object', properties: { network: { type: 'string' }, tokens: { type: 'number' }, basis: { type: 'string' } } } },
+    reportStatedTotal: { ...nullableString, description: "The report's own all-network figure, quoted. Not computed by ReserveWatch." },
+    metalStated: nullableString,
+    barLookupUrl: nullableString,
+    livePorFeed: { type: 'boolean' },
+    registryCheckedDate: { type: 'string' },
+    status: { type: 'string', enum: ['WITHIN_STATED_CADENCE', 'OVERDUE_PER_STATED_CADENCE', 'NO_STATED_CADENCE', 'UNPUBLISHED'] },
+    label: { type: 'string' },
+    ageDays: { type: ['integer', 'null'] },
+    nextReportExpectedBy: nullableString,
+    overduePerStatedCadence: { type: ['boolean', 'null'] },
+    coverage: {
+      type: 'object',
+      properties: {
+        network: { type: 'string' },
+        status: { type: 'string', enum: ['MEASURED', 'NOT_MEASURED'] },
+        reportTokens: { type: ['number', 'null'] },
+        reportTokensBasis: nullableString,
+        reportReserveDate: nullableString,
+        supplyToday: { type: ['number', 'null'] },
+        supplyAsOf: nullableString,
+        reportCoversPct: { type: ['number', 'null'], description: 'reportTokens / supplyToday x 100. Not a grade and not a solvency finding.' },
+        label: { type: 'string' },
+      },
+    },
+    reportDate: { ...nullableString, deprecated: true, description: 'Alias of reserveDate.' },
+    accountingFirm: { ...nullableString, deprecated: true, description: 'Alias of independentFirm.' },
+    officialReportUrl: { ...nullableString, deprecated: true, description: 'Alias of reportPageUrl.' },
+    checkedDate: { type: 'string', deprecated: true, description: 'Alias of registryCheckedDate.' },
+  },
+};
 import { SITE_URL } from './seo.js';
 import type { VaultsNetwork } from './vaults/parse.js';
 import { VAULTS_DISCLAIMER, CALENDAR_HORIZON_DAYS } from './vaults/tools.js';
@@ -181,10 +234,10 @@ export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unkno
         get: {
           operationId: 'listTokens',
           summary: 'List commodity-token readings',
-          description: 'XRPL is the default. ledger=solana, stellar, or all selects the other public readings. status on XRPL rows is the legacy worst raw check, not a rating. marketActivity is that ledger\'s 7-day volume, with method, source, and asOf. ledger=all returns marketActivity.xrpl, marketActivity.solana, and marketActivity.stellar. Those totals are not added together. Stellar token rows include claimableBalances (count and amount held). A missing read is not measured, not zero.',
+          description: 'XRPL is the default. ledger=solana, stellar, ethereum, or all selects the other public readings. ledger=ethereum lists PAXG and XAUT on Ethereum on their own (totalSupply, contract-readable issuer controls, and the issuer report facts); ledger=all stays XRPL, Solana and Stellar. status on XRPL rows is the legacy worst raw check, not a rating. marketActivity is that ledger\'s 7-day volume, with method, source, and asOf. ledger=all returns marketActivity.xrpl, marketActivity.solana, and marketActivity.stellar. Those totals are not added together. Stellar token rows include claimableBalances (count and amount held). A missing read is not measured, not zero.',
           parameters: [{
             name: 'ledger', in: 'query', required: false,
-            schema: { type: 'string', enum: ['xrpl', 'solana', 'stellar', 'all'] },
+            schema: { type: 'string', enum: ['xrpl', 'solana', 'stellar', 'ethereum', 'all'] },
           }],
           responses: {
             '200': json({
@@ -257,20 +310,35 @@ export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unkno
       '/api/attestations': {
         get: {
           operationId: 'listAttestations',
-          summary: 'Issuer attestation freshness',
-          description: 'Dated issuer reports and live proof-of-reserves feed flags. UNPUBLISHED means no dated public report was on file. ReserveWatch has not audited any vault.',
+          summary: 'Issuer attestation registry: report dates, engagement, firm, source PDF hash, next-report date and supply coverage',
+          description: "One entry per tracked token. reserveDate (as of), reportSignedDate, engagementType (as the report states it), independentFirm, sourcePdfUrl and sourcePdfSha256 are separate fields. nextReportExpectedBy = reserveDate + the issuer's stated cadenceDays + reportGraceDays; null when the issuer states no cadence. coverage compares the report's token count for the token's own network with that network's on-chain supply, each with its date; it is never summed across networks and is NOT_MEASURED when either side is missing. reportDate, accountingFirm, officialReportUrl and checkedDate are deprecated aliases. ReserveWatch has not audited any vault.",
           responses: {
             '200': json({
               type: 'object',
               required: ['disclaimer', 'canonicalUrl', 'entries'],
               properties: {
                 asOf: { type: 'string' },
-                checkedDate: { type: 'string' },
+                registryCheckedDate: { type: 'string' },
+                checkedDate: { type: 'string', deprecated: true },
                 disclaimer: { type: 'string' },
                 canonicalUrl: { type: 'string' },
-                entries: { type: 'array', items: { type: 'object', additionalProperties: true } },
+                nextReportRule: { type: 'string' },
+                reportGraceDays: { type: 'integer' },
+                coverageRule: { type: 'string' },
+                correctionsUrl: { type: 'string' },
+                entries: { type: 'array', items: ATTESTATION_ENTRY },
               },
-            }, 'Attestation registry with a computed freshness status.'),
+            }, 'Attestation registry with computed next-report dates and coverage facts.'),
+          },
+        },
+      },
+      '/api/corrections': {
+        get: {
+          operationId: 'listCorrections',
+          summary: 'Dated corrections log',
+          description: 'Every correction to a published ReserveWatch figure, date, or name, newest first, with the old value, the new value, and the source.',
+          responses: {
+            '200': json({ type: 'object', additionalProperties: true, properties: { canonicalUrl: { type: 'string' }, corrections: { type: 'array', items: { type: 'object', additionalProperties: true } } } }, 'Corrections log.'),
           },
         },
       },

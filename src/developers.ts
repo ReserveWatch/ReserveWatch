@@ -79,9 +79,10 @@ ${vaultRows}
 <p>OpenAPI 3.1: <a href="/openapi.json">${esc(u)}/openapi.json</a> · MCP: <code>${esc(u)}/mcp</code> · Snapshot signing key: <a href="${SNAPSHOT_KEY_PATH}">${esc(u)}${SNAPSHOT_KEY_PATH}</a> · Full text for AI crawlers: <a href="/llms-full.txt">/llms-full.txt</a></p>
 <h2 id="commodity">Commodity token readings</h2>
 <div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>What it returns</th></tr></thead><tbody>
-${row('GET', '/api/tokens', 'XRPL readings; ?ledger=solana, stellar or all. Volumes are per ledger, never added together', '/api/tokens')}
+${row('GET', '/api/tokens', 'XRPL readings; ?ledger=solana, stellar, ethereum or all. Volumes are per ledger, never added together', '/api/tokens')}
 ${row('GET', '/api/tokens/{id}', 'One token reading', '/api/tokens/solana-paxg')}
-${row('GET', '/api/attestations', 'Issuer-published attestation dates and freshness', '/api/attestations')}
+${row('GET', '/api/attestations', 'Issuer report registry: reserve date, signed date, engagement, firm, PDF SHA-256, next report expected by, report coverage per network', '/api/attestations')}
+${row('GET', '/api/corrections', 'Dated corrections log', '/api/corrections')}
 ${row('GET', '/api/escrow-readiness', 'XRPL allowTrustLineLocking (XLS-85) per tracked token', '/api/escrow-readiness')}
 ${row('GET', '/api/commodities', 'Commodity classes and tracked token ids', '/api/commodities')}
 ${row('GET', '/api/history/{tokenId}', 'Stored reading changes for one token', '/api/history/solana-paxg')}

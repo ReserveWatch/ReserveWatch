@@ -1,245 +1,486 @@
-// Issuer-published attestation metadata. Dates and firms below were checked on
-// 2026-11-27 against the issuer pages named in officialReportUrl. A null report
-// date means no dated public report was on file. Nothing here is a ReserveWatch
-// vault inspection.
+// Issuer-published report metadata. Every value below was read on the registry-checked date from
+// the issuer's own page and the PDF named in sourcePdfUrl. The SHA-256 is of the PDF bytes as
+// downloaded on that date. A null value means the issuer did not publish it or it was not found.
+// Nothing here is a ReserveWatch vault inspection, and nothing here is a grade or a score.
 
 import { TOKENS } from '../config/tokens.js';
 import { CHAIN_TOKENS } from '../ledgers/registry.js';
+import { ETH_TOKENS } from '../ledgers/ethereum.js';
 
-export const ATTESTATION_CHECKED = '2026-11-27';
-/** Days past the issuer's stated cadence that still count as within cadence. */
-export const FRESHNESS_GRACE_DAYS = 7;
-/** A report this many days old is significantly past, once it is also past cadence. */
-export const FRESHNESS_OVERDUE_DAYS = 120;
+/** Date the registry rows were last re-read against the issuer pages. */
+export const ATTESTATION_CHECKED = '2026-12-01';
+/**
+ * Publication grace added after the issuer's next stated reserve date before a report is
+ * "Overdue per issuer's stated cadence". On 2026-12-01 the latest reports were published 17 to 31
+ * days after their reserve date (Paxos 26, Tether 30, Matrixdock 17, Gold Token SA 24), with one at 82
+ * days (VNX). 45 days covers the usual lag without hiding a missed cycle for long.
+ */
+export const REPORT_GRACE_DAYS = 45;
+/** @deprecated Kept for older imports. The rule now uses REPORT_GRACE_DAYS. */
+export const FRESHNESS_GRACE_DAYS = REPORT_GRACE_DAYS;
 
 export const ATTESTATION_DISCLAIMER = "Issuer's published report; ReserveWatch has not audited any vault.";
 export const PUBLIC_RECORD_DISCLAIMER =
   'ReserveWatch publishes public ledger readings and links to issuer-published reports. ReserveWatch has not audited any vault. This is not investment, financial, legal, or tax advice.';
+export const NEXT_REPORT_RULE =
+  `Next report expected by = the report's reserve date + the issuer's own stated cadence + a ${REPORT_GRACE_DAYS}-day publication grace. ` +
+  'When the issuer states no cadence, no date is computed. "Overdue per issuer\'s stated cadence" is shown only when the date of this reading is after that computed date. It is arithmetic on the issuer\'s own schedule, not a finding about the reserve.';
+export const COVERAGE_RULE =
+  "Report covers today's supply compares the token count the report gives for one network with that network's on-chain supply read today, each with its own date. " +
+  'It is never summed across networks and never mixes unlike assets. Issuance or redemption after the reserve date is expected to move it. When a report gives no count for the network, or the supply was not read, it is Not measured. It is not a solvency finding.';
 
-export type Freshness = 'CURRENT' | 'STALE' | 'OVERDUE' | 'UNPUBLISHED';
+export type Freshness = 'WITHIN_STATED_CADENCE' | 'OVERDUE_PER_STATED_CADENCE' | 'NO_STATED_CADENCE' | 'UNPUBLISHED';
+
+/** One network column from the report, worded as the report words it. */
+export interface ReportNetworkCount {
+  network: string;
+  tokens: number;
+  basis: string;
+}
+
+/** One issuer report. Several tracked tokens can point at the same report. */
+export interface IssuerReport {
+  issuer: string;
+  /** Reserve "as of" date, YYYY-MM-DD. */
+  reserveDate: string;
+  /** The as-of wording in the report, including a time when the report gives one. */
+  reserveAsOfText: string;
+  /** Date the independent firm signed or issued the report, YYYY-MM-DD. */
+  reportSignedDate: string | null;
+  /** Engagement type exactly as the report states it. */
+  engagementType: string;
+  /** Standard named in the report, when it names one. */
+  engagementStandard: string | null;
+  independentFirm: string;
+  /** Issuer page that lists the reports. */
+  reportPageUrl: string;
+  sourcePdfUrl: string;
+  /** SHA-256 of the PDF bytes as downloaded on the registry-checked date. */
+  sourcePdfSha256: string;
+  /** Issuer-stated cadence in days, or null when the issuer does not state one. */
+  cadenceDays: number | null;
+  /** The issuer's own words about cadence, or why none is stored. */
+  cadenceStatement: string;
+  cadenceSourceUrl: string | null;
+  /** Token counts per network as printed in the report. Null when the report gives no per-network count. */
+  networkCounts: ReportNetworkCount[] | null;
+  /** The report's own all-network figure, quoted as printed. Not computed by ReserveWatch. */
+  reportStatedTotal: string | null;
+  /** What the report counts on the metal side, quoted. */
+  metalStated: string | null;
+  barLookupUrl: string | null;
+  livePorFeed: boolean;
+  livePorName: string | null;
+  livePorUrl: string | null;
+  registryCheckedDate: string;
+}
 
 export interface AttestationEntry {
   /** Publishing organization. Not an on-ledger account address. */
   issuer: string;
   tokenId: string;
-  /** Reserve as-of date on the issuer's report, YYYY-MM-DD, or null when none is published. */
-  reportDate: string | null;
-  /** Named firm on that report, or null. */
-  accountingFirm: string | null;
-  /** Issuer-stated cadence in days. 30 monthly, 90 quarterly, 182 semi-annual. Null when the issuer does not state one. */
+  /** Network of this tracked token, as named in reports. */
+  network: string;
+  reserveDate: string | null;
+  reserveAsOfText: string | null;
+  reportSignedDate: string | null;
+  engagementType: string | null;
+  engagementStandard: string | null;
+  independentFirm: string | null;
+  reportPageUrl: string | null;
+  sourcePdfUrl: string | null;
+  sourcePdfSha256: string | null;
   cadenceDays: number | null;
-  officialReportUrl: string | null;
+  cadenceStatement: string | null;
+  cadenceSourceUrl: string | null;
+  networkCounts: ReportNetworkCount[] | null;
+  reportStatedTotal: string | null;
+  metalStated: string | null;
   /** Official bar or allocation lookup, where the issuer publishes one. */
   barLookupUrl: string | null;
   /** True only when the issuer publishes a continuous proof-of-reserves feed. */
   livePorFeed: boolean;
   livePorName: string | null;
   livePorUrl: string | null;
-  checkedDate: typeof ATTESTATION_CHECKED;
+  registryCheckedDate: string;
+  /** @deprecated Same value as reserveDate. Kept so older API readers do not break. */
+  reportDate: string | null;
+  /** @deprecated Same value as independentFirm. */
+  accountingFirm: string | null;
+  /** @deprecated Same value as reportPageUrl. */
+  officialReportUrl: string | null;
+  /** @deprecated Same value as registryCheckedDate. */
+  checkedDate: string;
+}
+
+export interface CoverageFact {
+  network: string;
+  status: 'MEASURED' | 'NOT_MEASURED';
+  /** Tokens the report gives for this network. */
+  reportTokens: number | null;
+  reportTokensBasis: string | null;
+  reportReserveDate: string | null;
+  /** On-chain supply for this network, read by ReserveWatch. */
+  supplyToday: number | null;
+  supplyAsOf: string | null;
+  /** reportTokens / supplyToday × 100, two decimals. Not a grade. */
+  reportCoversPct: number | null;
+  label: string;
 }
 
 export interface FreshnessView extends AttestationEntry {
   status: Freshness;
   /** Plain label. Not a letter grade and not a 0–100 score. */
   label: string;
+  /** Whole days from the reserve date to asOf. */
   ageDays: number | null;
   asOf: string;
+  nextReportExpectedBy: string | null;
+  overduePerStatedCadence: boolean | null;
+  coverage: CoverageFact;
 }
 
-const unpublished = (issuer: string, tokenId: string, cadenceDays: number | null = null): AttestationEntry => ({
-  issuer,
-  tokenId,
-  reportDate: null,
-  accountingFirm: null,
-  cadenceDays,
-  officialReportUrl: null,
+const PAXOS_REPORT: IssuerReport = {
+  issuer: 'Paxos',
+  reserveDate: '2026-10-30',
+  reserveAsOfText: 'as of October 30, 2026 at 5:00 PM Eastern Time',
+  reportSignedDate: '2026-11-25',
+  engagementType: "Independent Accountants' Examination Report (examination of management's assertion)",
+  engagementStandard: 'Attestation standards established by the American Institute of Certified Public Accountants',
+  independentFirm: 'KPMG LLP',
+  reportPageUrl: 'https://www.paxos.com/transparency/paxg',
+  sourcePdfUrl: 'https://framerusercontent.com/assets/MYK9AZ20FCoqgvSxOMgztIRvaM.pdf',
+  sourcePdfSha256: 'fa03d2a471dacd39cf42c64df0031260f6a9c8e383b686e5f5826b30a1d18087',
+  cadenceDays: 30,
+  cadenceStatement: 'Paxos: "We publish monthly reserve reports on Paxos-issued digital assets."',
+  cadenceSourceUrl: 'https://www.paxos.com/transparency/paxg',
+  networkCounts: [
+    { network: 'Ethereum', tokens: 442_891, basis: 'Exhibit A line a, Total PAXG natively minted tokens, Blockchain Ethereum' },
+    { network: 'Solana', tokens: 3_211, basis: 'Exhibit A line a, Total PAXG natively minted tokens, Blockchain Solana' },
+    { network: 'Robinhood', tokens: 10, basis: 'Exhibit A line a, Total PAXG natively minted tokens, Blockchain Robinhood' },
+    { network: 'Base', tokens: 440, basis: 'Exhibit A line a, Total PAXG natively minted tokens, Blockchain Base' },
+  ],
+  reportStatedTotal: 'Exhibit A line a, Total column: 446,552 PAXG natively minted tokens; line d: 444,601 PAXG redeemable tokens outstanding',
+  metalStated: 'Exhibit B: 446,552 fine troy ounces of London Good Delivery gold',
+  barLookupUrl: 'https://paxg.com',
+  livePorFeed: false,
+  livePorName: null,
+  livePorUrl: null,
+  registryCheckedDate: ATTESTATION_CHECKED,
+};
+
+const TETHER_GOLD_REPORT: IssuerReport = {
+  issuer: 'Tether Gold (XAUT / XAUt0)',
+  reserveDate: '2026-09-30',
+  reserveAsOfText: 'as of 30 September 2026 at 11:59 PM UTC',
+  reportSignedDate: '2026-10-30',
+  engagementType: 'Assurance report according to ISAE 3000R (reasonable assurance engagement)',
+  engagementStandard: 'ISAE 3000 Revised, issued by the IAASB',
+  independentFirm: 'BDO Advisory Services S.r.l.',
+  reportPageUrl: 'https://gold.tether.to/reports/',
+  sourcePdfUrl: 'https://gold.tether.to/docs/reports/attestations/ISAE_3000R_-_Opinion_TGRR_30.09.2026_RC187322026DV0235.pdf',
+  sourcePdfSha256: 'f78f7a96b8f05a6bc916b0e8ade6b9357546f555af3a6505da1a16901a3149f3',
+  cadenceDays: 90,
+  cadenceStatement: 'Tether Gold reports page: "Explore our quarterly Gold Reserves reports."',
+  cadenceSourceUrl: 'https://gold.tether.to/reports/',
+  networkCounts: null,
+  reportStatedTotal: '827,417.630000 XAU₮ tokens in circulation (one figure for all networks; the report gives no per-network count)',
+  metalStated: '827,417.630 fine troy ounces of gold held by the Custodian',
+  barLookupUrl: 'https://gold.tether.to/en/transparency',
+  livePorFeed: false,
+  livePorName: null,
+  livePorUrl: null,
+  registryCheckedDate: ATTESTATION_CHECKED,
+};
+
+const MATRIXDOCK_REPORT: IssuerReport = {
+  issuer: 'Matrixdock',
+  reserveDate: '2026-06-30',
+  reserveAsOfText: "'Parcel Ownership List' as of 30 June 2026 (bars attended on 03, 08 and 15 July 2026)",
+  reportSignedDate: '2026-07-17',
+  engagementType: 'Audit report: 100% physical audit of the bar inventory (physical inspection)',
+  engagementStandard: null,
+  independentFirm: 'Bureau Veritas (Shanghai) Limited / Bureau Veritas (S) Pte Ltd',
+  reportPageUrl: 'https://docs.matrixdock.com/#/english/gold-token-xaum/physical-gold-vault-audit.md',
+  sourcePdfUrl: 'https://docs.matrixdock.com/english/assets/Matrixdock%20Gold%20Bureau%20Veritas%20Audit%20Jul%202026.pdf',
+  sourcePdfSha256: 'ee6eb7b6e2001d4997cf0bbcc2892a9eaa3c0e84d74d536a4d0a63c55004646b',
+  cadenceDays: null,
+  cadenceStatement: 'Matrixdock lists January and July reports and says audits are "regular". No day count was found on 2026-12-01, so no next-report date is computed.',
+  cadenceSourceUrl: 'https://www.matrixdock.com/xaum',
+  networkCounts: null,
+  reportStatedTotal: null,
+  metalStated: 'Five hundred and eight (508) LBMA gold kilo bars (the report counts bars; it gives no token count and no fine-ounce total)',
   barLookupUrl: null,
   livePorFeed: false,
   livePorName: null,
   livePorUrl: null,
-  checkedDate: ATTESTATION_CHECKED,
-});
-
-/**
- * Dated public reports checked 2026-11-27.
- * PAXG: Paxos monthly page; KPMG LLP for reports posted on or after 2025-02-28.
- *   Latest linked month on that page is September 2026 (reserve as-of 2026-09-30).
- *   Bar lookup is the tool Paxos names at paxg.com.
- * XAUT / XAUt0: Tether Gold quarterly reserves reports; BDO Italia S.p.A.
- *   Latest published reserves report indexed for September 2026 (as-of 2026-09-30).
- *   The reports page says those figures are not updated after the report date, so there is no live feed.
- * XAUm: Matrixdock semi-annual Bureau Veritas inspection. The July 2026 cycle's last vault date is 2026-07-15.
- * DGLD: Gold Token SA, Grant Thornton agreed-upon procedures, inventory as-of 2026-09-28.
- *   The issuer called this its first such report, so no cadence is stored.
- * VNXAU: VNX Commodities AG, AREVA agreed-upon procedures, reserve as-of 2025-12-31.
- *   The issuer says reports are regular and does not state a day count.
- * Assetiko XAUa says a quarterly report will be published once issued. None was on file.
- * Other tracked XRPL issuers had no public attestation page on the check date.
- */
-const PUBLISHED: AttestationEntry[] = [
-  {
-    issuer: 'Paxos',
-    tokenId: 'solana-paxg',
-    reportDate: '2026-09-30',
-    accountingFirm: 'KPMG LLP',
-    cadenceDays: 30,
-    officialReportUrl: 'https://www.paxos.com/transparency/paxg',
-    barLookupUrl: 'https://paxg.com',
-    livePorFeed: false,
-    livePorName: null,
-    livePorUrl: null,
-    checkedDate: ATTESTATION_CHECKED,
-  },
-  {
-    issuer: 'Tether Gold (XAUT / XAUt0)',
-    tokenId: 'solana-xaut0',
-    reportDate: '2026-09-30',
-    accountingFirm: 'BDO Italia S.p.A.',
-    cadenceDays: 90,
-    officialReportUrl: 'https://gold.tether.to/reports/',
-    barLookupUrl: 'https://gold.tether.to/en/transparency',
-    livePorFeed: false,
-    livePorName: null,
-    livePorUrl: null,
-    checkedDate: ATTESTATION_CHECKED,
-  },
-  {
-    issuer: 'Matrixdock',
-    tokenId: 'solana-xaum',
-    reportDate: '2026-07-15',
-    accountingFirm: 'Bureau Veritas',
-    cadenceDays: 182,
-    officialReportUrl: 'https://matrixdock.gitbook.io/matrixdock-docs/english/gold-token-xaum/physical-gold-vault-audit',
-    barLookupUrl: null,
-    livePorFeed: false,
-    livePorName: null,
-    livePorUrl: null,
-    checkedDate: ATTESTATION_CHECKED,
-  },
-  {
-    issuer: 'Matrixdock',
-    tokenId: 'stellar-xaum',
-    reportDate: '2026-07-15',
-    accountingFirm: 'Bureau Veritas',
-    cadenceDays: 182,
-    officialReportUrl: 'https://matrixdock.gitbook.io/matrixdock-docs/english/gold-token-xaum/physical-gold-vault-audit',
-    barLookupUrl: null,
-    livePorFeed: false,
-    livePorName: null,
-    livePorUrl: null,
-    checkedDate: ATTESTATION_CHECKED,
-  },
-  {
-    issuer: 'Gold Token SA',
-    tokenId: 'solana-dgld',
-    reportDate: '2026-09-28',
-    accountingFirm: 'Grant Thornton',
-    cadenceDays: null,
-    officialReportUrl: 'https://files.dgld.ch/reports/2026-Q3-GTSA-Grant_Thornton-Physical_Gold_Inventory_Report.pdf',
-    barLookupUrl: null,
-    livePorFeed: false,
-    livePorName: null,
-    livePorUrl: null,
-    checkedDate: ATTESTATION_CHECKED,
-  },
-  {
-    issuer: 'VNX Commodities AG',
-    tokenId: 'solana-vnxau',
-    reportDate: '2025-12-31',
-    accountingFirm: 'AREVA General Auditing and Trust Company Limited',
-    cadenceDays: null,
-    officialReportUrl: 'https://vnx.li/uploads/2026/03/VNX_Examination_on_Management_Assertions_VNXAU_31_12_2025_signiert.pdf',
-    barLookupUrl: null,
-    livePorFeed: false,
-    livePorName: null,
-    livePorUrl: null,
-    checkedDate: ATTESTATION_CHECKED,
-  },
-  {
-    issuer: 'VNX Commodities AG',
-    tokenId: 'stellar-vnxau',
-    reportDate: '2025-12-31',
-    accountingFirm: 'AREVA General Auditing and Trust Company Limited',
-    cadenceDays: null,
-    officialReportUrl: 'https://vnx.li/uploads/2026/03/VNX_Examination_on_Management_Assertions_VNXAU_31_12_2025_signiert.pdf',
-    barLookupUrl: null,
-    livePorFeed: false,
-    livePorName: null,
-    livePorUrl: null,
-    checkedDate: ATTESTATION_CHECKED,
-  },
-];
-
-const STATED_CADENCE: Record<string, number> = {
-  // Assetiko's gold page says independent reports are quarterly and will be posted once issued.
-  'assetiko-xaua': 90,
+  registryCheckedDate: ATTESTATION_CHECKED,
 };
 
-const publishedById = new Map(PUBLISHED.map(entry => [entry.tokenId, entry]));
+const DGLD_REPORT: IssuerReport = {
+  issuer: 'Gold Token SA',
+  reserveDate: '2026-09-28',
+  reserveAsOfText: 'as of September 28, 2026 at 10:51 (Europe/Zurich); tokens read at 11:04',
+  reportSignedDate: '2026-10-22',
+  engagementType: 'Agreed-upon procedures engagement',
+  engagementStandard: 'Swiss Auditing Standard 920 (PS 920)',
+  independentFirm: 'Grant Thornton AG',
+  reportPageUrl: 'https://dgld.ch/audits',
+  sourcePdfUrl: 'https://files.dgld.ch/reports/2026-Q3-GTSA-Grant_Thornton-Physical_Gold_Inventory_Report.pdf',
+  sourcePdfSha256: 'bde5559f75750f5c0259270a64dd4ee4bd37ceb7d822fe3b0855f99fcd03d262',
+  cadenceDays: 90,
+  cadenceStatement: 'Gold Token SA, 2026-11-20: "The plan is to publish an inventory report every quarter."',
+  cadenceSourceUrl: 'https://dgld.ch/news/dgld-first-independent-inventory-report',
+  networkCounts: [
+    { network: 'Ethereum', tokens: 1_603.687, basis: 'Procedure 3, tokens in circulation, Ethereum' },
+    { network: 'Base', tokens: 401.159, basis: 'Procedure 3, tokens in circulation, Base' },
+    { network: 'Solana', tokens: 407.109, basis: 'Procedure 3, tokens in circulation, Solana' },
+  ],
+  reportStatedTotal: 'Procedure 3, Total: 2,411.955 DGLD tokens in circulation',
+  metalStated: '2,411.955 fine troy ounces across 6 bars',
+  barLookupUrl: 'https://explorer.dgld.ch',
+  livePorFeed: false,
+  livePorName: null,
+  livePorUrl: null,
+  registryCheckedDate: ATTESTATION_CHECKED,
+};
+
+const VNX_REPORT: IssuerReport = {
+  issuer: 'VNX Commodities AG',
+  reserveDate: '2025-12-31',
+  reserveAsOfText: 'as per December 31, 2025 at 23:59:59',
+  reportSignedDate: '2026-03-23',
+  engagementType: 'Agreed-upon procedures report (the file name says "Examination on Management Assertions")',
+  engagementStandard: 'ISRS 4400 (Revised), Agreed-Upon Procedures Engagements',
+  independentFirm: 'AREVA General Auditing and Trust Company Limited',
+  reportPageUrl: 'https://vnx.li/vnxau-transparency',
+  sourcePdfUrl: 'https://vnx.li/uploads/2026/03/VNX_Examination_on_Management_Assertions_VNXAU_31_12_2025_signiert.pdf',
+  sourcePdfSha256: '1557e3257f63e769e1894be5a89c1ca31d4c058c069f082da5ed2a5098c58ed0',
+  cadenceDays: null,
+  cadenceStatement: 'VNX says auditors report "on a regular basis" and states no day count, so no next-report date is computed.',
+  cadenceSourceUrl: 'https://vnx.li/vnxau-transparency',
+  networkCounts: [
+    { network: 'Ethereum', tokens: 4_770.83, basis: 'Ad 1, issued VNXAU-ETH tokens in the Reserve Report' },
+    { network: 'Q', tokens: 690.51, basis: 'Ad 2, issued VNXAU-Q tokens in the Reserve Report' },
+    { network: 'Polygon', tokens: 120.59, basis: 'Ad 3, issued VNXAU-MATIC tokens in the Reserve Report' },
+    { network: 'Solana', tokens: 6_449.13, basis: 'Ad 4, issued VNXAU-SOL tokens in the Reserve Report (Solscan showed 6,448.00; the report says holders can burn small amounts)' },
+    { network: 'Base', tokens: 1_068.94, basis: 'Ad 5, issued VNXAU-BASE tokens in the Reserve Report' },
+  ],
+  reportStatedTotal: 'Ad 8: total supply of 13,100.00 VNXAU tokens',
+  metalStated: '13,100.00 brutto grams of gold at Philoro (custodian statement; the procedures did not include observing the gold)',
+  barLookupUrl: null,
+  livePorFeed: false,
+  livePorName: null,
+  livePorUrl: null,
+  registryCheckedDate: ATTESTATION_CHECKED,
+};
+
+/** Which report each tracked token points at, and the network name the report uses for it. */
+const TOKEN_REPORTS: Record<string, { report: IssuerReport; network: string }> = {
+  'solana-paxg': { report: PAXOS_REPORT, network: 'Solana' },
+  'ethereum-paxg': { report: PAXOS_REPORT, network: 'Ethereum' },
+  'solana-xaut0': { report: TETHER_GOLD_REPORT, network: 'Solana' },
+  'ethereum-xaut': { report: TETHER_GOLD_REPORT, network: 'Ethereum' },
+  'solana-xaum': { report: MATRIXDOCK_REPORT, network: 'Solana' },
+  'stellar-xaum': { report: MATRIXDOCK_REPORT, network: 'Stellar' },
+  'solana-dgld': { report: DGLD_REPORT, network: 'Solana' },
+  'solana-vnxau': { report: VNX_REPORT, network: 'Solana' },
+  'stellar-vnxau': { report: VNX_REPORT, network: 'Stellar' },
+};
+
+/** Every distinct issuer report on file. The daily checker reads this list. */
+export const ISSUER_REPORTS: IssuerReport[] = [PAXOS_REPORT, TETHER_GOLD_REPORT, MATRIXDOCK_REPORT, DGLD_REPORT, VNX_REPORT];
+
+const STATED_CADENCE: Record<string, { days: number; statement: string; url: string }> = {
+  'assetiko-xaua': { days: 90, statement: "Assetiko's gold page says independent reports are quarterly and will be posted once issued.", url: 'https://gold.assetiko.com' },
+};
+
+function ledgerOf(tokenId: string): string {
+  if (TOKENS.some(token => token.id === tokenId)) return 'XRPL';
+  const chain = CHAIN_TOKENS.find(token => token.id === tokenId);
+  if (chain) return chain.ledger === 'solana' ? 'Solana' : 'Stellar';
+  if (ETH_TOKENS.some(token => token.id === tokenId)) return 'Ethereum';
+  return '';
+}
 
 function issuerName(tokenId: string): string {
   return TOKENS.find(token => token.id === tokenId)?.project
     ?? CHAIN_TOKENS.find(token => token.id === tokenId)?.project
+    ?? ETH_TOKENS.find(token => token.id === tokenId)?.project
     ?? tokenId;
 }
 
-export function attestationFor(tokenId: string): AttestationEntry {
-  return publishedById.get(tokenId) ?? unpublished(issuerName(tokenId), tokenId, STATED_CADENCE[tokenId] ?? null);
-}
-
-export function allAttestations(): AttestationEntry[] {
-  return [...TOKENS.map(token => token.id), ...CHAIN_TOKENS.map(token => token.id)].map(attestationFor);
-}
-
-export function isTrackedToken(tokenId: string): boolean {
-  return TOKENS.some(token => token.id === tokenId) || CHAIN_TOKENS.some(token => token.id === tokenId);
-}
-
-/** Whole UTC days from reportDate to asOf. Negative when the report date is after asOf. */
-export function ageDays(reportDate: string, asOf: string): number {
-  const start = Date.parse(`${reportDate}T00:00:00Z`);
-  const end = Date.parse(`${asOf}T00:00:00Z`);
-  return Math.round((end - start) / 86_400_000);
-}
-
-/**
- * CURRENT: report date is within cadence plus the grace window.
- * STALE: past that window, and not yet significantly past.
- * OVERDUE: more than twice the cadence, or more than 120 days once the report is past cadence.
- * A dated report with no published cadence is CURRENT until it is more than 120 days old, then OVERDUE.
- * UNPUBLISHED: no report date on file.
- */
-export function freshnessStatus(entry: Pick<AttestationEntry, 'reportDate' | 'cadenceDays'>, asOf: string): Freshness {
-  if (!entry.reportDate) return 'UNPUBLISHED';
-  const age = ageDays(entry.reportDate, asOf);
-  const cadence = entry.cadenceDays;
-  if (cadence == null || cadence <= 0) return age > FRESHNESS_OVERDUE_DAYS ? 'OVERDUE' : 'CURRENT';
-  if (age <= cadence + FRESHNESS_GRACE_DAYS) return 'CURRENT';
-  if (age > cadence * 2 || age > FRESHNESS_OVERDUE_DAYS) return 'OVERDUE';
-  return 'STALE';
-}
-
-export function freshnessLabel(status: Freshness, cadenceKnown: boolean): string {
-  if (status === 'UNPUBLISHED') return 'Not published / none found';
-  if (!cadenceKnown && status === 'CURRENT') return 'Dated report on file';
-  if (!cadenceKnown && status === 'OVERDUE') return 'Significantly past the report date';
-  if (status === 'CURRENT') return 'Within cadence';
-  if (status === 'STALE') return 'Past cadence';
-  return 'Significantly past cadence';
-}
-
-export function presentAttestation(tokenId: string, asOf = new Date().toISOString().slice(0, 10)): FreshnessView {
-  const entry = attestationFor(tokenId);
-  const status = freshnessStatus(entry, asOf);
+function fromReport(tokenId: string, report: IssuerReport, network: string): AttestationEntry {
   return {
-    ...entry,
-    status,
-    label: freshnessLabel(status, entry.cadenceDays != null && entry.cadenceDays > 0),
-    ageDays: entry.reportDate ? ageDays(entry.reportDate, asOf) : null,
-    asOf,
+    issuer: report.issuer,
+    tokenId,
+    network,
+    reserveDate: report.reserveDate,
+    reserveAsOfText: report.reserveAsOfText,
+    reportSignedDate: report.reportSignedDate,
+    engagementType: report.engagementType,
+    engagementStandard: report.engagementStandard,
+    independentFirm: report.independentFirm,
+    reportPageUrl: report.reportPageUrl,
+    sourcePdfUrl: report.sourcePdfUrl,
+    sourcePdfSha256: report.sourcePdfSha256,
+    cadenceDays: report.cadenceDays,
+    cadenceStatement: report.cadenceStatement,
+    cadenceSourceUrl: report.cadenceSourceUrl,
+    networkCounts: report.networkCounts,
+    reportStatedTotal: report.reportStatedTotal,
+    metalStated: report.metalStated,
+    barLookupUrl: report.barLookupUrl,
+    livePorFeed: report.livePorFeed,
+    livePorName: report.livePorName,
+    livePorUrl: report.livePorUrl,
+    registryCheckedDate: report.registryCheckedDate,
+    reportDate: report.reserveDate,
+    accountingFirm: report.independentFirm,
+    officialReportUrl: report.reportPageUrl,
+    checkedDate: report.registryCheckedDate,
   };
 }
 
-export function presentAttestations(asOf = new Date().toISOString().slice(0, 10)): FreshnessView[] {
-  return allAttestations().map(entry => presentAttestation(entry.tokenId, asOf));
+function unpublished(tokenId: string): AttestationEntry {
+  const stated = STATED_CADENCE[tokenId];
+  return {
+    issuer: issuerName(tokenId),
+    tokenId,
+    network: ledgerOf(tokenId),
+    reserveDate: null,
+    reserveAsOfText: null,
+    reportSignedDate: null,
+    engagementType: null,
+    engagementStandard: null,
+    independentFirm: null,
+    reportPageUrl: null,
+    sourcePdfUrl: null,
+    sourcePdfSha256: null,
+    cadenceDays: stated?.days ?? null,
+    cadenceStatement: stated?.statement ?? null,
+    cadenceSourceUrl: stated?.url ?? null,
+    networkCounts: null,
+    reportStatedTotal: null,
+    metalStated: null,
+    barLookupUrl: null,
+    livePorFeed: false,
+    livePorName: null,
+    livePorUrl: null,
+    registryCheckedDate: ATTESTATION_CHECKED,
+    reportDate: null,
+    accountingFirm: null,
+    officialReportUrl: null,
+    checkedDate: ATTESTATION_CHECKED,
+  };
+}
+
+export function attestationFor(tokenId: string): AttestationEntry {
+  const link = TOKEN_REPORTS[tokenId];
+  return link ? fromReport(tokenId, link.report, link.network) : unpublished(tokenId);
+}
+
+export function trackedTokenIds(): string[] {
+  return [...TOKENS.map(token => token.id), ...CHAIN_TOKENS.map(token => token.id), ...ETH_TOKENS.map(token => token.id)];
+}
+
+export function allAttestations(): AttestationEntry[] {
+  return trackedTokenIds().map(attestationFor);
+}
+
+export function isTrackedToken(tokenId: string): boolean {
+  return trackedTokenIds().includes(tokenId);
+}
+
+/** Whole UTC days from `from` to `to`. Negative when `from` is after `to`. */
+export function ageDays(from: string, to: string): number {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`);
+  return Math.round((end - start) / 86_400_000);
+}
+
+export function addDays(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Reserve date + issuer-stated cadence + REPORT_GRACE_DAYS. Null without a reserve date or a stated cadence. */
+export function nextReportExpectedBy(entry: Pick<AttestationEntry, 'reserveDate' | 'cadenceDays'>): string | null {
+  if (!entry.reserveDate || entry.cadenceDays == null || entry.cadenceDays <= 0) return null;
+  return addDays(entry.reserveDate, entry.cadenceDays + REPORT_GRACE_DAYS);
+}
+
+export function freshnessStatus(entry: Pick<AttestationEntry, 'reserveDate' | 'cadenceDays'>, asOf: string): Freshness {
+  if (!entry.reserveDate) return 'UNPUBLISHED';
+  const due = nextReportExpectedBy(entry);
+  if (!due) return 'NO_STATED_CADENCE';
+  return asOf > due ? 'OVERDUE_PER_STATED_CADENCE' : 'WITHIN_STATED_CADENCE';
+}
+
+export function freshnessLabel(status: Freshness): string {
+  if (status === 'UNPUBLISHED') return 'Not published / none found';
+  if (status === 'NO_STATED_CADENCE') return 'Dated report on file; issuer states no cadence';
+  if (status === 'OVERDUE_PER_STATED_CADENCE') return "Overdue per issuer's stated cadence";
+  return "Within issuer's stated cadence";
+}
+
+/** On-chain supply for one tracked token on its own network, with the time it was read. */
+export interface SupplyFact { supply: number | null; asOf: string | null }
+export type SupplyLookup = (tokenId: string) => SupplyFact | null;
+
+let supplyLookup: SupplyLookup = () => null;
+/** The server sets this once so the page, the JSON API, and the MCP tool share the same reading. */
+export function setAttestationSupplyLookup(fn: SupplyLookup | null): void {
+  supplyLookup = fn ?? (() => null);
+}
+
+export function coverageFor(entry: AttestationEntry, lookup: SupplyLookup = supplyLookup): CoverageFact {
+  const base = { network: entry.network, reportReserveDate: entry.reserveDate };
+  const notMeasured = (label: string, extra: Partial<CoverageFact> = {}): CoverageFact => ({
+    ...base, status: 'NOT_MEASURED', reportTokens: null, reportTokensBasis: null, supplyToday: null, supplyAsOf: null, reportCoversPct: null,
+    label, ...extra,
+  });
+  if (!entry.reserveDate) return notMeasured('Not measured: no dated report on file.');
+  const count = entry.networkCounts?.find(row => row.network === entry.network) ?? null;
+  if (!count) {
+    const why = entry.networkCounts == null
+      ? entry.reportStatedTotal
+        ? 'Not measured: the report gives one figure for all networks, not a count for this network.'
+        : 'Not measured: the report gives no token count.'
+      : `Not measured: the report gives no count for ${entry.network}.`;
+    return notMeasured(why);
+  }
+  const live = lookup(entry.tokenId);
+  const reportPart = { reportTokens: count.tokens, reportTokensBasis: count.basis };
+  if (!live || live.supply == null || !(live.supply > 0)) {
+    return notMeasured(`Not measured: ${entry.network} supply was not read this run. The report counts ${fmtCount(count.tokens)} tokens on ${entry.network}.`, reportPart);
+  }
+  const pct = Math.round((count.tokens / live.supply) * 10_000) / 100;
+  return {
+    ...base, ...reportPart, status: 'MEASURED', supplyToday: live.supply, supplyAsOf: live.asOf, reportCoversPct: pct,
+    label: `The report counts ${fmtCount(count.tokens)} tokens on ${entry.network} as of ${entry.reserveDate}. On-chain supply read ${live.asOf ? live.asOf.slice(0, 16).replace('T', ' ') + ' UTC' : 'this run'} is ${fmtCount(live.supply)}. The report's count is ${pct.toFixed(2)}% of today's supply.`,
+  };
+}
+
+function fmtCount(n: number): string {
+  return n.toLocaleString('en-US', { maximumFractionDigits: 6 });
+}
+
+export function presentAttestation(tokenId: string, asOf = new Date().toISOString().slice(0, 10), lookup: SupplyLookup = supplyLookup): FreshnessView {
+  const entry = attestationFor(tokenId);
+  const status = freshnessStatus(entry, asOf);
+  const due = nextReportExpectedBy(entry);
+  return {
+    ...entry,
+    status,
+    label: freshnessLabel(status),
+    ageDays: entry.reserveDate ? ageDays(entry.reserveDate, asOf) : null,
+    asOf,
+    nextReportExpectedBy: due,
+    overduePerStatedCadence: due ? asOf > due : null,
+    coverage: coverageFor(entry, lookup),
+  };
+}
+
+export function presentAttestations(asOf = new Date().toISOString().slice(0, 10), lookup: SupplyLookup = supplyLookup): FreshnessView[] {
+  return allAttestations().map(entry => presentAttestation(entry.tokenId, asOf, lookup));
 }
