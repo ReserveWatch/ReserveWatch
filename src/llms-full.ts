@@ -6,6 +6,7 @@ import { BRIEFS } from './content/briefs.js';
 import { SNAPSHOTS } from './content/snapshots.js';
 import { newsDays, loadNews } from './content/news.js';
 import { presentAttestations, ATTESTATION_CHECKED, ATTESTATION_DISCLAIMER, COVERAGE_RULE, NEXT_REPORT_RULE, PUBLIC_RECORD_DISCLAIMER } from './content/attestations.js';
+import { endSentence } from './content/attestation-fields.js';
 import { CORRECTIONS_PATH, correctionsNewestFirst } from './content/corrections.js';
 import { ETH_TOKENS, type EthReading } from './ledgers/ethereum.js';
 import { ethereumLlmsLines } from './ethereum-pages.js';
@@ -247,7 +248,7 @@ function attestationSection(asOf: string): string {
       `Reserve date (as of): ${entry.reserveDate} (${entry.reserveAsOfText ?? 'as stated'}).`,
       `Report signed: ${entry.reportSignedDate ?? 'Not stated'}.`,
       `Engagement, as the report states it: ${entry.engagementType ?? 'Not stated'}.`,
-      `Independent firm: ${entry.independentFirm ?? 'None named'}.`,
+      `Independent firm: ${endSentence(entry.independentFirm ?? 'None named')}`,
       `Source PDF: ${entry.sourcePdfUrl ?? 'Not on file'}${entry.sourcePdfSha256 ? ` (SHA-256 ${entry.sourcePdfSha256})` : ''}.`,
       `Next report expected by: ${entry.nextReportExpectedBy ?? 'Not computed (issuer states no cadence)'}.`,
       `Report covers today's supply: ${entry.coverage.label}`,

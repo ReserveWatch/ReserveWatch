@@ -97,6 +97,7 @@ curl -s ${esc(u)}/api/history/solana-paxg</pre>
 ${live ? vaultLive : vaultPending}
 <h2 id="mcp">MCP server for AI agents</h2>
 <p>Streamable HTTP, JSON-RPC 2.0, at <code>${esc(u)}/mcp</code>. No key, no login. Every tool is read only: no tool writes, signs, holds funds or moves anything. Each result carries the data, the canonical page URL to cite, and the disclaimer. The server lists all ${TOOL_NAMES.length} tools in every mode.</p>
+<p><a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch"><img src="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch/badges/score.svg" alt="ReserveWatch MCP connector – tool definition quality and endpoint health on Glama"></a> <a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">ReserveWatch on Glama</a></p>
 <p>Commodity tools: ${COMMODITY_TOOL_NAMES.map(t => `<code>${esc(t)}</code>`).join(', ')}.</p>
 <p>Vault tools${live ? '' : ' (available at activation; each call returns <code>section not enabled</code> until then)'}: ${vaultToolList}.</p>
 <p>Client config:</p><pre class="scrollcode">${esc(mcpConfig)}</pre>

@@ -3,6 +3,7 @@
 
 import { attestationBlock, citeSummary } from './evidence.js';
 import { presentAttestation, PUBLIC_RECORD_DISCLAIMER, NEXT_REPORT_RULE, COVERAGE_RULE } from './content/attestations.js';
+import { endSentence } from './content/attestation-fields.js';
 import { ETH_TOKENS, emptyEthReading, ethereumEndpoints, type EthReading, type EthToken } from './ledgers/ethereum.js';
 import { abs, breadcrumbLd, faqPageLd, orgRef, tokenThingLd, SITE_URL, type FaqItem } from './seo.js';
 
@@ -78,7 +79,7 @@ export function ethTokenFaqs(token: EthToken): FaqItem[] {
   const view = presentAttestation(token.id);
   return [
     { q: `Is ${token.displayCode} on Ethereum backed?`, a: `${token.name} on Ethereum is a public ledger reading. ReserveWatch shows on-chain supply compared with the issuer's attested token count, and the issuer controls the contract exposes. It cannot show that gold is in a vault, and ReserveWatch has not checked any vault or audit. This is not a buy or sell rating.` },
-    { q: `When was ${token.displayCode} last attested?`, a: view.reserveDate ? `The latest issuer report on file has a reserve date of ${view.reserveDate}${view.reportSignedDate ? `, signed ${view.reportSignedDate}` : ''}, by ${view.independentFirm ?? 'a firm not named'}. Engagement, as the report states it: ${view.engagementType ?? 'not stated'}. Registry checked ${view.registryCheckedDate}.` : 'No dated issuer report is on file.' },
+    { q: `When was ${token.displayCode} last attested?`, a: view.reserveDate ? `The latest issuer report on file has a reserve date of ${view.reserveDate}${view.reportSignedDate ? `, signed ${view.reportSignedDate}` : ''}, by ${endSentence(view.independentFirm ?? 'a firm not named')} Engagement, as the report states it: ${view.engagementType ?? 'not stated'}. Registry checked ${view.registryCheckedDate}.` : 'No dated issuer report is on file.' },
     { q: `Does ${token.displayCode} have a live proof-of-reserves feed?`, a: view.livePorFeed ? `Yes. ${view.livePorName ?? 'The issuer'} publishes one.` : `No live proof-of-reserves feed from the issuer was on file when the registry was checked on ${view.registryCheckedDate}. The issuer publishes a bar or allocation lookup at ${token.barLookupUrl}.` },
     { q: `Which issuer controls does the ${token.displayCode} contract expose?`, a: `The contract is an upgradeable proxy with an admin address${token.controls.owner ? ' and an owner role' : ''}${token.controls.paused ? ', a pause function' : ''}${token.controls.restriction ? `, and ${token.controls.restriction.fn}` : ''}. Those are issuer controls, not events.` },
   ];

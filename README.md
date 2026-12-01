@@ -2,6 +2,10 @@
 
 Source for [https://thereservewatch.com](https://thereservewatch.com).
 
+<a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch"><img src="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch/badges/score.svg" alt="ReserveWatch MCP connector – tool definition quality and endpoint health on Glama"></a>
+
+[ReserveWatch on Glama](https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch)
+
 MVP — gold focus.
 
 Reads public ledger data for tokenized metals, diamonds, energy and other real-world assets on XRPL, Solana and Stellar.

@@ -225,6 +225,12 @@ export function statedOr(value: string | null | undefined, empty = 'Not stated o
   return value && value.trim() ? value : empty;
 }
 
+/** Finish a sentence after a name that may already end in punctuation, such as "S.r.l." */
+export function endSentence(value: string): string {
+  const text = value.trimEnd();
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+
 export function dateOr(value: string | null | undefined, empty = 'Not stated on file'): string {
   return value && value.trim() ? value : empty;
 }

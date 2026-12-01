@@ -6,8 +6,10 @@ import { app } from '../src/server.ts';
 import { COMPARE_BANNED, COMPARE_PATH, compareTableHtml } from '../src/content/compare-paxg-xaut.ts';
 import { LEARN_ATTESTATION_PATH, registryTableHtml } from '../src/content/learn-attestation.ts';
 import { loadReport, reportCsv, reportJsonPayload, supplyCell, REPORTS_PATH } from '../src/content/reports.ts';
-import { productAttestation } from '../src/content/attestation-fields.ts';
+import { endSentence, productAttestation } from '../src/content/attestation-fields.ts';
 import { paxgLivePorFaq, xautLastAttestedFaq } from '../src/content/token-faqs.ts';
+import { developersPage } from '../src/developers.ts';
+import fs from 'node:fs';
 import { sitemapXml } from '../src/seo.ts';
 import { XMLParser } from './xml-parser.ts';
 
@@ -132,6 +134,37 @@ test('the November 2026 report never sums across chains and uses the reuse note'
     const body = JSON.parse(file.html);
     assert.equal(body.supplies.some((row: { circulating: number | null; ledger: string }) => row.ledger === 'Solana' && row.circulating === 0), false);
   });
+});
+
+test('a firm name that already ends with a period does not gain a second one', async () => {
+  assert.equal(endSentence('KPMG LLP'), 'KPMG LLP.');
+  assert.equal(endSentence('BDO Advisory Services S.r.l.'), 'BDO Advisory Services S.r.l.');
+  const faq = xautLastAttestedFaq('2026-12-01');
+  assert.match(faq.a, /BDO Advisory Services S\.r\.l\./);
+  assert.equal(faq.a.includes('S.r.l..'), false);
+  await withServer(async get => {
+    for (const path of ['/attestations', '/compare/paxg-vs-xaut']) {
+      const page = await get(path);
+      assert.equal(page.status, 200, path);
+      assert.equal(page.html.includes('S.r.l..'), false, path);
+      for (const block of jsonLdBlocks(page.html)) {
+        assert.equal(JSON.stringify(block).includes('S.r.l..'), false, path);
+      }
+    }
+  });
+});
+
+test('developers and the README link the Glama MCP listing without nofollow', () => {
+  const html = developersPage({ siteUrl: 'https://thereservewatch.com', vaults: null, daily: [], rateLimitPerMin: 120 }).body;
+  const href = 'https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch';
+  assert.match(html, /id="mcp"/);
+  assert.match(html, new RegExp(`<a href="${href}"><img src="${href}/badges/score.svg"`));
+  assert.match(html, /ReserveWatch on Glama/);
+  assert.equal(/rel=["'][^"']*nofollow/i.test(html), false);
+  const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.match(readme, new RegExp(`<a href="${href}"><img src="${href}/badges/score.svg"`));
+  assert.match(readme, /\[ReserveWatch on Glama\]/);
+  assert.equal(/nofollow/i.test(readme), false);
 });
 
 test('translated top pages use hreflang, keep live data, and stay in the sitemap', async () => {
