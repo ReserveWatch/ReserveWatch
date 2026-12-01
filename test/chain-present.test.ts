@@ -191,6 +191,12 @@ test('ledger pages match the home section order and chain token pages use the de
     assert.ok(badges.length >= CHAIN_TOKENS.length, `badges ${badges.length}`);
     assert.match(all.html, /ledger-badge">Solana/);
     assert.match(all.html, /ledger-badge">Stellar/);
+    assert.match(all.html, /ledger-badge">Ethereum/);
+    assert.match(all.html, /href="\/token\/ethereum-paxg"/);
+    assert.match(all.html, /href="\/token\/ethereum-xaut"/);
+    assert.match(all.html, /AMM and DEX liquidity: Not measured/);
+    assert.match(all.html, /XRPL freeze and trust lines: Not measured/);
+    assert.match(all.html, /not included in this ounce line/);
     assert.match(stellar.html, /0 issued on Stellar/);
     assert.equal(CHAIN_TOKENS.filter(token => token.ledger === 'solana').every(token => solana.html.includes(token.name)), true);
 

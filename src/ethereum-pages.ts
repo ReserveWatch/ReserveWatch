@@ -1,10 +1,13 @@
 // Ethereum commodity token pages and JSON. Facts only: on-chain supply compared with the issuer's
 // attested token count, and the issuer controls the contract exposes. No grade, score, or seal.
 
-import { attestationBlock, citeSummary } from './evidence.js';
+import { attestationBlock, cardEvidenceHtml, citeSummary } from './evidence.js';
 import { presentAttestation, PUBLIC_RECORD_DISCLAIMER, NEXT_REPORT_RULE, COVERAGE_RULE } from './content/attestations.js';
 import { endSentence } from './content/attestation-fields.js';
+import { renderCardShell, type FaceFacts } from './face.js';
 import { ETH_TOKENS, emptyEthReading, ethereumEndpoints, type EthReading, type EthToken } from './ledgers/ethereum.js';
+import { PEG_CRIT_PCT } from './monitor.js';
+import { presentationFromParts, type PresentItem } from './presentation.js';
 import { abs, breadcrumbLd, faqPageLd, orgRef, tokenThingLd, SITE_URL, type FaqItem } from './seo.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -183,6 +186,92 @@ ${tabs}
 <details class="fold"><summary>How report dates and coverage are computed</summary><div class="fold-body"><p>${esc(NEXT_REPORT_RULE)}</p><p>${esc(COVERAGE_RULE)}</p><p><a href="/attestations#method">Full method</a> · <a href="/corrections">Corrections log</a></p></div></details>
 <nav class="commodities" aria-label="Commodities"><a href="/gold">Gold</a></nav>
 ${citeLine(path, when)}</div>`,
+  };
+}
+
+const ethGap = (code: string, label: string, detail: string): PresentItem =>
+  ({ code, tone: 'gap', gapKind: 'not-measurable', label, detail });
+const ethFeature = (code: string, label: string, detail: string): PresentItem =>
+  ({ code, tone: 'feature', kicker: 'Noted', label, detail });
+
+/** One Ethereum card for the combined /ledger/all board. Unmeasured XRPL fields stay "Not measured", never $0. */
+export function ethereumBoardCard(token: EthToken, live?: EthReading): string {
+  const row = live ?? emptyEthReading(token);
+  const known = row.supply != null && Number.isFinite(row.supply);
+  const oz = known ? row.supply! * token.gramsPerToken / GRAMS_PER_TROY_OZ : null;
+  const market: PresentItem[] = [
+    known
+      ? { code: 'eth-supply', tone: 'measured', label: `${num(row.supply)} ${token.displayCode}`, detail: `Ethereum totalSupply is ${num(row.supply)} ${token.displayCode}${oz != null ? `, about ${num(oz, 2)} troy oz` : ''}. This count is tokens on Ethereum only. It is not added to any other ledger, and it is not a vault check.` }
+      : ethGap('eth-supply', 'Supply: Not measured', 'Ethereum totalSupply was not read this run. A missing reading is not zero.'),
+    ethGap('eth-liq', 'AMM and DEX liquidity: Not measured', 'XRPL AMM pools and DEX order books are not read for Ethereum. Missing liquidity is not $0.'),
+    ethGap('eth-peg', 'Peg vs spot: Not measured', 'No Ethereum trading price versus spot is read for this card. A missing price is not a peg of zero.'),
+    ethGap('eth-volume', '7-day volume: Not measured', 'No 7-day Ethereum volume is read. It is not zero and it is not added to any other ledger.'),
+    ethGap('eth-holders', 'Holders: Not measured', 'Holder count is not read on Ethereum. It is not zero.'),
+  ];
+  const controls: PresentItem[] = [];
+  if (!token.controls.paused) {
+    controls.push(ethGap('eth-pause', 'Pause: Not measured', 'This contract does not expose paused(). That is not proof the token cannot be paused, and it is not zero.'));
+  } else if (row.controls.paused == null) {
+    controls.push(ethGap('eth-pause', 'Pause: Not measured', 'paused() was not read this run. A missing reading is not a finding that transfers are open.'));
+  } else {
+    controls.push(ethFeature('eth-pause', row.controls.paused ? 'Transfers paused' : 'Pause function, not paused', 'The contract exposes paused(). That is an issuer control, not an event.'));
+  }
+  if (token.controls.owner) {
+    controls.push(row.controls.owner
+      ? ethFeature('eth-owner', 'Owner role', `owner() returned ${row.controls.owner}. An issuer control, not an event.`)
+      : ethGap('eth-owner', 'Owner: Not measured', 'owner() was not read this run.'));
+  }
+  if (token.controls.restriction) {
+    controls.push(row.controls.restrictionReadable == null
+      ? ethGap('eth-restrict', `${token.controls.restriction.label}: Not measured`, `${token.controls.restriction.fn} was not read this run.`)
+      : ethFeature('eth-restrict', token.controls.restriction.label, `${token.controls.restriction.fn} answered a call, so the issuer can restrict an address. An issuer control, not an event.`));
+  }
+  controls.push(ethGap('eth-xrpl-flags', 'XRPL freeze and trust lines: Not measured', 'XRPL freeze flags, clawback, and trust lines are not on this Ethereum contract. They are not shown as zero.'));
+  const identity: PresentItem[] = [
+    ethFeature('eth-contract', 'Contract address', `Contract ${token.address}. Explorer: ${token.explorerUrl}. This identifies the listed record. It is not a backing check.`),
+    ethGap('eth-domain', 'Domain check: Not measured', 'xrp-ledger.toml is not read for Ethereum. That is not a failed verification and not a zero.'),
+  ];
+  const facts: FaceFacts = {
+    liquidityUsd: 0, hasPool: false, deviationPct: null, pegReliable: false, topHolderPct: null,
+    quoteAssets: [], lowLiqUsd: 1, pegCritPct: PEG_CRIT_PCT,
+  };
+  return renderCardShell({
+    tokenHref: `/token/${token.id}`,
+    name: token.name,
+    ledgerBadge: 'Ethereum',
+    project: token.project,
+    subHref: '/gold',
+    subName: 'Gold',
+    supplyPrimary: known ? num(row.supply) : 'Not measured',
+    supplyUnit: token.displayCode,
+    search: `${token.name} ${token.displayCode} gold ethereum ${token.project}`,
+    presentation: presentationFromParts({
+      legacyOverall: null,
+      legacyNote: 'Not measured. Ethereum readings do not use the XRPL worst-check aggregate (OK, WARN, or CRITICAL).',
+      marketFigures: known
+        ? `Ethereum totalSupply ${num(row.supply)} ${token.displayCode}. AMM liquidity, peg vs spot, holders, and 7-day volume are Not measured. This supply is not added to any other ledger.`
+        : 'Ethereum totalSupply, AMM liquidity, peg vs spot, holders, and 7-day volume are Not measured. A missing reading is not zero.',
+      market, controls, identity,
+    }),
+    facts,
+    volumeHtml: '<p class="volume">7-day volume: Not measured.</p>',
+    evidenceHtml: cardEvidenceHtml(token.id),
+    meterVoice: 'quote',
+  });
+}
+
+/** Not measured 7-day volume. Not zero, and not added to any other ledger. */
+export function ethereumVolumeMarket() {
+  return {
+    ledger: 'ethereum' as const,
+    windowDays: 7,
+    usdTotal: null,
+    measured: false,
+    method: 'Not measured. ReserveWatch does not read a 7-day Ethereum volume for this board.',
+    source: 'not-measured',
+    asOf: null,
+    label: 'Not measured',
+    note: '7-day volume is not measured on Ethereum. It is not zero, and it is not added to any other ledger.',
   };
 }
 
