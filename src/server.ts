@@ -508,14 +508,14 @@ const LEDGER_COPY: Record<Exclude<LedgerTab, 'xrpl'>, { h1: string; title: strin
     lede: 'Public readings for commodity tokens on Stellar. Each card shows market, issuer controls, and identity. Not a buy or sell list.',
   },
   all: {
-    h1: 'On-chain reserve health for commodity tokens on three ledgers',
-    title: 'Commodity token reserve health, three ledgers · ReserveWatch',
-    description: 'XRPL, Solana, and Stellar commodity token reserve health on one board. Not a vault check or a buy or sell rating.',
-    lede: 'Public readings for commodity tokens on XRPL, Solana, and Stellar. Each card names its ledger. Not a buy or sell list.',
+    h1: 'On-chain reserve health for commodity tokens on four ledgers',
+    title: 'Four ledgers, listed separately · ReserveWatch',
+    description: 'XRPL, Solana, and Stellar commodity tokens on this board. Ethereum is a separate page and is not added in. Not a vault check.',
+    lede: 'Public readings for commodity tokens on XRPL, Solana, and Stellar. Ethereum gold tokens are listed separately and are not added in. Not a buy or sell list.',
   },
 };
 function ledgerTabs(active: LedgerTab | 'ethereum'): string {
-  // Ethereum has its own board (PAXG, XAUT). It sits after Stellar and before All; All stays XRPL, Solana and Stellar.
+  // Ethereum has its own board (PAXG, XAUT). It sits after Stellar and before All. The All board stays XRPL, Solana, and Stellar; Ethereum is not added into it.
   const tabs: { id: LedgerTab | 'ethereum'; href: string; label: string }[] = [...LEDGER_TABS.slice(0, 3), { id: 'ethereum', href: ETHEREUM_LEDGER_PATH, label: 'Ethereum' }, ...LEDGER_TABS.slice(3)];
   return `<nav class="ledger-tabs" role="tablist" aria-label="Ledger">${tabs.map(tab => `<a class="ledger-tab" role="tab" data-ledger="${tab.id}" href="${tab.href}"${tab.id === active ? ' aria-current="page"' : ''}><span class="ledger-dot" aria-hidden="true"></span>${tab.label}</a>`).join('')}</nav>`;
 }
@@ -671,7 +671,7 @@ function ledgerAnswer(which: Exclude<LedgerTab, 'xrpl'>): string {
   const day = (which === 'all' ? (snap?.updatedAt || clock.when) : clock.when).slice(0, 10);
   const when = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : 'the latest reading';
   if (which === 'all') {
-    return `As of ${when}, ReserveWatch listed ${rows.length} commodity tokens on XRPL, Solana, and Stellar. 7-day volume is shown separately for each ledger and those figures are not added together. The legacy OK, WARN, and CRITICAL overall is on XRPL cards only. It is not a buy or sell rating and not proof of reserves.`;
+    return `As of ${when}, ReserveWatch listed ${rows.length} commodity tokens on XRPL, Solana, and Stellar. Ethereum is on its own page and is not included in this count. 7-day volume is shown separately for each ledger and those figures are not added together. The legacy OK, WARN, and CRITICAL overall is on XRPL cards only. It is not a buy or sell rating and not proof of reserves.`;
   }
   const name = which === 'solana' ? 'Solana' : 'Stellar';
   const volume = which === 'solana' ? SOLANA_VOLUME_METHOD : STELLAR_VOLUME_METHOD;
@@ -1947,8 +1947,8 @@ function ledgerFaqs(which: Exclude<LedgerTab, 'xrpl'>): { q: string; a: string }
     { q: 'Does a Stellar commodity-token reading prove gold is in a vault?', a: 'No. On-ledger supply counts tokens. It does not show that gold is in a vault. A token with 0 issued on Stellar stays listed and is left out of the ounce total. ReserveWatch has not checked any vault, reserve, or audit.' },
   ];
   return [
-    { q: 'Which commodity tokens are on this page?', a: 'The board lists tracked commodity tokens on XRPL, Solana, and Stellar. Solana and Stellar entries are gold. Other classes stay on their commodity pages until a public issuer is confirmed. This is not every token on those networks.' },
-    { q: 'Is the 7-day volume a total for all three ledgers?', a: 'No. XRP Ledger, Solana, and Stellar each have their own labeled 7-day volume. Those figures are not added together. A missing figure is not measured, not zero. The figure is not a buy or sell rating and not proof of reserves.' },
+    { q: 'Which commodity tokens are on this page?', a: 'The board lists tracked commodity tokens on XRPL, Solana, and Stellar. Ethereum gold tokens are on the Ethereum page and are not added into this board. Solana and Stellar entries are gold. Other classes stay on their commodity pages until a public issuer is confirmed. This is not every token on those networks.' },
+    { q: 'Is the 7-day volume a total across ledgers?', a: 'No. XRP Ledger, Solana, and Stellar each have their own labeled 7-day volume. Ethereum is not folded into those figures. The figures are not added together. A missing figure is not measured, not zero. The figure is not a buy or sell rating and not proof of reserves.' },
   ];
 }
 function ledgerDataset(which: Exclude<LedgerTab, 'xrpl'>, copy: { h1: string; description: string }, path: string) {
@@ -1956,9 +1956,9 @@ function ledgerDataset(which: Exclude<LedgerTab, 'xrpl'>, copy: { h1: string; de
     ? 'Public Solana RPC reads of mint supply and mint or freeze authority, plus a public gold spot price when a quote exists. Not a vault inspection.'
     : which === 'stellar'
       ? 'Public Stellar Horizon and Soroban reads of supply and issuer controls, plus a public gold spot price when a quote exists. Not a vault inspection.'
-      : 'Public XRPL, Solana, and Stellar readings for tracked commodity tokens. 7-day volume is labeled separately for each ledger and is not added together. Not a vault inspection.';
+      : 'Public XRPL, Solana, and Stellar readings for tracked commodity tokens. Ethereum readings stay on their own page. 7-day volume is labeled separately for each ledger and is not added together. Not a vault inspection.';
   const keywords = which === 'all'
-    ? ['commodity tokens', 'XRPL', 'Solana', 'Stellar', 'tokenized gold']
+    ? ['commodity tokens', 'XRPL', 'Solana', 'Stellar', 'Ethereum', 'tokenized gold']
     : ['commodity tokens', 'tokenized gold', which === 'solana' ? 'Solana' : 'Stellar'];
   const when = chainClock(which).when;
   return {
