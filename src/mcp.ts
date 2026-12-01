@@ -1,7 +1,7 @@
 // Keyless, read-only MCP endpoint (Streamable HTTP, JSON-RPC 2.0).
 // Every tool result carries the factual payload, a canonical page URL, and the disclaimer.
 
-import { isTrackedToken, presentAttestation, presentAttestations, PUBLIC_RECORD_DISCLAIMER, ATTESTATION_CHECKED } from './content/attestations.js';
+import { isTrackedToken, presentAttestation, presentAttestations, PUBLIC_RECORD_DISCLAIMER, ATTESTATION_CHECKED, COVERAGE_RULE, NEXT_REPORT_RULE } from './content/attestations.js';
 import { SITE_URL } from './seo.js';
 import {
   brokerPayload, calendarPayload, citeSnapshot, loansPayload, NOT_ENABLED, snapshotPayload, snapshotsListPayload, vaultPayload,
@@ -116,14 +116,14 @@ const TOOLS = [
     description: 'Return the cached public reading for one commodity token id, including that ledger\'s marketActivity (7-day volume, method, source, asOf), plus its canonical page URL. Ledger volumes are not added together. Read only. Not a vault audit.',
     inputSchema: {
       type: 'object',
-      properties: { tokenId: { type: 'string', description: 'ReserveWatch token id, for example solana-paxg or meld-gld.' } },
+      properties: { tokenId: { type: 'string', description: 'ReserveWatch token id, for example solana-paxg, ethereum-paxg, or meld-gld.' } },
       required: ['tokenId'],
       additionalProperties: false,
     },
   },
   {
     name: 'get_attestation_freshness',
-    description: 'Issuer-published attestation date, cadence, and freshness for one token or the full registry. Read only. ReserveWatch has not audited any vault.',
+    description: "Issuer report facts for one token or the full registry: reserve date (as of), report signed date, engagement type as the report states it, independent firm, source PDF URL and SHA-256, issuer-stated cadence, next report expected by, and whether the report's count for that network covers today's on-chain supply (never summed across networks). Read only. ReserveWatch has not audited any vault.",
     inputSchema: {
       type: 'object',
       properties: { tokenId: { type: 'string', description: 'Optional token id. Omit for every tracked token.' } },
@@ -252,7 +252,7 @@ async function callTool(name: string, args: Record<string, unknown>, ctx: McpCon
     }
     const data = tokenId
       ? presentAttestation(tokenId)
-      : { checkedDate: ATTESTATION_CHECKED, entries: presentAttestations() };
+      : { registryCheckedDate: ATTESTATION_CHECKED, checkedDate: ATTESTATION_CHECKED, nextReportRule: NEXT_REPORT_RULE, coverageRule: COVERAGE_RULE, entries: presentAttestations() };
     const url = tokenId ? `${SITE_URL}/token/${tokenId}` : `${SITE_URL}/attestations`;
     return toolResult(data, url);
   }

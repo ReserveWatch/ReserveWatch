@@ -5,7 +5,10 @@ import { CLASS_PAGES } from './content/commodities.js';
 import { BRIEFS } from './content/briefs.js';
 import { SNAPSHOTS } from './content/snapshots.js';
 import { newsDays, loadNews } from './content/news.js';
-import { presentAttestations, ATTESTATION_DISCLAIMER, PUBLIC_RECORD_DISCLAIMER } from './content/attestations.js';
+import { presentAttestations, ATTESTATION_CHECKED, ATTESTATION_DISCLAIMER, COVERAGE_RULE, NEXT_REPORT_RULE, PUBLIC_RECORD_DISCLAIMER } from './content/attestations.js';
+import { CORRECTIONS_PATH, correctionsNewestFirst } from './content/corrections.js';
+import { ETH_TOKENS, type EthReading } from './ledgers/ethereum.js';
+import { ethereumLlmsLines } from './ethereum-pages.js';
 import { commodityEscrowRows, lockingText, rlusdEscrowRow } from './escrow.js';
 import { CHAIN_TOKENS } from './ledgers/registry.js';
 import { placeholderChainReading, presentFromChain } from './ledgers/present.js';
@@ -36,6 +39,8 @@ export interface LlmsFullInput {
   pages: LlmsPage[];
   /** True only in mainnet mode: list the Vault reserves API and MCP tools. */
   vaultsPublic?: boolean;
+  /** Ethereum PAXG and XAUT readings. Missing means Not measured. */
+  ethReadings?: EthReading[];
 }
 
 const KICKER: Record<PresentTone, string> = {
@@ -231,19 +236,50 @@ function attestationSection(asOf: string): string {
   const lines = presentAttestations(asOf).map(entry => {
     const name = TOKENS.find(token => token.id === entry.tokenId)?.name
       ?? CHAIN_TOKENS.find(token => token.id === entry.tokenId)?.name
+      ?? ETH_TOKENS.find(token => token.id === entry.tokenId)?.name
       ?? entry.tokenId;
-    const date = entry.reportDate ?? 'none on file';
-    const firm = entry.accountingFirm ?? 'none named';
-    const age = entry.ageDays == null ? 'Age: Not measured' : `Age: ${entry.ageDays} days`;
-    return `- ${name} (${entry.tokenId}): ${entry.label}. Report date: ${date}. Firm: ${firm}. ${age}. ${ATTESTATION_DISCLAIMER}`;
+    if (!entry.reserveDate) {
+      return `- ${name} (${entry.tokenId}, ${entry.network}): ${entry.label}.${entry.cadenceStatement ? ` Issuer cadence: ${entry.cadenceStatement}` : ''} Report covers today's supply: Not measured.`;
+    }
+    const age = entry.ageDays == null ? 'Age: Not measured' : `Reserve date age: ${entry.ageDays} days`;
+    return [
+      `- ${name} (${entry.tokenId}, ${entry.network}): ${entry.label}.`,
+      `Reserve date (as of): ${entry.reserveDate} (${entry.reserveAsOfText ?? 'as stated'}).`,
+      `Report signed: ${entry.reportSignedDate ?? 'Not stated'}.`,
+      `Engagement, as the report states it: ${entry.engagementType ?? 'Not stated'}.`,
+      `Independent firm: ${entry.independentFirm ?? 'None named'}.`,
+      `Source PDF: ${entry.sourcePdfUrl ?? 'Not on file'}${entry.sourcePdfSha256 ? ` (SHA-256 ${entry.sourcePdfSha256})` : ''}.`,
+      `Next report expected by: ${entry.nextReportExpectedBy ?? 'Not computed (issuer states no cadence)'}.`,
+      `Report covers today's supply: ${entry.coverage.label}`,
+      `Live PoR feed: ${entry.livePorFeed ? 'Yes' : 'No'}.`,
+      `${age}. ${ATTESTATION_DISCLAIMER}`,
+    ].join(' ');
   });
-  return `## Attestation freshness
+  const fixes = correctionsNewestFirst().map(c => `- ${c.date}: ${c.field}. Was: ${c.was} Now: ${c.now} Source: ${c.sourceUrl}`);
+  return `## Attestation registry
 
-These notes point at issuer-published report dates. ${PUBLIC_RECORD_DISCLAIMER} A freshness label is not a grade, a score, or a statement that ReserveWatch verified a vault or an audit.
+These notes point at issuer-published reports. ${PUBLIC_RECORD_DISCLAIMER} A status label is not a grade, a score, or a statement that ReserveWatch verified a vault or an audit.
 
-Checked ${asOf}.
+Registry checked ${ATTESTATION_CHECKED}. Computed on ${asOf}. Page: ${abs('/attestations')}. JSON: ${abs('/api/attestations')}.
 
-${lines.join('\n')}`;
+${NEXT_REPORT_RULE}
+
+${COVERAGE_RULE}
+
+${lines.join('\n')}
+
+### Corrections log
+${abs(CORRECTIONS_PATH)}
+
+${fixes.join('\n')}`;
+}
+
+function ethereumSection(readings: EthReading[]): string {
+  return `## Ethereum gold commodity tokens
+
+Page: ${abs('/ledger/ethereum')}. JSON: ${abs('/api/tokens?ledger=ethereum')}. On-chain supply compared with the issuer's attested token count. Ethereum supply is not added to Solana, Stellar, or XRPL supply. ReserveWatch has not verified any vault, reserve, or audit.
+
+${ethereumLlmsLines(readings).join('\n')}`;
 }
 
 function commoditySection(): string {
@@ -319,6 +355,8 @@ ${listed.join('\n')}${pending}
 - GET ${abs('/api/tokens?ledger=solana')} — Solana readings
 - GET ${abs('/api/tokens?ledger=stellar')} — Stellar readings, including claimableBalances
 - GET ${abs('/api/tokens?ledger=all')} — XRPL, Solana, and Stellar, each with its own marketActivity
+- GET ${abs('/api/tokens?ledger=ethereum')} — Ethereum PAXG and XAUT readings, each with its issuer report facts
+- GET ${abs('/api/corrections')} — dated corrections log
 - GET ${abs('/openapi.json')} — OpenAPI 3.1 document
 - POST ${abs('/mcp')} — public read-only MCP (no API key). Tools: list_commodity_tokens, get_token_reading, get_attestation_freshness, get_xrpl_escrow_readiness, get_stellar_claimable_balances${vaultsPublic ? ', and for XRPL Vault reserves: list_vaults, get_vault, get_broker, list_loans, get_payment_calendar, list_vault_snapshots, get_vault_snapshot' : ''}.
 - Docs with curl examples, rate limits, licence and how to cite: ${abs('/developers')}
@@ -352,6 +390,7 @@ export function llmsFullTxt(input: LlmsFullInput): string {
     `- Solana: ${abs('/ledger/solana')}. Mint supply and mint or freeze authority when the public endpoint returns them.`,
     `- Stellar: ${abs('/ledger/stellar')}. Classic assets and SEP-41 contracts. Claimable balances are Stellar only.`,
     `- All three, still listed separately: ${abs('/ledger/all')}.`,
+    `- Ethereum: ${abs('/ledger/ethereum')}. PAXG and XAUT totalSupply and contract-readable issuer controls, listed on their own.`,
     '',
     'A reading on one ledger does not change the others. Supplies and 7-day volumes are not summed across ledgers.',
     '',
@@ -362,6 +401,8 @@ export function llmsFullTxt(input: LlmsFullInput): string {
     xrplTokensText(input.xrplTokens),
     '',
     chainTokensText(input.chainReadings),
+    '',
+    ethereumSection(input.ethReadings ?? []),
     '',
     volumeSection(input.xrplMarket, solana, stellar),
     '',

@@ -5,6 +5,7 @@ import { ATTESTATION_DISCLAIMER, presentAttestation, type FreshnessView } from '
 import { TOKENS } from './config/tokens.js';
 import type { ChainReading } from './ledgers/read.js';
 import { CHAIN_TOKENS, type ChainToken } from './ledgers/registry.js';
+import { ETH_TOKENS } from './ledgers/ethereum.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -36,7 +37,7 @@ function explorerHtml(links: ExplorerLink[]): string {
 }
 
 export function attestationPhrase(view: FreshnessView): string {
-  if (!view.reportDate) return 'None found';
+  if (!view.reserveDate) return 'None found';
   return 'Yes (dated)';
 }
 
@@ -56,28 +57,52 @@ export function lockingLine(value: boolean | null | undefined): string {
   return `<p class="meter-cap">Trust line locking (XLS-85): ${esc(triState(value))}</p>`;
 }
 
+const shortHash = (hash: string) => `${hash.slice(0, 12)}…`;
+
+/** Dated facts for one token's latest issuer report. Each line is a separate field. */
+export function attestationFactsHtml(view: FreshnessView): string {
+  if (!view.reserveDate) {
+    const cadence = view.cadenceStatement ? `<li>Issuer cadence: ${esc(view.cadenceStatement)}</li>` : '';
+    return `<ul class="flag-row" aria-label="Issuer report">
+<li>Latest issuer report: Not published / none found</li>${cadence}
+<li>Report covers today's supply: Not measured</li>
+<li>Registry checked: ${esc(view.registryCheckedDate)}</li>
+</ul>`;
+  }
+  const pdf = view.sourcePdfUrl
+    ? `<a href="${esc(view.sourcePdfUrl)}" target="_blank" rel="noopener">Report PDF</a>${view.sourcePdfSha256 ? ` <span class="muted">SHA-256 <code title="${esc(view.sourcePdfSha256)}">${esc(shortHash(view.sourcePdfSha256))}</code></span>` : ''}`
+    : 'Not on file';
+  const page = view.reportPageUrl ? ` · <a href="${esc(view.reportPageUrl)}" target="_blank" rel="noopener">Issuer report page</a>` : '';
+  const bars = view.barLookupUrl ? `<li>Bar or allocation lookup: <a href="${esc(view.barLookupUrl)}" target="_blank" rel="noopener">${esc(view.barLookupUrl.replace(/^https?:\/\//, ''))}</a></li>` : '';
+  const next = view.nextReportExpectedBy
+    ? `${esc(view.nextReportExpectedBy)}${view.overduePerStatedCadence ? ` · <span class="pill">Overdue per issuer's stated cadence</span>` : ''}`
+    : 'Not computed: the issuer states no cadence';
+  return `<ul class="flag-row" aria-label="Issuer report">
+<li>Reserve date (as of): ${esc(view.reserveDate)}${view.reserveAsOfText ? ` <span class="muted">(${esc(view.reserveAsOfText)})</span>` : ''}</li>
+<li>Report signed: ${esc(view.reportSignedDate ?? 'Not stated')}</li>
+<li>Engagement, as the report states it: ${esc(view.engagementType ?? 'Not stated')}${view.engagementStandard ? ` <span class="muted">(${esc(view.engagementStandard)})</span>` : ''}</li>
+<li>Independent firm: ${esc(view.independentFirm ?? 'None named')}</li>
+<li>Source: ${pdf}${page}</li>
+<li>Next report expected by: ${next}</li>
+<li>Report covers today's supply: ${esc(view.coverage.label)}</li>
+${bars}<li>Live PoR feed: ${esc(porPhrase(view))}</li>
+<li>Registry checked: ${esc(view.registryCheckedDate)}</li>
+</ul>`;
+}
+
 export function attestationBlock(tokenId: string, asOf?: string): string {
   const view = presentAttestation(tokenId, asOf);
-  const date = view.reportDate ? `<span>${esc(view.reportDate)}</span>` : '';
-  const report = view.officialReportUrl
-    ? `<a href="${esc(view.officialReportUrl)}" target="_blank" rel="noopener">Issuer report</a>`
-    : '';
-  const bars = view.barLookupUrl
-    ? `<a href="${esc(view.barLookupUrl)}" target="_blank" rel="noopener">Bar lookup</a>`
-    : '';
-  const firm = view.accountingFirm ? `<span class="muted">Independent firm: ${esc(view.accountingFirm)}</span>` : '';
-  const links = [date, report, bars, firm].filter(Boolean).join(' · ');
-  return `<p class="flag-row" aria-label="Attestation freshness"><span class="pill">${esc(view.label)}</span>${links ? ` ${links}` : ''}</p>
-<p class="meter-cap">${esc(ATTESTATION_DISCLAIMER)}</p>`;
+  return `<section aria-label="Issuer report"><p class="flag-row"><span class="pill">${esc(view.label)}</span>${view.reserveDate ? ` Reserve date ${esc(view.reserveDate)}` : ''}${view.independentFirm ? ` · <span class="muted">Independent firm: ${esc(view.independentFirm)}</span>` : ''}</p>
+${attestationFactsHtml(view)}
+<p class="meter-cap">${esc(ATTESTATION_DISCLAIMER)} <a href="/attestations#method">How these dates are computed</a></p></section>`;
 }
 
 export function cardEvidenceHtml(tokenId: string, asOf?: string): string {
   const view = presentAttestation(tokenId, asOf);
-  const report = view.officialReportUrl
-    ? `<a href="${esc(view.officialReportUrl)}" target="_blank" rel="noopener">Issuer report</a>`
-    : '';
-  const date = view.reportDate ? esc(view.reportDate) : '';
-  return `<p class="flag-row"><span class="pill">${esc(view.label)}</span> ${date} ${report} <span class="pill">Public attestation: ${esc(attestationPhrase(view))}</span> <span class="pill">Live PoR: ${esc(porPhrase(view))}</span></p>
+  const report = view.sourcePdfUrl ?? view.reportPageUrl;
+  const link = report ? `<a href="${esc(report)}" target="_blank" rel="noopener">Issuer report</a>` : '';
+  const date = view.reserveDate ? esc(view.reserveDate) : '';
+  return `<p class="flag-row"><span class="pill">${esc(view.label)}</span> ${date} ${link} <span class="pill">Public attestation: ${esc(attestationPhrase(view))}</span> <span class="pill">Live PoR: ${esc(porPhrase(view))}</span></p>
 <p class="meter-cap">${esc(ATTESTATION_DISCLAIMER)}</p>`;
 }
 
@@ -130,7 +155,7 @@ export function chainFlags(row: ChainReading | null): FlagFacts {
 
 export function evidenceRowHtml(tokenId: string, flags: FlagFacts, explorers: ExplorerLink[], asOf?: string): string {
   const view = presentAttestation(tokenId, asOf);
-  const dated = view.reportDate ? ` · ${esc(view.reportDate)}` : '';
+  const dated = view.reserveDate ? ` · reserve date ${esc(view.reserveDate)}` : '';
   const por = view.livePorFeed && view.livePorUrl
     ? `<a href="${esc(view.livePorUrl)}" target="_blank" rel="noopener">${esc(view.livePorName || 'Issuer feed')}</a>`
     : esc(porPhrase(view));
@@ -156,18 +181,28 @@ function tokenLabel(id: string): { name: string; ledger: string } {
   if (xrpl) return { name: xrpl.name, ledger: 'XRPL' };
   const chain = CHAIN_TOKENS.find(token => token.id === id);
   if (chain) return { name: chain.name, ledger: chain.ledger === 'solana' ? 'Solana' : 'Stellar' };
+  const eth = ETH_TOKENS.find(token => token.id === id);
+  if (eth) return { name: eth.name, ledger: 'Ethereum' };
   return { name: id, ledger: '' };
 }
 
-/** Comparison table for /attestations. One row per tracked token. */
+/** Comparison table for /attestations. One row per tracked token. Dates and firms are separate columns. */
 export function attestationsOverviewHtml(views: FreshnessView[]): string {
   const rows = views.map(view => {
     const meta = tokenLabel(view.tokenId);
-    const report = view.officialReportUrl
-      ? `<a href="${esc(view.officialReportUrl)}" target="_blank" rel="noopener">Report</a>`
+    const src = view.sourcePdfUrl
+      ? `<a href="${esc(view.sourcePdfUrl)}" target="_blank" rel="noopener">PDF</a>${view.sourcePdfSha256 ? `<div class="muted"><code title="${esc(view.sourcePdfSha256)}">${esc(shortHash(view.sourcePdfSha256))}</code></div>` : ''}`
       : '—';
     const cadence = view.cadenceDays == null ? '—' : String(view.cadenceDays);
-    return `<tr><td><a href="/token/${esc(view.tokenId)}">${esc(meta.name)}</a></td><td>${esc(meta.ledger)}</td><td>${esc(view.issuer)}</td><td>${esc(view.reportDate ?? '—')}</td><td>${esc(view.accountingFirm ?? '—')}</td><td>${cadence}</td><td>${esc(view.label)}</td><td>${view.livePorFeed ? 'Yes' : 'No'}</td><td>${report}</td></tr>`;
+    const next = view.nextReportExpectedBy ?? '—';
+    const cover = view.coverage.status === 'MEASURED' && view.coverage.reportCoversPct != null
+      ? `${view.coverage.reportCoversPct.toFixed(2)}%<div class="muted">${esc(fmtTokens(view.coverage.reportTokens))} in report · ${esc(fmtTokens(view.coverage.supplyToday))} on-chain ${esc((view.coverage.supplyAsOf ?? '').slice(0, 10))}</div>`
+      : 'Not measured';
+    return `<tr><td><a href="/token/${esc(view.tokenId)}">${esc(meta.name)}</a></td><td>${esc(meta.ledger)}</td><td>${esc(view.issuer)}</td><td>${esc(view.reserveDate ?? '—')}</td><td>${esc(view.reportSignedDate ?? '—')}</td><td>${esc(view.engagementType ?? '—')}</td><td>${esc(view.independentFirm ?? '—')}</td><td>${cadence}</td><td>${esc(next)}</td><td>${esc(view.label)}</td><td>${cover}</td><td>${view.livePorFeed ? 'Yes' : 'No'}</td><td>${src}</td></tr>`;
   }).join('');
-  return `<div class="table-wrap"><table><tr><th>Token</th><th>Ledger</th><th>Issuer</th><th>Report date</th><th>Independent firm</th><th>Cadence days</th><th>Freshness</th><th>Live PoR feed</th><th>Source</th></tr>${rows}</table></div>`;
+  return `<div class="table-wrap"><table><tr><th>Token</th><th>Ledger</th><th>Issuer</th><th>Reserve date (as of)</th><th>Report signed</th><th>Engagement, as stated</th><th>Independent firm</th><th>Stated cadence, days</th><th>Next report expected by</th><th>Status</th><th>Report covers today's supply (this network)</th><th>Live PoR feed</th><th>Source PDF and SHA-256</th></tr>${rows}</table></div>`;
+}
+
+function fmtTokens(n: number | null | undefined): string {
+  return n == null ? '—' : n.toLocaleString('en-US', { maximumFractionDigits: 6 });
 }

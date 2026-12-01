@@ -126,7 +126,7 @@ test('chain pages match the XRPL metadata, FAQ, and cross-link standard', async 
     const xml = sitemapXml('2026-11-24', '2026-11-22');
     assert.match(xml, /<loc>https:\/\/thereservewatch\.com\/ledger\/solana<\/loc><lastmod>2026-11-24<\/lastmod>/);
     assert.match(xml, /<loc>https:\/\/thereservewatch\.com\/token\/solana-paxg<\/loc><lastmod>2026-11-24<\/lastmod><changefreq>hourly<\/changefreq><priority>0\.8<\/priority>/);
-    assert.match(xml, /<loc>https:\/\/thereservewatch\.com\/llms\.txt<\/loc><lastmod>2026-11-24<\/lastmod>/);
+    assert.match(xml, /<loc>https:\/\/thereservewatch\.com\/llms\.txt<\/loc><lastmod>2026-12-01<\/lastmod>/);
     assert.match(xml, /<loc>https:\/\/thereservewatch\.com\/faq<\/loc><lastmod>2026-11-24<\/lastmod>/);
 
     const solanaNews = await get('/news/ledger/solana');
