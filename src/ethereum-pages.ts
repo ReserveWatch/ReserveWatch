@@ -160,7 +160,7 @@ export function ethLedgerPage(readings: EthReading[], tabs: string): PageParts {
   }).join('');
   return {
     title: 'Ethereum gold commodity token reserve health · ReserveWatch',
-    description: "PAXG and XAUT gold commodity tokens on Ethereum: on-chain supply compared with the issuer's attested token count, report dates, and issuer controls. Not a vault check.",
+    description: "PAXG and XAUT gold tokens on Ethereum: supply compared with the issuer's attested token count, plus report dates and issuer controls. Not a vault check.",
     path,
     jsonLd: [
       breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Ethereum commodity tokens', path }]),
