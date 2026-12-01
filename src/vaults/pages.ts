@@ -6,6 +6,7 @@ import { explorerAccount, explorerTx, isTestNetwork } from './read.js';
 import type { DailyIndexEntry } from './snapshots.js';
 import { citeSnapshot } from './tools.js';
 import { CC_BY_URL, NOTICE_PATH, VAULT_DATA_WORDS } from './licence.js';
+import { howToVerifySnapshotsHtml } from '../signing.js';
 import { CORRECTIONS, METHOD_CHANGELOG, NEUTRALITY, QUALITY_GATE, RWA_MAPPING, VAULTS_METHOD_PATH, VAULTS_METHOD_VERSION } from './method.js';
 import { paymentCalendar, scheduledPayments, statusSlug, totalsByAsset, usdEquivalent, type AssetRef, type SettingsChange, type AssetTotal, type BrokerReading, type CreditEvent, type LoanReading, type LoanStatus, type SeriesPoint, type VaultReading, type VaultsNetwork } from './parse.js';
 
@@ -546,7 +547,7 @@ export function vaultsMethodPage(network: VaultsNetwork, daily: DailyIndexEntry[
 <h2 id="readings">What is read</h2>
 ${methodNote()}
 <h2 id="collateral">Collateral and cover</h2>
-<p>${esc(NO_COLLATERAL)} Under XLS-66 the borrower posts nothing on the ledger; underwriting and any off-ledger security are outside what ReserveWatch can read. First-loss cover is capital the broker deposits (CoverAvailable). On a default, cover up to the minimum (DebtTotal × CoverRateMinimum) × CoverRateLiquidation is used before depositors absorb the rest.</p>
+<p>${esc(NO_COLLATERAL)} Under XLS-66 the borrower posts nothing on the ledger; underwriting and any off-ledger security are outside what ReserveWatch can read. First-loss cover is capital the broker deposits (CoverAvailable). On a default, cover up to the minimum (DebtTotal × CoverRateMinimum) × CoverRateLiquidation is used before depositors absorb the rest. A longer, sourced explainer: <a href="/learn/xrpl-lending-loans-collateral">XRPL lending loans have no on-ledger collateral</a>.</p>
 <h2 id="status">Loan status words</h2>
 <ul>${(Object.keys(STATUS_TITLE) as LoanStatus[]).map(k => `<li>${statusChip(k)} ${esc(STATUS_TITLE[k])}</li>`).join('')}</ul>
 <p>Status words are computed from the Loan entry's flags, NextPaymentDueDate and GracePeriod at the reading time. An absent GracePeriod is 0.</p>
@@ -554,7 +555,8 @@ ${methodNote()}
 <ul>${QUALITY_GATE.map(q => `<li>${esc(q)}</li>`).join('')}</ul>
 <h2 id="snapshots">Daily snapshots and hashes</h2>
 <p>Once per UTC day, from a complete reading, ReserveWatch publishes <code>${VAULTS_PATH}/snapshots/YYYY-MM-DD.json</code>. The file is canonical JSON (object keys sorted at every level, entries sorted by ID). Its SHA-256 is computed over the exact bytes served, and each file carries <code>prevSha256</code>, the hash of the day before, so the files form a hash chain. Check one with <code>curl -s URL | sha256sum</code>. Published files are never rewritten; the newest ${'120'} files are kept online and older ones are removed while their hashes stay in the index.</p>
-<p>The <b>reading SHA-256</b> on the overview is the hash of the same canonical body for the current reading (ledger facts and status words, without read time or errors), so the same reading always gives the same hash. Snapshots are stored on ReserveWatch's own data volume and are not yet anchored to an outside timestamp service.</p>
+<p>The <b>reading SHA-256</b> on the overview is the hash of the same canonical body for the current reading (ledger facts and status words, without read time or errors), so the same reading always gives the same hash. Snapshots are stored on ReserveWatch's own data volume and are not yet anchored to an outside timestamp service. When a signing key is configured, a detached Ed25519 signature is published at the same URL with <code>.sig</code> appended; the signature does not change the file bytes or the hash chain.</p>
+${howToVerifySnapshotsHtml(siteUrl)}
 <p>Each file names its licence in a structured <code>license</code> field (SPDX <code>CC-BY-4.0</code>, the licence URL, the copyright line and the <a href="${NOTICE_PATH}">notice</a> link) under schema <code>reservewatch.vault-reserves.daily/2</code>. Files published earlier keep schema <code>/1</code> and their bytes; the hash chain links <code>/1</code> and <code>/2</code> files without change, because it hashes file bytes, not field layout.</p>
 ${howToCiteVaults(siteUrl, daily)}
 <h2 id="api">JSON API and field names</h2>
@@ -574,7 +576,7 @@ ${METHOD_CHANGELOG.map(c => `<h3>${esc(c.version)} · ${esc(c.date)}</h3><ul>${c
 export function snapshotsIndexPage(network: VaultsNetwork, list: DailyIndexEntry[], siteUrl = 'https://thereservewatch.com'): Rendered {
   const rows = [...list].reverse().map(e => `<tr><td><a href="${VAULTS_PATH}/snapshots/${esc(e.date)}.json">${esc(e.date)}</a></td><td>${esc(e.ledgerIndex ?? '—')}</td><td><code class="scrollcode">${esc(e.sha256)}</code></td><td><code class="scrollcode">${esc(e.prevSha256 ?? 'none (first file)')}</code></td><td data-v="${e.bytes}">${(e.bytes / 1024).toLocaleString('en-US', { maximumFractionDigits: 0 })} KB</td></tr>`).join('');
   const body = `${VAULTS_CSS}${previewBanner(network)}<p class="crumb"><a href="${VAULTS_PATH}">Vault reserves</a></p><h1>Daily vault reserve snapshots</h1>${notAdvice()}
-<p>One canonical JSON file per UTC day, published from a complete reading and never rewritten. Each row shows the file's SHA-256 and the previous day's, so the files form a hash chain. Check a file with <code>curl -s URL | sha256sum</code>. How it works: <a href="${VAULTS_METHOD_PATH}#snapshots">method</a>. Licence: <a href="/license#vaults">CC BY 4.0</a>. <a href="${NOTICE_PATH}">Notice: not advice, not an audit, no reliance</a>.</p>
+<p>One canonical JSON file per UTC day, published from a complete reading and never rewritten. Each row shows the file's SHA-256 and the previous day's, so the files form a hash chain. Check a file with <code>curl -s URL | sha256sum</code>. When a file has been signed, a detached Ed25519 signature is at the same URL with <code>.sig</code> appended; the signature does not change the file or the chain. How it works: <a href="${VAULTS_METHOD_PATH}#snapshots">method</a> · <a href="${VAULTS_METHOD_PATH}#verify-signatures">verify a signature</a>. Licence: <a href="/license#vaults">CC BY 4.0</a>. <a href="${NOTICE_PATH}">Notice: not advice, not an audit, no reliance</a>.</p>
 ${rows ? `<div class="table-wrap"><table><thead><tr><th>Date (UTC)</th><th>Ledger</th><th>SHA-256</th><th>Previous SHA-256</th><th>Size</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="card"><p class="muted">No daily snapshot published yet. The first file is published from the first complete reading of a UTC day.</p></div>'}
 <p class="muted">JSON index: <a href="/api/vaults/v1/snapshots">/api/vaults/v1/snapshots</a> · MCP tools <code>list_vault_snapshots</code> and <code>get_vault_snapshot</code> at <a href="/developers#mcp">/mcp</a>.</p>
 ${howToCiteVaults(siteUrl, list)}`;

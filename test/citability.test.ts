@@ -176,10 +176,13 @@ function checkOpenApi(doc: any) {
   JSON.parse(JSON.stringify(doc));
 }
 
-test('OpenAPI 3.1 is valid in every mode; vault paths only when the section is enabled', () => {
+test('OpenAPI 3.1 is valid in every mode; vault paths are documented when unset (404 until activation)', () => {
   const unset = openApiDocument();
   checkOpenApi(unset);
-  assert.equal(Object.keys(unset.paths as object).some(p => p.includes('vaults')), false);
+  assert.ok((unset.paths as any)['/api/vaults']);
+  assert.match(JSON.stringify((unset.paths as any)['/api/vaults']), /404 until/);
+  assert.ok((unset.components as any)?.schemas?.Vault?.properties?.phase);
+  assert.ok((unset.components as any)?.schemas?.Vault?.properties?.private);
   for (const p of ['/api/tokens', '/api/commodities', '/api/news', '/api/history/{tokenId}']) assert.ok((unset.paths as any)[p], p);
   for (const n of ['mainnet', 'testnet', 'devnet'] as const) {
     const doc = openApiDocument({ vaults: n }) as any;
@@ -242,13 +245,18 @@ test('how-to-cite block: stable permalinks, hashes, text and BibTeX on method, s
   }
 });
 
-test('/developers: commodity-only when unset, vault docs when enabled, noindex on a test network', () => {
+test('/developers: lists all MCP tools, marks vault tools available at activation when unset, noindex on a test network', () => {
   const unset = developersPage({ siteUrl: SITE, vaults: null, daily: [], rateLimitPerMin: 120 });
   assert.equal(unset.noindex, false);
   assert.match(unset.title, /Commodity/);
   assert.ok(unset.title.length <= 60 && unset.description.length <= 155);
-  assert.equal(unset.body.includes('list_vaults'), false);
-  assert.equal(unset.body.includes('/api/vaults'), false);
+  assert.match(unset.body, /available at activation/);
+  assert.match(unset.body, /list_vaults/);
+  assert.match(unset.body, /get_vault_snapshot/);
+  assert.match(unset.body, /\/api\/vaults/);
+  assert.match(unset.body, /href="\/api\/history\/solana-paxg"/);
+  assert.equal(unset.body.includes('href="/api/history/"'), false);
+  assert.match(unset.body, /How to verify a signed snapshot/);
   assert.match(unset.body, /120 requests per minute per IP/);
   assert.match(unset.body, /curl -s https:\/\/thereservewatch\.com\/api\/tokens/);
   const main = developersPage({ siteUrl: SITE, vaults: 'mainnet', daily: [], rateLimitPerMin: 120 });
@@ -288,19 +296,24 @@ test('server, VAULTS_NETWORK unset: docs live, vault surfaces off', { skip: !!pr
     assert.equal(docs.status, 200);
     assert.equal(docs.headers.get('x-robots-tag'), null);
     const html = await docs.text();
-    assert.equal(html.includes('list_vaults'), false);
+    assert.match(html, /available at activation/);
+    assert.match(html, /list_vaults/);
+    assert.match(html, /href="\/api\/history\/solana-paxg"/);
     assert.match(html, /"@type":"WebAPI"/);
     const api = await get('/api');
     assert.equal(api.status, 301);
     assert.equal(api.headers.get('location'), '/developers');
     const spec = await (await get('/openapi.json')).json() as { paths: Record<string, unknown> };
-    assert.equal(Object.keys(spec.paths).some(p => p.includes('vaults')), false);
+    assert.ok(spec.paths['/api/vaults']);
+    assert.match(JSON.stringify(spec.paths['/api/vaults']), /404 until/);
     const sm = await (await get('/sitemap.xml')).text();
     assert.match(sm, /\/developers<\/loc>/);
-    assert.equal(sm.includes('/vaults'), false);
+    assert.match(sm, /\/vaults<\/loc>/);
+    assert.equal(sm.includes('/vaults/method'), false);
     const llms = await (await get('/llms.txt')).text();
     assert.match(llms, /\/developers/);
-    assert.equal(llms.includes('/vaults'), false);
+    assert.match(llms, /\/vaults/);
+    assert.match(llms, /pre-launch status/);
     assert.equal(llms.includes('list_vaults'), false);
     const lic = await (await get('/license')).text();
     assert.equal(lic.includes('id="vaults"'), false);

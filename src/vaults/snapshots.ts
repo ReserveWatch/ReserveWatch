@@ -9,6 +9,7 @@ import type { VaultsNetwork } from './parse.js';
 import { rwaLoan } from './parse.js';
 import { VAULTS_METHOD_VERSION } from './method.js';
 import { copyrightLine, licenseField, noteField } from './licence.js';
+import { signBytes, signingKeyFromEnv } from '../signing.js';
 
 /**
  * /2 (2026-12): structured CC-BY-4.0 `license` object, `copyright`, and the compact no-reliance `note`.
@@ -68,6 +69,33 @@ export function readDaily(dir: string, n: VaultsNetwork, date: string): string |
   if (!DATE_RE.test(date)) return null;
   try { return fs.readFileSync(path.join(dailyDir(dir, n), `${date}.json`), 'utf8'); } catch { return null; }
 }
+/** Detached Ed25519 signature (Base64 line) of a published daily file, if one has been written. */
+export function readDailySig(dir: string, n: VaultsNetwork, date: string): string | null {
+  if (!DATE_RE.test(date)) return null;
+  try { return fs.readFileSync(path.join(dailyDir(dir, n), `${date}.json.sig`), 'utf8'); } catch { return null; }
+}
+/** Write a detached signature over the exact bytes of an already-published daily file. Does not change the file or the hash chain. */
+export function signDailyFile(dir: string, n: VaultsNetwork, date: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  const key = signingKeyFromEnv(env);
+  const text = readDaily(dir, n, date);
+  if (!key || text == null) return false;
+  const sig = signBytes(text, key);
+  const file = path.join(dailyDir(dir, n), `${date}.json.sig`);
+  fs.writeFileSync(file + '.tmp', sig + '\n');
+  fs.renameSync(file + '.tmp', file);
+  return true;
+}
+/** Sign any on-disk daily files that do not yet have a .sig, once a signing key is present. */
+export function signMissingDaily(dir: string, n: VaultsNetwork, env: NodeJS.ProcessEnv = process.env): number {
+  if (!signingKeyFromEnv(env)) return 0;
+  let signed = 0;
+  for (const e of listDaily(dir, n)) {
+    if (readDaily(dir, n, e.date) == null) continue;
+    if (readDailySig(dir, n, e.date) != null) continue;
+    if (signDailyFile(dir, n, e.date, env)) signed++;
+  }
+  return signed;
+}
 
 /** Build one day's file. prevSha256 links it to the day before (a hash chain). */
 export function buildDaily(s: VaultsSnapshot, date: string, prevSha256: string | null, env: NodeJS.ProcessEnv = process.env): { text: string; sha256: string } {
@@ -106,6 +134,7 @@ export function publishDaily(dir: string, s: VaultsSnapshot): DailyIndexEntry | 
   const file = path.join(d, `${date}.json`);
   fs.writeFileSync(file + '.tmp', text);
   fs.renameSync(file + '.tmp', file);
+  try { signDailyFile(dir, s.network, date); } catch { /* signing is optional; the hash chain does not depend on it */ }
   const entry: DailyIndexEntry = { date, sha256: h, prevSha256: prev?.sha256 ?? null, ledgerIndex: s.ledgerIndex, bytes: Buffer.byteLength(text) };
   const next = [...idx, entry];
   // Retention: the oldest files are removed; their index rows stay so the chain remains checkable.
