@@ -33,7 +33,9 @@ Before activation, `mainnet` mode is safe to turn on: the page shows "Not yet ac
 4. If step 2 was skipped: find the enabling ledger (the flag ledger where the `EnableAmendment` pseudo-tx for SingleAssetVault applied), then set `VAULTS_NETWORK=mainnet` and `VAULTS_START_LEDGER=<that ledger>`.
 5. **Smoke-test** after the first vault exists: `/vaults` lists it, `/vaults/xrpl/<id>` renders Market / Controls / Identity / Readings, explorer links open on livenet.xrpl.org, `/api/vaults` returns it, per-asset totals show and USD-equivalent appears only when every asset is priced (XRP via the live XRP/USD source, RLUSD at a nominal $1).
 6. **Index:** sitemap now lists `/vaults` and the detail pages. Submit `/vaults` to IndexNow (key `4c969379bf6d570edce49e3e43cfdae8`) and Bing Submit URLs; inspect in GSC (`sc-domain:thereservewatch.com`).
-7. **Report** the live URLs to Business Ideas.
+7. **Citability check** (feature/vault-reserves-citability): `/developers` shows the Vault reserves section and the "How to cite" block; `/openapi.json` lists `/api/vaults/v1/*`; `/llms.txt` and `/llms-full.txt` list the vault API and MCP tools; the `/vaults` Dataset JSON-LD lists four downloads; `/license` shows the Vault reserves paragraph. MCP check: `curl -s https://thereservewatch.com/mcp -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_vaults","arguments":{}}}'` returns `network: "mainnet"`, `testNetwork: false`.
+8. **MCP directory listings: Josh approval only, do not submit without it.** Candidates once mainnet data is live: the official MCP Registry (registry.modelcontextprotocol.io, needs a `server.json` and a namespace login), Smithery, Glama, mcp.so, PulseMCP, and the awesome-mcp-servers GitHub list. Each is a public listing under the ReserveWatch name; some need an account. Nothing is submitted by this PR.
+9. **Report** the live URLs to Business Ideas.
 
 ## Rollback
 `flyctl secrets unset VAULTS_NETWORK -a reservewatch` — routes 404 again, nav/tile/sitemap entries disappear. No other state changes.
@@ -59,3 +61,12 @@ Before activation, `mainnet` mode is safe to turn on: the page shows "Not yet ac
 - **Smoke-test after activation:** `/vaults/snapshots` shows the first file the day after a complete reading; `curl -s https://thereservewatch.com/vaults/snapshots/<date>.json | sha256sum` matches the hash on the page; `/api/vaults/v1/loans` returns `collateral_asset: null`.
 - `VAULTS_REFRESH_SEC=0` serves the cached reading only (previews and demos). Leave it unset in production.
 - Before launch, Josh confirms the "No positions held" covenant on `/vaults/method#neutrality` is true for him and the business.
+
+## Citability additions (feature/vault-reserves-citability)
+- **Docs:** `/developers` (new, indexable in unset and mainnet modes, noindex on a test network). `/api` 301s there. The footer "API" link now points to `/developers`. Vault content on it appears only when `VAULTS_NETWORK` is set.
+- **OpenAPI 3.1:** same URL, `/openapi.json`. Adds `/api/commodities`, `/api/commodities/{slug}`, `/api/history/{tokenId}`, `/api/news` always, and the vault paths (`/api/vaults`, `/api/vaults/xrpl/{vaultId}`, `/api/vaults/xrpl/broker/{brokerId}`, `/api/vaults/v1/loans`, `/api/vaults/v1/calendar`, `/api/vaults/v1/snapshots`, `/vaults/snapshots/{date}.json`) only when the section is enabled. On a test network the document is served noindex.
+- **New endpoint:** `/api/vaults/v1/snapshots` (daily snapshot index with permalinks and SHA-256). `/api/vaults/v1/loans` also accepts `?status=`.
+- **MCP (`/mcp`, keyless, read only):** new tools `list_vaults`, `get_vault`, `get_broker`, `list_loans`, `get_payment_calendar`, `list_vault_snapshots`, `get_vault_snapshot`. They share code with the JSON API. With `VAULTS_NETWORK` unset they answer "section not enabled"; on a test network results carry `testNetwork: true` and a test-network label. Every tool is annotated `readOnlyHint: true`.
+- **Rate limit:** 120 requests per minute per IP across `/api/*` and `/mcp` (in memory, keyed on `Fly-Client-IP`), `429` + `Retry-After` over that. `RATE_LIMIT_PER_MIN` overrides it; `0` turns it off. Pages, feeds and `/healthz` are not limited.
+- **How to cite:** block on `/vaults/method`, `/vaults/snapshots` and `/developers` with snapshot permalinks, SHA-256 hashes, text and BibTeX examples.
+- No new secrets, machines or volumes.

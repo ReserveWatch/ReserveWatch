@@ -129,7 +129,7 @@ test('MCP tool results carry the reading, the canonical URL, and the disclaimer'
     listTokens: () => ({ tokens: [] }), tokenReading: () => null, escrow: async () => ({ rows: [] }),
   });
   const names = ((listed.body as { result: { tools: { name: string }[] } }).result.tools).map(tool => tool.name);
-  assert.deepEqual(names, ['list_commodity_tokens', 'get_token_reading', 'get_attestation_freshness', 'get_xrpl_escrow_readiness', 'get_stellar_claimable_balances']);
+  assert.deepEqual(names, ['list_commodity_tokens', 'get_token_reading', 'get_attestation_freshness', 'get_xrpl_escrow_readiness', 'get_stellar_claimable_balances', 'list_vaults', 'get_vault', 'get_broker', 'list_loans', 'get_payment_calendar', 'list_vault_snapshots', 'get_vault_snapshot']);
   const called = await handleMcpMessage({
     jsonrpc: '2.0', id: 3, method: 'tools/call',
     params: { name: 'get_attestation_freshness', arguments: { tokenId: 'solana-paxg' } },

@@ -43,6 +43,7 @@ Optional: `cp .env.example .env` and edit. **No API keys are required.**
 - `/token/:id` — public transparency page (issuer, currency code, supply, flags, AMM pools, DEX top of book, top holders, checks, notes)
 - `/alerts` — alert log (status transitions)
 - `/api/tokens`, `/api/tokens/:id` — JSON; `/healthz`; `POST /api/refresh`
+- `/developers` — API and MCP docs (curl examples, rate limits, licence, how to cite); `/api` redirects there. `/openapi.json` — OpenAPI 3.1. `POST /mcp` — keyless, read-only MCP server (Streamable HTTP). Free API fair use: 120 requests/min per IP on `/api/*` and `/mcp` (`RATE_LIMIT_PER_MIN`, `0` = off).
 
 Token ids: `meld-gld`, `meld-slv`, `unlisted-gold-rmeld` ("Unverified listing" — shown for transparency, not on Meld's published list), `assetiko-xaua`, `assetiko-xaga` (silver), `assetiko-xpta` (platinum), `bpg-xau`.
 
@@ -52,7 +53,8 @@ Token ids: `meld-gld`, `meld-slv`, `unlisted-gold-rmeld` ("Unverified listing" �
 Off unless `VAULTS_NETWORK` is set (`devnet` / `testnet` = noindex preview with a "Test network preview" banner; `mainnet` = public).
 Routes: `/vaults` (XRPL tab), `/vaults/xrpl/{vaultId}`, `/vaults/xrpl/broker/{brokerId}`, JSON `/api/vaults`, `/api/vaults/xrpl/{vaultId}`, `/api/vaults/xrpl/broker/{brokerId}`. Chain adapters in `src/vaults/adapter.ts` (XRPL only; plan in docs/vaults-chain-rollout.md).
 Also: `/vaults/method` (versioned method, neutrality and corrections policy), `/vaults/snapshots` and `/vaults/snapshots/YYYY-MM-DD.json` (daily, SHA-256 hash-chained, stored in `DATA_DIR/vaults-daily-<network>/`), filters `/vaults?asset=&status=&limit=&blimit=` (noindex), JSON `/api/vaults/v1/loans` (rwa.xyz-aligned fields) and `/api/vaults/v1/calendar`. Field mapping: [docs/vaults-api-schema.md](docs/vaults-api-schema.md).
-Code: `src/vaults/` (parse, read, pages, snapshots, method). Read-only JSON-RPC; never signs or holds funds. One-off reader: `VAULTS_NETWORK=devnet DATA_DIR=data npx tsx scripts/vaults-read.ts`.
+Citability: `/api/vaults/v1/snapshots` (snapshot index), MCP tools `list_vaults`, `get_vault`, `get_broker`, `list_loans`, `get_payment_calendar`, `list_vault_snapshots`, `get_vault_snapshot` (shared code with the API in `src/vaults/tools.ts`; "section not enabled" when `VAULTS_NETWORK` is unset), and a "How to cite" block on `/vaults/method`, `/vaults/snapshots` and `/developers`.
+Code: `src/vaults/` (parse, read, pages, snapshots, method, tools). Read-only JSON-RPC; never signs or holds funds. One-off reader: `VAULTS_NETWORK=devnet DATA_DIR=data npx tsx scripts/vaults-read.ts`.
 Mainnet switch: [docs/vaults-mainnet-switch.md](docs/vaults-mainnet-switch.md).
 
 ## What is measured (per token)

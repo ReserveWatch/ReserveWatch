@@ -31,7 +31,7 @@ const paths = [
   ...CHAIN_TOKENS.map(t => `/token/${t.id}`),
   ...loadNews().weeks.map(w => `/news/week/${w.week}`),
   ...NEWS_TAGS.filter(tag => newsByTag(tag).length > 0).map(tag => `/news/tag/${tag}`),
-  '/disclaimer', '/terms', '/contact', '/privacy', '/license', '/snapshots', '/briefs', '/learn',
+  '/disclaimer', '/terms', '/contact', '/privacy', '/license', '/developers', '/snapshots', '/briefs', '/learn',
   '/learn/clawback-freeze-trust-lines',
   ...['gold', 'silver', 'platinum', 'energy', 'diamonds', 'palladium', 'oil', 'natural-gas', 'uranium', 'copper', 'timber', 'wheat', 'soybeans', 'corn', 'cotton', 'agriculture', 'other'].map(slug => {
     const tracked = CLASS_PAGES.some(c => c.slug === slug && TOKENS.some(t => c.codes.includes(t.metal)));

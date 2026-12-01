@@ -36,9 +36,12 @@ import { sparkSection } from './sparklines.js';
 import { isTestNetwork, vaultsConfig, type VaultsSnapshot } from './vaults/read.js';
 import { PLANNED_CHAINS, xrplAdapter } from './vaults/adapter.js';
 import { brokerDetailPage, brokerPath, chainTabs, homeTile, plannedChainPage, methodNote, overviewPage, parseOverviewQuery, snapshotsIndexPage, vaultsMethodPage, tokenVaultLine, vaultDetailPage, vaultPath, vaultsPlain, VAULT_FAQ, VAULTS_PATH, OVERVIEW_DESCRIPTION, OVERVIEW_H1, type Rendered, type VaultsCtx } from './vaults/pages.js';
-import { paymentCalendar, rwaLoan, scheduledPayments, type AssetRef } from './vaults/parse.js';
+import { type AssetRef } from './vaults/parse.js';
 import { DATE_RE, listDaily, publishDaily, readDaily, readingHash } from './vaults/snapshots.js';
 import { NEUTRALITY, VAULTS_METHOD_PATH, VAULTS_METHOD_VERSION } from './vaults/method.js';
+import { brokerPayload, calendarPayload, loansPayload, overviewPayload, snapshotsListPayload, vaultPayload, type VaultsDataCtx } from './vaults/tools.js';
+import { rateLimiter, RATE_LIMIT_PER_MIN } from './ratelimit.js';
+import { developersPage, DEVELOPERS_PATH } from './developers.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
@@ -345,7 +348,7 @@ ${o.refresh ? '<script>setTimeout(function(){location.reload()},60000)</script>'
 <a class="skip" href="#content">Skip to content</a>
 <header><div class="wrap"><a href="/" class="brand"><img src="/logo.png" alt="ReserveWatch: On-chain reserve health for tokenized assets" width="441" height="96"></a><nav aria-label="Primary"><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a>${vaultsChrome() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/faq">FAQ</a><a href="/about">About</a></nav></div></header>
 <main id="content">${o.body}</main>
-<footer><div class="wrap"><nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a>${vaultsChrome() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/api/tokens">API</a></nav>
+<footer><div class="wrap"><nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a>${vaultsChrome() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/developers">API and MCP</a></nav>
 <p>Public XRPL, Solana and Stellar readings, plus a spot price for gold, silver, platinum, and palladium. Not investment advice and not proof of reserves. RLUSD and USDV are valued at a nominal $1. Measured is not a safety rating. <a href="/disclaimer">Disclaimer</a>.</p>
 <p>© ${new Date().getFullYear()} ${SITE_NAME}. <a href="/independent">Independent</a>; not affiliated with Ripple, the XRPL Foundation, or any token issuer listed. Endpoints: XRPL ${esc(endpointList()[0])}; Solana ${esc(SOLANA_ENDPOINT())}; Horizon ${esc(HORIZON_ENDPOINT())}; Soroban ${esc(SOROBAN_ENDPOINT())}.</p></div></footer></body></html>`;
 
@@ -1834,6 +1837,7 @@ function mcpContext(): McpContext {
         marketActivity: { ledger: 'xrpl', windowDays: 7, volumeUsd: null, measured: false, method: VOLUME_METHOD, source: VOLUME_SOURCE, asOf: null, label: 'Not measured', note: '7-day volume not measured.' },
       } : null;
     },
+    vaults: () => vaultsData(),
     claimableBalances: (tokenId?: string) => {
       if (!tokenId) return { explanation: CLAIMABLE_EXPLANATION, entries: claimableList() };
       const token = chainTokenById(tokenId);
@@ -2056,10 +2060,13 @@ app.use((q, r, next) => {
     && q.path !== '/healthz' && !q.path.startsWith('/api/')) return void r.redirect(301, SITE_URL + q.originalUrl);
   next();
 });
+// Free API fair-use limit: per IP, /api/* and /mcp only. Pages, feeds and /healthz are not limited.
+const apiLimit = rateLimiter();
+app.use((q, r, next) => (q.path.startsWith('/api/') || q.path === '/mcp' ? apiLimit(q, r, next) : next()));
 app.get('/robots.txt', (_q, r) => { r.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(robotsTxt()); });
 app.get('/llms.txt', (_q, r) => {
   const facts = snap ? stateAnswer(summarizeState(stateRows(), snap.updatedAt, snap.marketActivity)) : '';
-  r.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(llmsTxt(facts, vaultsPublic() ? { url: SITE_URL + VAULTS_PATH, plain: vaultsPlain(vaultsSnap) } : undefined));
+  r.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(llmsTxt(facts, vaultsPublic() ? { url: SITE_URL + VAULTS_PATH, plain: vaultsPlain(vaultsSnap) } : undefined, !isTestNetwork(VAULTS.network)));
 });
 function llmsFullPages(): LlmsPage[] {
   const ctx: LearnCtx = {
@@ -2087,6 +2094,7 @@ app.get('/llms-full.txt', (_q, r) => {
     rlusdLock,
     xrplMarket: snap?.marketActivity ?? null,
     pages: llmsFullPages(),
+    vaultsPublic: vaultsPublic(),
   }));
 });
 // Crawlers that request /.well-known/llms.txt land on the same summary. /llms.txt stays the canonical URL.
@@ -2096,7 +2104,11 @@ app.get('/.well-known/llms.txt', (_q, r) => {
 });
 app.get('/sitemap.xml', (_q, r) => {
   const live = (snap?.updatedAt ?? new Date().toISOString()).slice(0, 10);
-  const xml = sitemapXml(/^\d{4}-\d{2}-\d{2}$/.test(live) ? live : new Date().toISOString().slice(0, 10), LEGAL_UPDATED_ISO, undefined, vaultsPublic() ? vaultsSitemapUrls() : []);
+  const xml = sitemapXml(/^\d{4}-\d{2}-\d{2}$/.test(live) ? live : new Date().toISOString().slice(0, 10), LEGAL_UPDATED_ISO, undefined, [
+    // /developers is noindex on a test-network preview, so it is listed only in unset and mainnet modes.
+    ...(isTestNetwork(VAULTS.network) ? [] : [{ path: '/developers', lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.5' }]),
+    ...(vaultsPublic() ? vaultsSitemapUrls() : []),
+  ]);
   r.set('Content-Type', 'text/xml; charset=utf-8');
   r.set('Cache-Control', 'public, max-age=3600');
   r.set('X-Content-Type-Options', 'nosniff');
@@ -2175,7 +2187,15 @@ function vaultsDatasetLd() {
     creator: orgRef(), publisher: orgRef(),
     ...(vaultsSnap ? { dateModified: vaultsSnap.updatedAt } : {}),
     measurementTechnique: 'Public XRPL JSON-RPC: ledger_data, ledger_entry, account_tx, feature',
-    distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: SITE_URL + '/api/vaults' }],
+    version: VAULTS_METHOD_VERSION,
+    usageInfo: SITE_URL + '/developers#cite-vaults',
+    creditText: 'ReserveWatch (thereservewatch.com)',
+    distribution: [
+      { '@type': 'DataDownload', name: 'All readings', encodingFormat: 'application/json', contentUrl: SITE_URL + '/api/vaults' },
+      { '@type': 'DataDownload', name: 'Loans (rwa.xyz-aligned fields)', encodingFormat: 'application/json', contentUrl: SITE_URL + '/api/vaults/v1/loans' },
+      { '@type': 'DataDownload', name: 'Payment calendar', encodingFormat: 'application/json', contentUrl: SITE_URL + '/api/vaults/v1/calendar' },
+      { '@type': 'DataDownload', name: 'Daily snapshot index with SHA-256', encodingFormat: 'application/json', contentUrl: SITE_URL + '/api/vaults/v1/snapshots' },
+    ],
   };
 }
 function sendVaults(r: express.Response, out: Rendered) {
@@ -2195,11 +2215,11 @@ app.get(VAULTS_PATH, (q, r, next) => {
 });
 app.get(VAULTS_METHOD_PATH, (_q, r, next) => {
   if (!VAULTS.network) return next();
-  sendVaults(r, { ...vaultsMethodPage(VAULTS.network), jsonLd: [vaultsCrumbs([{ name: 'Methodology', path: VAULTS_METHOD_PATH }])] });
+  sendVaults(r, { ...vaultsMethodPage(VAULTS.network, listDaily(DATA_DIR, VAULTS.network), SITE_URL), jsonLd: [vaultsCrumbs([{ name: 'Methodology', path: VAULTS_METHOD_PATH }])] });
 });
 app.get(`${VAULTS_PATH}/snapshots`, (_q, r, next) => {
   if (!VAULTS.network) return next();
-  sendVaults(r, { ...snapshotsIndexPage(VAULTS.network, listDaily(DATA_DIR, VAULTS.network)), jsonLd: [vaultsCrumbs([{ name: 'Daily snapshots', path: `${VAULTS_PATH}/snapshots` }])] });
+  sendVaults(r, { ...snapshotsIndexPage(VAULTS.network, listDaily(DATA_DIR, VAULTS.network), SITE_URL), jsonLd: [vaultsCrumbs([{ name: 'Daily snapshots', path: `${VAULTS_PATH}/snapshots` }])] });
 });
 app.get(`${VAULTS_PATH}/snapshots/:file`, (q, r, next) => {
   if (!VAULTS.network) return next();
@@ -2239,36 +2259,35 @@ app.get('/vaults/broker/:id', (q, r, next) => {
   if (!VAULTS.network || !HEX64.test(String(q.params.id))) return next();
   r.redirect(301, brokerPath(String(q.params.id).toUpperCase()));
 });
-const vaultsApiMeta = () => ({ chain: 'xrpl', methodology: VAULTS_METHOD_VERSION, readingSha256: vaultsSha, network: VAULTS.network, testNetwork: isTestNetwork(VAULTS.network), updatedAt: vaultsSnap?.updatedAt ?? null, ledgerIndex: vaultsSnap?.ledgerIndex ?? null, complete: vaultsSnap?.complete ?? false, disclaimer: 'Ledger facts, not a default prediction or a safety rating. Informational only, not investment advice. Amounts in different assets are never added together. Loans carry no on-ledger collateral; first-loss cover is held by the broker.' });
+function vaultsData(): VaultsDataCtx {
+  const net = VAULTS.network;
+  return { network: net, snap: vaultsSnap, readingSha: vaultsSha, daily: net ? listDaily(DATA_DIR, net) : [], readDaily: d => (net ? readDaily(DATA_DIR, net, d) : null), nowIso: new Date().toISOString() };
+}
 app.get('/api/vaults/v1/loans', (q, r, next) => {
   if (!VAULTS.network) return next();
-  const broker = typeof q.query.broker === 'string' ? q.query.broker.toUpperCase() : null;
-  const loans = (vaultsSnap?.loans ?? []).filter(l => !broker || l.brokerId === broker);
-  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), schema: 'rwa.xyz-aligned loan fields; mapping at ' + VAULTS_METHOD_PATH + '#api', loans: loans.map(l => rwaLoan(l, VAULTS.network!)) });
+  r.set('X-Robots-Tag', 'noindex').json(loansPayload(vaultsData(), typeof q.query.broker === 'string' ? q.query.broker : null, typeof q.query.status === 'string' ? q.query.status : null));
 });
-app.get('/api/vaults/v1/calendar', (q, r, next) => {
+app.get('/api/vaults/v1/calendar', (_q, r, next) => {
   if (!VAULTS.network) return next();
-  const now = new Date().toISOString();
-  const until = new Date(Date.now() + 90 * 86400_000).toISOString();
-  const loans = vaultsSnap?.loans ?? [];
-  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), generatedAt: now, horizonDays: 90, note: 'Scheduled from NextPaymentDueDate + PaymentInterval × n while payments remain. Not a prediction that payments will be made.', buckets: paymentCalendar(loans, now), payments: loans.flatMap(l => scheduledPayments(l, until, 24, now)).sort((a, b) => (a.due < b.due ? -1 : 1)).slice(0, 5000) });
+  r.set('X-Robots-Tag', 'noindex').json(calendarPayload(vaultsData()));
+});
+app.get('/api/vaults/v1/snapshots', (_q, r, next) => {
+  if (!VAULTS.network) return next();
+  r.set('X-Robots-Tag', 'noindex').json(snapshotsListPayload(vaultsData(), SITE_URL));
 });
 app.get('/api/vaults', (_q, r, next) => {
   if (!VAULTS.network) return next();
-  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), amendments: vaultsSnap?.amendments ?? [], vaults: vaultsSnap?.vaults ?? [], brokers: vaultsSnap?.brokers ?? [], loans: vaultsSnap?.loans ?? [], events: vaultsSnap?.events.slice(0, 200) ?? [] });
+  r.set('X-Robots-Tag', 'noindex').json(overviewPayload(vaultsData()));
 });
 app.get('/api/vaults/xrpl/broker/:id', (q, r, next) => {
   if (!VAULTS.network) return next();
-  const b = vaultsSnap?.brokers.find(x => x.id === String(q.params.id).toUpperCase());
-  if (!b) return void r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'not found' });
-  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), broker: b, loans: vaultsSnap!.loans.filter(l => l.brokerId === b.id), loansRwa: vaultsSnap!.loans.filter(l => l.brokerId === b.id).map(l => rwaLoan(l, VAULTS.network!)), events: vaultsSnap!.events.filter(e => e.brokerId === b.id) });
+  const out = brokerPayload(vaultsData(), String(q.params.id));
+  out ? r.set('X-Robots-Tag', 'noindex').json(out) : r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'not found' });
 });
 app.get('/api/vaults/xrpl/:id', (q, r, next) => {
   if (!VAULTS.network) return next();
-  const v = vaultsSnap?.vaults.find(x => x.id === String(q.params.id).toUpperCase());
-  if (!v) return void r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'not found' });
-  const brokers = vaultsSnap!.brokers.filter(b => b.vaultId === v.id);
-  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), vault: v, brokers, loans: vaultsSnap!.loans.filter(l => brokers.some(b => b.id === l.brokerId)), loansRwa: vaultsSnap!.loans.filter(l => brokers.some(b => b.id === l.brokerId)).map(l => rwaLoan(l, VAULTS.network!)) });
+  const out = vaultPayload(vaultsData(), String(q.params.id));
+  out ? r.set('X-Robots-Tag', 'noindex').json(out) : r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'not found' });
 });
 app.get('/alerts/feed.xml', (q, r) => {
   const ledger = typeof q.query.ledger === 'string' ? q.query.ledger : '';
@@ -2315,7 +2334,10 @@ app.get('/privacy', (_q, r) => { r.send(legalPage('Privacy', '/privacy', 'Reserv
 app.get('/license', (_q, r) => { r.send(legalPage('Data license', '/license', 'Cite and reuse ReserveWatch readings with credit and a link back. No warranty. Not investment advice.', `
 <p>ReserveWatch's published on-ledger facts and weekly snapshots may be cited and reused if you give a visible credit and a link back to <a href="https://thereservewatch.com">https://thereservewatch.com</a>.</p>
 <p>There is no warranty. The readings are not investment advice. They are not a claim that a physical vault or an audit was verified.</p>
-<p>This is ReserveWatch's own reuse note.</p>`)); });
+<p>This is ReserveWatch's own reuse note.</p>${vaultsPublic() ? `
+<h2 id="vaults">Vault reserves</h2>
+<p>Vault reserves readings, the <a href="/developers#vaults">JSON API</a> and the daily snapshot files under <a href="${VAULTS_PATH}/snapshots">${VAULTS_PATH}/snapshots</a> follow the same terms. Each daily file also states its licence in its <code>license</code> field (CC BY 4.0, cite ReserveWatch). Cite a file by its permalink and SHA-256: <a href="/developers#cite-vaults">how to cite</a>. These are ledger facts, not a safety rating and not an audit.</p>` : ''}
+<p>API and MCP docs, rate limits and citation examples: <a href="/developers">/developers</a>.</p>`)); });
 app.get('/snapshots', (_q, r) => { r.send(snapshotsIndex()); });
 app.get('/snapshots/:week', (q, r) => {
   const s = SNAPSHOTS.find(x => x.week === q.params.week);
@@ -2455,9 +2477,20 @@ ${attestationsOverviewHtml(views)}
 ${citeLine('/attestations', asOf)}</div>`,
   }));
 });
+app.get('/api', (_q, r) => { r.redirect(301, DEVELOPERS_PATH); });
+app.get(DEVELOPERS_PATH, (_q, r) => {
+  const d = developersPage({ siteUrl: SITE_URL, vaults: VAULTS.network, daily: VAULTS.network ? listDaily(DATA_DIR, VAULTS.network) : [], rateLimitPerMin: RATE_LIMIT_PER_MIN });
+  if (d.noindex) r.set('X-Robots-Tag', 'noindex');
+  r.send(page({ title: d.title, description: d.description, path: d.path, noindex: d.noindex, jsonLd: [
+    breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'API and MCP', path: DEVELOPERS_PATH }]),
+    { '@context': 'https://schema.org', '@type': 'WebAPI', '@id': SITE_URL + DEVELOPERS_PATH + '#api', name: 'ReserveWatch public API', description: d.description, url: SITE_URL + DEVELOPERS_PATH, documentation: SITE_URL + '/openapi.json', termsOfService: SITE_URL + '/terms', provider: orgRef(), isAccessibleForFree: true },
+  ], body: d.body }));
+});
 app.get('/openapi.json', (_q, r) => {
-  r.set('Cache-Control', 'public, max-age=3600');
-  r.json(openApiDocument());
+  r.set('Cache-Control', 'public, max-age=3600').set('Access-Control-Allow-Origin', '*');
+  // A test-network server describes its vault paths, but that document is kept out of search indexes.
+  if (VAULTS.network && !vaultsPublic()) r.set('X-Robots-Tag', 'noindex');
+  r.json(openApiDocument({ vaults: VAULTS.network }));
 });
 app.get('/mcp', (_q, r) => {
   r.set('Allow', 'POST');
