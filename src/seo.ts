@@ -174,7 +174,7 @@ export function classPublicPath(slug: string): string {
 }
 
 /** Short, machine-readable site summary (llms.txt). Facts only; no issuer addresses. */
-export function llmsTxt(liveFacts?: string): string {
+export function llmsTxt(liveFacts?: string, vaults?: { url: string; plain: string }): string {
   const learn = [
     { href: abs('/learn/clawback-freeze-trust-lines'), title: 'Clawback, freeze and trust lines', note: 'What an issuer can and cannot do to tokens held on a trust line.' },
     ...LEARN_GUIDES.map(g => ({ href: abs(`/learn/${g.slug}`), title: g.crumb, note: g.blurb })),
@@ -230,7 +230,7 @@ News: /news (daily summaries with sources), RSS /news/feed.xml, JSON /api/news
 - [Independence](${abs('/independent')}): not a custodian, issuer, vault auditor, or investment advice.
 - [llms-full.txt](${abs('/llms-full.txt')}): full-text companion. Tokens, per-ledger volume, XLS-85, Stellar claimable balances, attestations, methodology, and FAQ.
 - [Dataset JSON API](${abs('/api/tokens')}): free JSON readings (application/json). Free to cite.
-- [Attestations](${abs('/attestations')}): issuer-published report dates and live proof-of-reserves feed status for tracked commodity tokens. ReserveWatch has not audited any vault.
+${vaults ? `- [Vault reserves](${vaults.url}): on-chain reserve health for XRPL lending vaults (XLS-65 Single Asset Vault, XLS-66 Lending Protocol). Assets in vault vs lent out per asset, first-loss cover vs the on-ledger minimum, debt limits, phases, and impaired or defaulted loans. Ledger facts, not a default prediction or a safety rating. JSON: ${abs('/api/vaults')}. ${vaults.plain}\n` : ''}- [Attestations](${abs('/attestations')}): issuer-published report dates and live proof-of-reserves feed status for tracked commodity tokens. ReserveWatch has not audited any vault.
 - Attestation JSON: ${abs('/api/attestations')}
 - XRPL TokenEscrow readiness JSON: ${abs('/api/escrow-readiness')} (allowTrustLineLocking for tracked XRPL commodity tokens, plus RLUSD as a reference settlement asset, not a commodity token). XLS-85 is XRP Ledger only.
 - Stellar claimable balances are on each Stellar token page and ${abs('/ledger/stellar')}. The same count and amount are on ${abs('/api/tokens?ledger=stellar')} under claimableBalances. MCP tool: get_stellar_claimable_balances.
@@ -250,7 +250,7 @@ Corrections: ${abs('/contact')}
 }
 
 /** Sitemap of key public URLs. `lastmod` = YYYY-MM-DD; live pages use the latest snapshot date. */
-export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile = loadNews()): string {
+export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile = loadNews(), extra: { path: string; lastmod: string; changefreq: string; priority: string }[] = []): string {
   const days = newsDays(news);
   const newest = days[0]?.date ?? legalDate;
   const urls: { loc: string; lastmod: string; changefreq: string; priority: string }[] = [
@@ -286,6 +286,8 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs('/contact'), lastmod: legalDate, changefreq: 'yearly', priority: '0.3' },
     { loc: abs('/llms.txt'), lastmod: '2026-11-24', changefreq: 'monthly', priority: '0.3' },
     { loc: abs('/llms-full.txt'), lastmod: '2026-11-30', changefreq: 'daily', priority: '0.3' },
+    // Additive: vault reserve pages, only when the caller passes them (mainnet).
+    ...extra.map(u => ({ loc: abs(u.path), lastmod: u.lastmod, changefreq: u.changefreq, priority: u.priority })),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

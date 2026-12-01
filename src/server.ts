@@ -33,6 +33,10 @@ import { commodityEscrowRows, escrowPayload, escrowTableHtml, readAllowTrustLine
 import { handleMcpMessage, wantsEventStream, type McpContext } from './mcp.js';
 import { openApiDocument } from './openapi.js';
 import { sparkSection } from './sparklines.js';
+import { isTestNetwork, vaultsConfig, type VaultsSnapshot } from './vaults/read.js';
+import { PLANNED_CHAINS, xrplAdapter } from './vaults/adapter.js';
+import { brokerDetailPage, brokerPath, chainTabs, homeTile, plannedChainPage, methodNote, overviewPage, tokenVaultLine, vaultDetailPage, vaultPath, vaultsPlain, VAULT_FAQ, VAULTS_PATH, OVERVIEW_DESCRIPTION, OVERVIEW_H1, type Rendered, type VaultsCtx } from './vaults/pages.js';
+import type { AssetRef } from './vaults/parse.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
@@ -57,6 +61,26 @@ let rlusdLock: { value: boolean | null; error?: string } | null = null;
 let lastError: string | null = null;
 let running = false;
 let lastManualRefresh = 0;
+
+// ---------- Vault reserves (XRPL lending vaults, XLS-65 / XLS-66). Off unless VAULTS_NETWORK is set. ----------
+const VAULTS = vaultsConfig();
+const XRPL_VAULTS = xrplAdapter(VAULTS);
+let vaultsSnap: VaultsSnapshot | null = XRPL_VAULTS?.loadCached(DATA_DIR) ?? null;
+/** Planned-chain tabs ('Not measured yet') are hidden unless VAULTS_SHOW_PLANNED=1. */
+const VAULTS_SHOW_PLANNED = process.env.VAULTS_SHOW_PLANNED === '1';
+let vaultsError: string | null = null;
+let vaultsBusy = false;
+/** Mainnet only: nav item, homepage tile, sitemap, llms, token-page links, and indexing. */
+const vaultsPublic = () => VAULTS.network === 'mainnet';
+/** Nav and homepage tile also show in a local test-network demo with VAULTS_PREVIEW_CHROME=1. */
+const vaultsChrome = () => vaultsPublic() || (!!VAULTS.network && VAULTS.previewChrome);
+async function refreshVaults() {
+  if (!VAULTS.network || vaultsBusy) return;
+  vaultsBusy = true;
+  try { vaultsSnap = await XRPL_VAULTS!.read(DATA_DIR); vaultsError = null; }
+  catch (e) { vaultsError = (e as Error).message; console.warn('[vaults]', vaultsError); }
+  finally { vaultsBusy = false; }
+}
 
 // Serve the last saved snapshot immediately on boot (marked by its own updatedAt) instead of a blank page.
 try { snap = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'latest.json'), 'utf8')); console.log(`[server] loaded cached snapshot from ${snap?.updatedAt}`); } catch { /* none yet */ }
@@ -312,9 +336,9 @@ ${o.refresh ? '<script>setTimeout(function(){location.reload()},60000)</script>'
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">${PLAUSIBLE_DOMAIN ? `<script defer data-domain="${esc(PLAUSIBLE_DOMAIN)}" src="https://plausible.io/js/script.js"></script>` : ''}<style>${CSS}</style></head><body>
 <a class="skip" href="#content">Skip to content</a>
-<header><div class="wrap"><a href="/" class="brand"><img src="/logo.png" alt="ReserveWatch: On-chain reserve health for tokenized assets" width="441" height="96"></a><nav aria-label="Primary"><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a><a href="/faq">FAQ</a><a href="/about">About</a></nav></div></header>
+<header><div class="wrap"><a href="/" class="brand"><img src="/logo.png" alt="ReserveWatch: On-chain reserve health for tokenized assets" width="441" height="96"></a><nav aria-label="Primary"><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a>${vaultsChrome() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/faq">FAQ</a><a href="/about">About</a></nav></div></header>
 <main id="content">${o.body}</main>
-<footer><div class="wrap"><nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a><a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/api/tokens">API</a></nav>
+<footer><div class="wrap"><nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a>${vaultsChrome() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/api/tokens">API</a></nav>
 <p>Public XRPL, Solana and Stellar readings, plus a spot price for gold, silver, platinum, and palladium. Not investment advice and not proof of reserves. RLUSD and USDV are valued at a nominal $1. Measured is not a safety rating. <a href="/disclaimer">Disclaimer</a>.</p>
 <p>© ${new Date().getFullYear()} ${SITE_NAME}. <a href="/independent">Independent</a>; not affiliated with Ripple, the XRPL Foundation, or any token issuer listed. Endpoints: XRPL ${esc(endpointList()[0])}; Solana ${esc(SOLANA_ENDPOINT())}; Horizon ${esc(HORIZON_ENDPOINT())}; Soroban ${esc(SOROBAN_ENDPOINT())}.</p></div></footer></body></html>`;
 
@@ -664,7 +688,8 @@ ${classStrip('xrpl')}
 ${activitySection('xrpl')}
 ${latestNewsHtml()}
 ${todayLine('xrpl')}
-${bottomLedgerTables('xrpl')}` });
+${bottomLedgerTables('xrpl')}
+${vaultsChrome() ? homeTile(vaultsSnap) : ''}` });
 }
 
 const METAL_NAME: Record<string, string> = Object.fromEntries(Object.entries(COMMODITY_META).map(([k, v]) => [k, v.name]));
@@ -887,6 +912,7 @@ ${sparkSection(t.id, DATA_DIR)}
 <details class="fold"><summary>Notes</summary><div class="fold-body"><ul>${t.notes.map(n => `<li>${esc(n)}</li>`).join('')}${t.website ? `<li>Issuer info: <a href="${esc(t.website)}" target="_blank" rel="noopener">${esc(t.website)}</a></li>` : ''}</ul></div></details>
 ${t.errors.length ? `<h3>Fetch errors</h3><ul>${t.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
 <details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(t.id)}.svg" alt="${esc(t.name)} on ReserveWatch" width="320" height="64"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + t.id, imageUrl: SITE_URL + '/badge/' + t.id + '.svg', name: t.name, symbol: t.displayCode }))}</code></pre></div></details>
+${vaultsPublic() ? tokenVaultLine(vaultsSnap, t.issuer, t.currency) : ''}
 <p class="muted">JSON: <a href="/api/tokens/${esc(t.id)}">/api/tokens/${esc(t.id)}</a> · More ${esc(METAL_NAME[t.metal] ?? t.metal)} tokens: <a href="${classHref(commodityMeta(t.metal).slug)}">${esc(commodityMeta(t.metal).title)} on XRPL</a> · <a href="/methodology">How checks work</a></p>
 ${historySection(t.id, DATA_DIR)}
 ${citeLine('/token/' + t.id, t.updatedAt)}` });
@@ -1044,7 +1070,10 @@ const METHODOLOGY = () => `
 <p><b>Solana.</b> Supply and mint or freeze authority come from a public Solana RPC (<code>getTokenSupply</code> and <code>getAccountInfo</code>). Holder count is not available on this ledger yet when the public endpoint does not return it. That gap is not a penalty. A mint or freeze authority is an issuer control, the same kind of fact as an XRPL flag. It is not an event.</p>
 <p><b>Stellar.</b> A classic asset is read from Horizon: supply, trustlines, and the issuer flags AUTH_REQUIRED, AUTHORIZATION_REVOCABLE, and CLAWBACK. A SEP-41 contract supply is a Soroban <code>total_supply</code> call. Published contract controls, such as a blocklist, forced transfer, and named roles, are shown as issuer features. They are not an event. Trustlines are accounts, not proof of metal.</p>
 <p><b>Price vs spot</b> uses a public quote when the endpoint returns one. A thin quote is shown and is not graded. AMM pool tables are not published for these ledgers. 7-day volume is a separate labeled figure for each ledger. ${SOLANA_VOLUME_METHOD} Stellar sums Horizon SDEX trade aggregations against USD stables. Aqua volume is not included. A classic asset with 0 issued is labeled "No market / 0 issued". Those totals are not added to the XRP Ledger total or to each other. A missing read is not measured, not zero. A Solana total is shown only when every Solana token was measured. Bridged tokens are labeled bridged. None of these readings is a vault check, an audit, or a reason to buy or sell.</p>
-<p>Claimable balances are Stellar's built-in way to lock tokens for a named recipient, optionally with time conditions. ReserveWatch counts open claimable balances and the amount held for each classic Stellar asset. That is not XRPL trust-line locking. Solana has no such line on these pages.</p>`;
+<p>Claimable balances are Stellar's built-in way to lock tokens for a named recipient, optionally with time conditions. ReserveWatch counts open claimable balances and the amount held for each classic Stellar asset. That is not XRPL trust-line locking. Solana has no such line on these pages.</p>${vaultsChrome() ? `
+<h2 id="vaults">Vault reserves (XRPL lending vaults)</h2>
+${methodNote()}
+<p>Readings: <a href="${VAULTS_PATH}">Vault reserves</a>.</p>` : ''}`;
 
 const ABOUT = () => `
 <p><b>${SITE_NAME}. ${TAGLINE}.</b> It reads public XRPL, Solana and Stellar data for tokenized commodities — on the XRP Ledger today ${trackedClassList()} — and compares issuer controls, liquidity, and public verification. The legacy OK / WARN / CRITICAL overall is still published, separately, as the worst raw check.</p>
@@ -2022,7 +2051,7 @@ app.use((q, r, next) => {
 app.get('/robots.txt', (_q, r) => { r.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(robotsTxt()); });
 app.get('/llms.txt', (_q, r) => {
   const facts = snap ? stateAnswer(summarizeState(stateRows(), snap.updatedAt, snap.marketActivity)) : '';
-  r.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(llmsTxt(facts));
+  r.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(llmsTxt(facts, vaultsPublic() ? { url: SITE_URL + VAULTS_PATH, plain: vaultsPlain(vaultsSnap) } : undefined));
 });
 function llmsFullPages(): LlmsPage[] {
   const ctx: LearnCtx = {
@@ -2037,6 +2066,7 @@ function llmsFullPages(): LlmsPage[] {
     { title: 'Disclaimer', path: '/disclaimer', html: DISCLAIMER },
     { title: 'Clawback, freeze and trust lines', path: '/learn/clawback-freeze-trust-lines', html: clawbackArticleHtml() },
     ...LEARN_GUIDES.map(g => ({ title: g.h1, path: `/learn/${g.slug}`, html: g.body(ctx) })),
+    ...(vaultsPublic() ? [{ title: OVERVIEW_H1.replace(/\.$/, ''), path: VAULTS_PATH, html: `<p>${esc(OVERVIEW_DESCRIPTION)}</p><p>${esc(vaultsPlain(vaultsSnap))}</p>${VAULT_FAQ.map(f => `<h2>${esc(f.q)}</h2><p>${esc(f.a)}</p>`).join('')}${methodNote()}` }] : []),
   ];
 }
 app.get('/llms-full.txt', (_q, r) => {
@@ -2058,7 +2088,7 @@ app.get('/.well-known/llms.txt', (_q, r) => {
 });
 app.get('/sitemap.xml', (_q, r) => {
   const live = (snap?.updatedAt ?? new Date().toISOString()).slice(0, 10);
-  const xml = sitemapXml(/^\d{4}-\d{2}-\d{2}$/.test(live) ? live : new Date().toISOString().slice(0, 10), LEGAL_UPDATED_ISO);
+  const xml = sitemapXml(/^\d{4}-\d{2}-\d{2}$/.test(live) ? live : new Date().toISOString().slice(0, 10), LEGAL_UPDATED_ISO, undefined, vaultsPublic() ? vaultsSitemapUrls() : []);
   r.set('Content-Type', 'text/xml; charset=utf-8');
   r.set('Cache-Control', 'public, max-age=3600');
   r.set('X-Content-Type-Options', 'nosniff');
@@ -2084,6 +2114,117 @@ app.get('/token/:id', (q, r) => {
     return void r.status(snap ? 404 : 503).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: `<h1>Not found</h1>${snap ? '<p>Unknown token. <a href="/">See all monitored XRPL commodity tokens</a> or <a href="/commodities">browse by commodity</a>.</p>' : header()}` }));
   }
   r.send(tokenPage(t));
+});
+// ---------- Vault reserves routes ----------
+/** Additive sitemap entries, mainnet only. Detail pages are listed only for vaults and brokers that exist now. */
+function vaultsSitemapUrls(): { path: string; lastmod: string; changefreq: string; priority: string }[] {
+  const day = (vaultsSnap?.updatedAt ?? new Date().toISOString()).slice(0, 10);
+  return [
+    { path: VAULTS_PATH, lastmod: day, changefreq: 'hourly', priority: '0.7' },
+    ...(vaultsSnap?.vaults ?? []).slice(0, 500).map(v => ({ path: vaultPath(v.id), lastmod: day, changefreq: 'daily', priority: '0.5' })),
+    ...(vaultsSnap?.brokers ?? []).slice(0, 500).map(b => ({ path: brokerPath(b.id), lastmod: day, changefreq: 'daily', priority: '0.5' })),
+  ];
+}
+const RLUSD_HEX = '524C555344000000000000000000000000000000';
+function vaultsCtx(): VaultsCtx {
+  const net = VAULTS.network!;
+  return {
+    network: net,
+    snap: vaultsSnap,
+    lastError: vaultsError,
+    tabs: vaultsTabs('xrpl'),
+    // Test-network assets have no market value: never priced, never linked to mainnet token pages.
+    priceUsd: (a: AssetRef) => {
+      if (net !== 'mainnet') return null;
+      if (a.kind === 'xrp' && snap?.xrpUsd != null) return { usd: snap.xrpUsd, source: `XRP/USD ${snap.xrpUsdSource}` };
+      if (a.kind === 'iou' && a.issuer === RLUSD_ISSUER && (a.currency === RLUSD_HEX || a.currency === 'RLUSD')) return { usd: 1, source: 'RLUSD at a nominal $1' };
+      return null;
+    },
+    tokenLink: (a: AssetRef) => {
+      if (net !== 'mainnet' || a.kind !== 'iou') return null;
+      const t = TOKENS.find(x => x.issuer === a.issuer && x.currency === a.currency);
+      return t ? { href: `/token/${t.id}`, name: t.name } : null;
+    },
+  };
+}
+function vaultsTabs(active: string): string {
+  return chainTabs(active, [{ chain: 'xrpl', label: 'XRPL' }, ...(VAULTS_SHOW_PLANNED ? PLANNED_CHAINS : [])]);
+}
+const HEX64 = /^[0-9A-Fa-f]{64}$/;
+const vaultsCrumbs = (extra: { name: string; path: string }[] = []) => breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Vault reserves', path: VAULTS_PATH }, ...extra]);
+function vaultsDatasetLd() {
+  return {
+    '@context': 'https://schema.org', '@type': 'Dataset', '@id': SITE_URL + VAULTS_PATH + '#dataset',
+    name: 'XRPL lending vault reserve readings',
+    description: 'Automated readings of XRP Ledger Single Asset Vault (XLS-65) and Lending Protocol (XLS-66) ledger entries: assets in vault and lent out per asset, first-loss cover versus the on-ledger minimum, debt limits, vault phases, and impaired or defaulted loan events. Ledger facts, not ratings, not audits, not investment advice.',
+    url: SITE_URL + VAULTS_PATH, isAccessibleForFree: true, inLanguage: 'en', license: SITE_URL + '/license',
+    keywords: ['XRPL lending vault', 'XRPL lending protocol', 'XLS-66', 'single asset vault', 'XLS-65', 'RLUSD lending vault', 'first-loss capital', 'loan broker', 'impaired loans', 'defaulted loans', 'vault utilization'],
+    creator: orgRef(), publisher: orgRef(),
+    ...(vaultsSnap ? { dateModified: vaultsSnap.updatedAt } : {}),
+    measurementTechnique: 'Public XRPL JSON-RPC: ledger_data, ledger_entry, account_tx, feature',
+    distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: SITE_URL + '/api/vaults' }],
+  };
+}
+function sendVaults(r: express.Response, out: Rendered) {
+  if (out.noindex) r.set('X-Robots-Tag', 'noindex');
+  r.send(page({ title: out.title, description: out.description, path: out.path, noindex: out.noindex, jsonLd: out.jsonLd, body: out.body }));
+}
+const detailLd = (crumb: { name: string; path: string }[]) => (title: string, description: string, p: string) => [
+  vaultsCrumbs(crumb),
+  { '@context': 'https://schema.org', '@type': 'Thing', '@id': SITE_URL + p + '#thing', name: title.replace(/ · ReserveWatch$/, ''), url: SITE_URL + p, description },
+];
+function vaultsNotFound(q: express.Request, r: express.Response, what: string) {
+  r.status(vaultsSnap ? 404 : 503).set('X-Robots-Tag', 'noindex').send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: `<h1>Not found</h1><p>${vaultsSnap ? `Unknown ${esc(what)}.` : 'Vault readings are loading.'} <a href="${VAULTS_PATH}">All vault reserves</a>.</p>` }));
+}
+app.get(VAULTS_PATH, (_q, r, next) => {
+  if (!VAULTS.network) return next();
+  sendVaults(r, overviewPage(vaultsCtx(), { crumbs: vaultsCrumbs(), dataset: vaultsDatasetLd(), faq: faqPageLd(VAULT_FAQ.map(f => ({ q: f.q, a: f.a }))) }));
+});
+app.get('/vaults/:chain', (q, r, next) => {
+  if (!VAULTS.network) return next();
+  const chain = String(q.params.chain);
+  if (chain === 'xrpl') return void r.redirect(301, VAULTS_PATH);
+  // An id without a chain is an XRPL id.
+  if (HEX64.test(chain)) return void r.redirect(301, vaultPath(chain.toUpperCase()));
+  const planned = PLANNED_CHAINS.find(c => c.chain === chain);
+  if (!planned) return next();
+  sendVaults(r, plannedChainPage(planned, vaultsTabs(chain)));
+});
+app.get('/vaults/xrpl/broker/:id', async (q, r, next) => {
+  if (!VAULTS.network) return next();
+  const b = vaultsSnap?.brokers.find(x => x.id === String(q.params.id).toUpperCase());
+  if (!b) return vaultsNotFound(q, r, 'loan broker');
+  const hist = await XRPL_VAULTS!.history('LoanBroker', b.id, b.account, b.asset);
+  sendVaults(r, brokerDetailPage(vaultsCtx(), b, hist, detailLd([{ name: `Vault ${b.vaultId.slice(0, 8)}`, path: vaultPath(b.vaultId) }, { name: `Broker ${b.id.slice(0, 8)}`, path: brokerPath(b.id) }])));
+});
+app.get('/vaults/xrpl/:id', async (q, r, next) => {
+  if (!VAULTS.network) return next();
+  const v = vaultsSnap?.vaults.find(x => x.id === String(q.params.id).toUpperCase());
+  if (!v) return vaultsNotFound(q, r, 'vault');
+  const hist = await XRPL_VAULTS!.history('Vault', v.id, v.account, v.asset);
+  sendVaults(r, vaultDetailPage(vaultsCtx(), v, hist, detailLd([{ name: `Vault ${v.id.slice(0, 8)}`, path: vaultPath(v.id) }])));
+});
+app.get('/vaults/broker/:id', (q, r, next) => {
+  if (!VAULTS.network || !HEX64.test(String(q.params.id))) return next();
+  r.redirect(301, brokerPath(String(q.params.id).toUpperCase()));
+});
+const vaultsApiMeta = () => ({ chain: 'xrpl', network: VAULTS.network, testNetwork: isTestNetwork(VAULTS.network), updatedAt: vaultsSnap?.updatedAt ?? null, ledgerIndex: vaultsSnap?.ledgerIndex ?? null, complete: vaultsSnap?.complete ?? false, disclaimer: 'Ledger facts, not a default prediction or a safety rating. Informational only, not investment advice. Amounts in different assets are never added together.' });
+app.get('/api/vaults', (_q, r, next) => {
+  if (!VAULTS.network) return next();
+  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), amendments: vaultsSnap?.amendments ?? [], vaults: vaultsSnap?.vaults ?? [], brokers: vaultsSnap?.brokers ?? [], loans: vaultsSnap?.loans ?? [], events: vaultsSnap?.events.slice(0, 200) ?? [] });
+});
+app.get('/api/vaults/xrpl/broker/:id', (q, r, next) => {
+  if (!VAULTS.network) return next();
+  const b = vaultsSnap?.brokers.find(x => x.id === String(q.params.id).toUpperCase());
+  if (!b) return void r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'not found' });
+  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), broker: b, loans: vaultsSnap!.loans.filter(l => l.brokerId === b.id), events: vaultsSnap!.events.filter(e => e.brokerId === b.id) });
+});
+app.get('/api/vaults/xrpl/:id', (q, r, next) => {
+  if (!VAULTS.network) return next();
+  const v = vaultsSnap?.vaults.find(x => x.id === String(q.params.id).toUpperCase());
+  if (!v) return void r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'not found' });
+  const brokers = vaultsSnap!.brokers.filter(b => b.vaultId === v.id);
+  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), vault: v, brokers, loans: vaultsSnap!.loans.filter(l => brokers.some(b => b.id === l.brokerId)) });
 });
 app.get('/alerts/feed.xml', (q, r) => {
   const ledger = typeof q.query.ledger === 'string' ? q.query.ledger : '';
@@ -2395,6 +2536,10 @@ if (entry === fileURLToPath(import.meta.url)) {
     void attachVolume(true);
     refresh();
     setInterval(refresh, POLL_SEC * 1000);
+    if (VAULTS.network) {
+      void refreshVaults();
+      setInterval(() => void refreshVaults(), VAULTS.refreshSec * 1000);
+    }
   });
 }
 
