@@ -11,8 +11,9 @@ import {
 import { vaultsConfig, type VaultsSnapshot } from '../src/vaults/read.ts';
 import {
   brokerDetailPage, coverGauge, homeTile, lineChart, overviewPage, recentCreditEvents, tokenVaultLine, vaultDetailPage,
-  LEDGER_FACT, NOT_ADVICE, OVERVIEW_TITLE, VAULT_FAQ, type VaultsCtx,
+  LEDGER_FACT, NOT_ADVICE, OVERVIEW_TITLE, VAULT_FAQ, brokerPath, chainTabs, plannedChainPage, vaultPath, type VaultsCtx,
 } from '../src/vaults/pages.ts';
+import { adapters, PLANNED_CHAINS, xrplAdapter } from '../src/vaults/adapter.ts';
 import { sitemapXml, llmsTxt } from '../src/seo.ts';
 import { app } from '../src/server.ts';
 
@@ -190,7 +191,7 @@ test('sitemap and llms are additive and unchanged without vault input', () => {
   assert.match(llmsTxt('x', { url: 'https://thereservewatch.com/vaults', plain: 'p' }), /Vault reserves/);
 });
 
-test('server: with VAULTS_NETWORK unset the section is invisible', async () => {
+test('server: with VAULTS_NETWORK unset the section is invisible', { skip: !!process.env.VAULTS_NETWORK }, async () => {
   const server = http.createServer(app);
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
   const port = (server.address() as AddressInfo).port;
@@ -208,4 +209,25 @@ test('server: with VAULTS_NETWORK unset the section is invisible', async () => {
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
+});
+
+test('chain adapters: XRPL is the only implemented adapter; planned chains show Not measured yet', () => {
+  assert.equal(adapters(vaultsConfig({})).length, 0);
+  const a = xrplAdapter(vaultsConfig({ VAULTS_NETWORK: 'devnet' }))!;
+  assert.equal(a.chain, 'xrpl');
+  assert.equal(a.testNetwork, true);
+  assert.match(a.explorerTx('AB'), /devnet\.xrpl\.org\/transactions\/AB/);
+  assert.equal(xrplAdapter(vaultsConfig({ VAULTS_NETWORK: 'mainnet' }))!.testNetwork, false);
+  assert.deepEqual(PLANNED_CHAINS.map(c => c.chain), ['stellar', 'hedera', 'plume', 'canton']);
+  assert.equal(vaultPath('AB'), '/vaults/xrpl/AB');
+  assert.equal(brokerPath('CD'), '/vaults/xrpl/broker/CD');
+  const tabs = chainTabs('xrpl', [{ chain: 'xrpl', label: 'XRPL' }, { chain: 'stellar', label: 'Stellar' }]);
+  assert.match(tabs, /href="\/vaults" aria-current="page"/);
+  assert.match(tabs, /href="\/vaults\/stellar"/);
+  const p = plannedChainPage(PLANNED_CHAINS[0], tabs);
+  assert.equal(p.noindex, true);
+  assert.match(p.body, /Not measured yet/);
+  assert.equal(/<table/.test(p.body), false, 'no empty tables');
+  assert.equal(/\$0\b/.test(p.body), false);
+  assert.ok(p.title.length <= 60 && p.description.length <= 155);
 });

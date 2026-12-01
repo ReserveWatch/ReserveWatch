@@ -1,6 +1,6 @@
 # Vault reserves: mainnet switch checklist
 
-Section: **Vault reserves** — "On-chain reserve health for XRPL lending vaults." Routes `/vaults`, `/vaults/<vaultId>`, `/vaults/broker/<brokerId>`, JSON `/api/vaults`, `/api/vaults/<vaultId>`, `/api/vaults/broker/<brokerId>` (JSON is always noindex).
+Section: **Vault reserves** — "On-chain reserve health for XRPL lending vaults." Routes `/vaults` (XRPL default tab), `/vaults/xrpl/<vaultId>`, `/vaults/xrpl/broker/<brokerId>`, planned chains `/vaults/stellar` etc. ("Not measured yet", noindex). JSON `/api/vaults`, `/api/vaults/xrpl/<vaultId>`, `/api/vaults/xrpl/broker/<brokerId>` (JSON is always noindex). Chain adapters: `src/vaults/adapter.ts`; see chain-rollout-plan.md.
 
 Feature flag: `VAULTS_NETWORK` (unset = off; `devnet` / `testnet` = noindex preview; `mainnet` = public).
 
@@ -31,7 +31,7 @@ Before activation, `mainnet` mode is safe to turn on: the page shows "Not yet ac
    ```
    Repeat for `LendingProtocol` and `LendingProtocolV1_1`. Each must return `"enabled": true`. Cross-check against a second server (`s1.ripple.com:51234`). The `/vaults` page shows the same chips.
 4. If step 2 was skipped: find the enabling ledger (the flag ledger where the `EnableAmendment` pseudo-tx for SingleAssetVault applied), then set `VAULTS_NETWORK=mainnet` and `VAULTS_START_LEDGER=<that ledger>`.
-5. **Smoke-test** after the first vault exists: `/vaults` lists it, `/vaults/<id>` renders Market / Controls / Identity / Readings, explorer links open on livenet.xrpl.org, `/api/vaults` returns it, per-asset totals show and USD-equivalent appears only when every asset is priced (XRP via the live XRP/USD source, RLUSD at a nominal $1).
+5. **Smoke-test** after the first vault exists: `/vaults` lists it, `/vaults/xrpl/<id>` renders Market / Controls / Identity / Readings, explorer links open on livenet.xrpl.org, `/api/vaults` returns it, per-asset totals show and USD-equivalent appears only when every asset is priced (XRP via the live XRP/USD source, RLUSD at a nominal $1).
 6. **Index:** sitemap now lists `/vaults` and the detail pages. Submit `/vaults` to IndexNow (key `4c969379bf6d570edce49e3e43cfdae8`) and Bing Submit URLs; inspect in GSC (`sc-domain:thereservewatch.com`).
 7. **Report** the live URLs to Business Ideas.
 
@@ -51,3 +51,4 @@ Before activation, `mainnet` mode is safe to turn on: the page shows "Not yet ac
 - Detail-page charts and timelines read up to 1,200 recent transactions per pseudo-account (cached 10 min).
 - MPT amounts are raw units (no AssetScale lookup yet).
 - LendingProtocolV1_2 (draft) will change fields (e.g. AssetsDeployed); parser needs an update then.
+- `VAULTS_SHOW_PLANNED=1` shows planned chain tabs (Stellar, Hedera, Plume, Canton) as "Not measured yet" (noindex). Default hidden.

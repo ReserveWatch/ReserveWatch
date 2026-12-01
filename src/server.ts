@@ -33,8 +33,9 @@ import { commodityEscrowRows, escrowPayload, escrowTableHtml, readAllowTrustLine
 import { handleMcpMessage, wantsEventStream, type McpContext } from './mcp.js';
 import { openApiDocument } from './openapi.js';
 import { sparkSection } from './sparklines.js';
-import { isTestNetwork, loadCachedSnapshot, objectHistory, readVaults, vaultsConfig, type VaultsSnapshot } from './vaults/read.js';
-import { brokerDetailPage, brokerPath, homeTile, methodNote, overviewPage, tokenVaultLine, vaultDetailPage, vaultPath, vaultsPlain, VAULT_FAQ, VAULTS_PATH, OVERVIEW_DESCRIPTION, OVERVIEW_H1, type Rendered, type VaultsCtx } from './vaults/pages.js';
+import { isTestNetwork, vaultsConfig, type VaultsSnapshot } from './vaults/read.js';
+import { PLANNED_CHAINS, xrplAdapter } from './vaults/adapter.js';
+import { brokerDetailPage, brokerPath, chainTabs, homeTile, plannedChainPage, methodNote, overviewPage, tokenVaultLine, vaultDetailPage, vaultPath, vaultsPlain, VAULT_FAQ, VAULTS_PATH, OVERVIEW_DESCRIPTION, OVERVIEW_H1, type Rendered, type VaultsCtx } from './vaults/pages.js';
 import type { AssetRef } from './vaults/parse.js';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -63,7 +64,10 @@ let lastManualRefresh = 0;
 
 // ---------- Vault reserves (XRPL lending vaults, XLS-65 / XLS-66). Off unless VAULTS_NETWORK is set. ----------
 const VAULTS = vaultsConfig();
-let vaultsSnap: VaultsSnapshot | null = VAULTS.network ? loadCachedSnapshot(DATA_DIR, VAULTS.network) : null;
+const XRPL_VAULTS = xrplAdapter(VAULTS);
+let vaultsSnap: VaultsSnapshot | null = XRPL_VAULTS?.loadCached(DATA_DIR) ?? null;
+/** Planned-chain tabs ('Not measured yet') are hidden unless VAULTS_SHOW_PLANNED=1. */
+const VAULTS_SHOW_PLANNED = process.env.VAULTS_SHOW_PLANNED === '1';
 let vaultsError: string | null = null;
 let vaultsBusy = false;
 /** Mainnet only: nav item, homepage tile, sitemap, llms, token-page links, and indexing. */
@@ -73,7 +77,7 @@ const vaultsChrome = () => vaultsPublic() || (!!VAULTS.network && VAULTS.preview
 async function refreshVaults() {
   if (!VAULTS.network || vaultsBusy) return;
   vaultsBusy = true;
-  try { vaultsSnap = await readVaults(VAULTS, DATA_DIR); vaultsError = null; }
+  try { vaultsSnap = await XRPL_VAULTS!.read(DATA_DIR); vaultsError = null; }
   catch (e) { vaultsError = (e as Error).message; console.warn('[vaults]', vaultsError); }
   finally { vaultsBusy = false; }
 }
@@ -2128,6 +2132,7 @@ function vaultsCtx(): VaultsCtx {
     network: net,
     snap: vaultsSnap,
     lastError: vaultsError,
+    tabs: vaultsTabs('xrpl'),
     // Test-network assets have no market value: never priced, never linked to mainnet token pages.
     priceUsd: (a: AssetRef) => {
       if (net !== 'mainnet') return null;
@@ -2142,6 +2147,10 @@ function vaultsCtx(): VaultsCtx {
     },
   };
 }
+function vaultsTabs(active: string): string {
+  return chainTabs(active, [{ chain: 'xrpl', label: 'XRPL' }, ...(VAULTS_SHOW_PLANNED ? PLANNED_CHAINS : [])]);
+}
+const HEX64 = /^[0-9A-Fa-f]{64}$/;
 const vaultsCrumbs = (extra: { name: string; path: string }[] = []) => breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Vault reserves', path: VAULTS_PATH }, ...extra]);
 function vaultsDatasetLd() {
   return {
@@ -2171,32 +2180,46 @@ app.get(VAULTS_PATH, (_q, r, next) => {
   if (!VAULTS.network) return next();
   sendVaults(r, overviewPage(vaultsCtx(), { crumbs: vaultsCrumbs(), dataset: vaultsDatasetLd(), faq: faqPageLd(VAULT_FAQ.map(f => ({ q: f.q, a: f.a }))) }));
 });
-app.get('/vaults/broker/:id', async (q, r, next) => {
+app.get('/vaults/:chain', (q, r, next) => {
+  if (!VAULTS.network) return next();
+  const chain = String(q.params.chain);
+  if (chain === 'xrpl') return void r.redirect(301, VAULTS_PATH);
+  // An id without a chain is an XRPL id.
+  if (HEX64.test(chain)) return void r.redirect(301, vaultPath(chain.toUpperCase()));
+  const planned = PLANNED_CHAINS.find(c => c.chain === chain);
+  if (!planned) return next();
+  sendVaults(r, plannedChainPage(planned, vaultsTabs(chain)));
+});
+app.get('/vaults/xrpl/broker/:id', async (q, r, next) => {
   if (!VAULTS.network) return next();
   const b = vaultsSnap?.brokers.find(x => x.id === String(q.params.id).toUpperCase());
   if (!b) return vaultsNotFound(q, r, 'loan broker');
-  const hist = await objectHistory(VAULTS, 'LoanBroker', b.id, b.account, b.asset);
+  const hist = await XRPL_VAULTS!.history('LoanBroker', b.id, b.account, b.asset);
   sendVaults(r, brokerDetailPage(vaultsCtx(), b, hist, detailLd([{ name: `Vault ${b.vaultId.slice(0, 8)}`, path: vaultPath(b.vaultId) }, { name: `Broker ${b.id.slice(0, 8)}`, path: brokerPath(b.id) }])));
 });
-app.get('/vaults/:id', async (q, r, next) => {
+app.get('/vaults/xrpl/:id', async (q, r, next) => {
   if (!VAULTS.network) return next();
   const v = vaultsSnap?.vaults.find(x => x.id === String(q.params.id).toUpperCase());
   if (!v) return vaultsNotFound(q, r, 'vault');
-  const hist = await objectHistory(VAULTS, 'Vault', v.id, v.account, v.asset);
+  const hist = await XRPL_VAULTS!.history('Vault', v.id, v.account, v.asset);
   sendVaults(r, vaultDetailPage(vaultsCtx(), v, hist, detailLd([{ name: `Vault ${v.id.slice(0, 8)}`, path: vaultPath(v.id) }])));
 });
-const vaultsApiMeta = () => ({ network: VAULTS.network, testNetwork: isTestNetwork(VAULTS.network), updatedAt: vaultsSnap?.updatedAt ?? null, ledgerIndex: vaultsSnap?.ledgerIndex ?? null, complete: vaultsSnap?.complete ?? false, disclaimer: 'Ledger facts, not a default prediction or a safety rating. Informational only, not investment advice. Amounts in different assets are never added together.' });
+app.get('/vaults/broker/:id', (q, r, next) => {
+  if (!VAULTS.network || !HEX64.test(String(q.params.id))) return next();
+  r.redirect(301, brokerPath(String(q.params.id).toUpperCase()));
+});
+const vaultsApiMeta = () => ({ chain: 'xrpl', network: VAULTS.network, testNetwork: isTestNetwork(VAULTS.network), updatedAt: vaultsSnap?.updatedAt ?? null, ledgerIndex: vaultsSnap?.ledgerIndex ?? null, complete: vaultsSnap?.complete ?? false, disclaimer: 'Ledger facts, not a default prediction or a safety rating. Informational only, not investment advice. Amounts in different assets are never added together.' });
 app.get('/api/vaults', (_q, r, next) => {
   if (!VAULTS.network) return next();
   r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), amendments: vaultsSnap?.amendments ?? [], vaults: vaultsSnap?.vaults ?? [], brokers: vaultsSnap?.brokers ?? [], loans: vaultsSnap?.loans ?? [], events: vaultsSnap?.events.slice(0, 200) ?? [] });
 });
-app.get('/api/vaults/broker/:id', (q, r, next) => {
+app.get('/api/vaults/xrpl/broker/:id', (q, r, next) => {
   if (!VAULTS.network) return next();
   const b = vaultsSnap?.brokers.find(x => x.id === String(q.params.id).toUpperCase());
   if (!b) return void r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'not found' });
   r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), broker: b, loans: vaultsSnap!.loans.filter(l => l.brokerId === b.id), events: vaultsSnap!.events.filter(e => e.brokerId === b.id) });
 });
-app.get('/api/vaults/:id', (q, r, next) => {
+app.get('/api/vaults/xrpl/:id', (q, r, next) => {
   if (!VAULTS.network) return next();
   const v = vaultsSnap?.vaults.find(x => x.id === String(q.params.id).toUpperCase());
   if (!v) return void r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'not found' });

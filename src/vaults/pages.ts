@@ -8,8 +8,10 @@ import { totalsByAsset, usdEquivalent, type AssetRef, type AssetTotal, type Brok
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 export const VAULTS_PATH = '/vaults';
-export const vaultPath = (id: string) => `/vaults/${id}`;
-export const brokerPath = (id: string) => `/vaults/broker/${id}`;
+/** Chain-scoped URLs. XRPL is the default tab at /vaults; detail pages always carry the chain. */
+export const chainPath = (chain: string) => (chain === 'xrpl' ? VAULTS_PATH : `${VAULTS_PATH}/${chain}`);
+export const vaultPath = (id: string, chain = 'xrpl') => `/vaults/${chain}/${id}`;
+export const brokerPath = (id: string, chain = 'xrpl') => `/vaults/${chain}/broker/${id}`;
 export const shortId = (id: string) => id.slice(0, 8);
 export const NOT_ADVICE = 'Informational only, not investment advice.';
 export const LEDGER_FACT = 'This is a ledger fact, not a default prediction or a safety rating.';
@@ -31,6 +33,8 @@ export interface VaultsCtx {
   /** Existing ReserveWatch token page for an asset, when there is one. */
   tokenLink: (a: AssetRef) => { href: string; name: string } | null;
   lastError: string | null;
+  /** Chain tab row (already rendered). */
+  tabs?: string;
 }
 
 // ---------- formatting ----------
@@ -204,6 +208,21 @@ function orderVaults(vs: VaultReading[], brokersOf: Map<string, BrokerReading[]>
 
 const SORT_JS = `(function(){document.querySelectorAll('table.vsort').forEach(function(t){t.querySelectorAll('th[data-k]').forEach(function(th,i){var b=document.createElement('button');b.type='button';b.textContent=th.textContent;b.title='Sort';th.textContent='';th.appendChild(b);var dir=1;b.addEventListener('click',function(){var col=th.cellIndex;var rows=[].slice.call(t.tBodies[0].rows);var num=th.getAttribute('data-k')==='n';rows.sort(function(x,y){var a=x.cells[col].getAttribute('data-v')||x.cells[col].textContent;var c=y.cells[col].getAttribute('data-v')||y.cells[col].textContent;if(num){a=parseFloat(a);c=parseFloat(c);a=isNaN(a)?-1:a;c=isNaN(c)?-1:c;return (a-c)*dir;}return a.localeCompare(c)*dir;});dir=-dir;rows.forEach(function(r){t.tBodies[0].appendChild(r);});});});});})();`;
 
+/** Chain tabs in the same style as the token view's ledger tabs. Planned chains appear only when asked. */
+export function chainTabs(active: string, chains: { chain: string; label: string }[]): string {
+  return `<nav class="ledger-tabs" aria-label="Chains">${chains.map(c => `<a class="ledger-tab" href="${esc(chainPath(c.chain))}"${c.chain === active ? ' aria-current="page"' : ''}><span class="ledger-dot"></span>${esc(c.label)}</a>`).join('')}</nav>`;
+}
+
+/** A chain without an adapter yet: no tables, no totals, noindex. */
+export function plannedChainPage(chain: { chain: string; label: string; note: string }, tabs: string): Rendered {
+  return {
+    title: `${chain.label} lending vaults: not measured yet · ReserveWatch`.slice(0, 60),
+    description: `ReserveWatch does not read ${chain.label} lending vaults yet. XRPL lending vault reserves are live.`,
+    path: chainPath(chain.chain), noindex: true, jsonLd: [],
+    body: `${VAULTS_CSS}<p class="crumb"><a href="${VAULTS_PATH}">Vault reserves</a></p><h1>${esc(chain.label)} lending vaults</h1>${tabs}${notAdvice()}<div class="card"><p class="vbig">Not measured yet</p><p class="muted">${esc(chain.note)} No readings are published for this chain, so nothing is shown here, not even zero.</p></div>`,
+  };
+}
+
 export interface Rendered { title: string; description: string; path: string; body: string; jsonLd: object[]; noindex: boolean }
 
 export function overviewPage(ctx: VaultsCtx, ld: { dataset: object; faq: object; crumbs: object }): Rendered {
@@ -211,7 +230,7 @@ export function overviewPage(ctx: VaultsCtx, ld: { dataset: object; faq: object;
   const net = ctx.network;
   const head = `${previewBanner(net)}<div class="mast"><h1>${esc(OVERVIEW_H1)}</h1>
 <p class="lede">Assets still in each vault vs lent out, first-loss cover vs the on-ledger minimum, and loan status readings.</p>
-${notAdvice()}</div>`;
+${ctx.tabs ?? ''}${notAdvice()}</div>`;
   if (!s) {
     return { title: OVERVIEW_TITLE, description: OVERVIEW_DESCRIPTION, path: VAULTS_PATH, noindex: isTestNetwork(net), jsonLd: [ld.crumbs, ld.faq],
       body: `${VAULTS_CSS}${head}<div class="card">${ctx.lastError ? `Reading failed: ${esc(ctx.lastError)}` : `Reading ${esc(NET_LABEL[net])} for the first time… refresh in a minute.`}</div>${faqFold()}` };
@@ -264,7 +283,7 @@ ${statCard('Impaired · defaulted, last 30 days', `<p class="vbig">${imp30} · $
   const body = `${VAULTS_CSS}${head}
 <div class="facts vamend">${amendmentChips(s.amendments, net)}</div>
 ${asOf}
-${empty ? `<div class="card"><p class="vbig">${inactive ? 'Not yet active on mainnet' : 'No vaults found'}</p><p class="muted">${inactive ? 'The SingleAssetVault amendment is not enabled on this network yet, so no vault can exist. Readings start when it is enabled.' : 'No Vault ledger entries were found at this ledger.'}</p></div>` : stats}
+${empty ? `<div class="card"><p class="vbig">${inactive ? 'Not yet active on mainnet' : 'No vaults found'}</p><p class="muted">${inactive ? `The SingleAssetVault amendment is not enabled on this network yet, so no vault can exist. Readings start when it is enabled.${s.amendments.filter(a => a.enabled === false && a.majorityAt).map(a => ` ${a.name}: majority since ${etTime(a.majorityAt)}; earliest activation ${etTime(new Date(Date.parse(a.majorityAt!) + 14 * 86400_000).toISOString())} if support holds.`).join('')}` : 'No Vault ledger entries were found at this ledger.'}</p></div>` : stats}
 ${empty ? '' : `<section class="vsec"><h2>By asset</h2><p class="meter-cap">One row per asset. Unlike assets are never added together.</p><div class="table-wrap"><table class="vsort"><thead><tr><th data-k="s">Asset</th><th data-k="n">Vaults</th><th data-k="n">Assets in vaults</th><th data-k="n">Still in vault</th><th data-k="n">Lent out</th><th data-k="n">Share lent</th></tr></thead><tbody>${assetRows}</tbody></table></div>${assetRest}</section>
 <section class="vsec"><h2>Vaults</h2><div class="table-wrap"><table class="vsort"><thead><tr><th data-k="s">Vault</th><th data-k="s">Asset</th><th data-k="n">Total</th><th data-k="n">Still in vault</th><th data-k="n">Lent out</th><th data-k="n">Cover vs minimum</th><th>Debt limit</th><th data-k="n">Loans</th><th>Phase</th></tr></thead><tbody>${vaultRows}</tbody></table></div>${more(s.vaults.length, 'vaults')}</section>
 <section class="vsec"><h2>Loan brokers</h2>${s.brokers.length ? `<div class="table-wrap"><table class="vsort"><thead><tr><th data-k="s">Broker</th><th data-k="s">Vault</th><th data-k="s">Asset</th><th data-k="n">Debt</th><th data-k="n">Debt limit used</th><th data-k="n">Cover vs minimum</th><th>Loans</th><th data-k="n">Mgmt fee</th></tr></thead><tbody>${brokerRows}</tbody></table></div>${more(s.brokers.length, 'brokers')}` : '<p class="muted">No LoanBroker entries found.</p>'}</section>`}
@@ -324,7 +343,7 @@ ${notAdvice()}
 <h3>Brokers on this vault</h3><div class="vbrokers">${brokerCards}</div>
 <h3>Loans</h3>${loansTable(loans, ctx)}
 <h3>Status timeline</h3>${timeline(events, ctx)}</section>
-<p class="muted">JSON: <a href="/api/vaults/${esc(v.id)}">/api/vaults/${esc(shortId(v.id))}…</a> · <a href="/methodology#vaults">Method</a> · Last change ${txLink(ctx.network, v.prevTx, 'source tx')}</p>
+<p class="muted">JSON: <a href="/api/vaults/xrpl/${esc(v.id)}">/api/vaults/xrpl/${esc(shortId(v.id))}…</a> · <a href="/methodology#vaults">Method</a> · Last change ${txLink(ctx.network, v.prevTx, 'source tx')}</p>
 <p class="cite">Cite as: ReserveWatch, ${esc(v.asset.code)} lending vault ${esc(shortId(v.id))}, ${esc(NET_LABEL[ctx.network])} ledger ${esc(s.ledgerIndex ?? '')}, read ${esc(s.updatedAt.slice(0, 10))}. ${esc(NOT_ADVICE)}</p>`;
   return { title, description, path: vaultPath(v.id), noindex: isTestNetwork(ctx.network), jsonLd: ld(title, description, vaultPath(v.id)), body };
 }
@@ -358,7 +377,7 @@ ${notAdvice()}
 <h3>Debt and cover over time</h3>${lineChart(hist.series, ['Debt', 'First-loss cover'], b.asset.code, s.updatedAt)}${hist.truncated ? '<p class="meter-cap">Older transactions not read.</p>' : ''}
 <h3>Loans</h3>${loansTable(loans, ctx)}
 <h3>Status timeline</h3>${timeline(events, ctx)}</section>
-<p class="muted">JSON: <a href="/api/vaults/broker/${esc(b.id)}">/api/vaults/broker/${esc(shortId(b.id))}…</a> · <a href="/methodology#vaults">Method</a> · Last change ${txLink(ctx.network, b.prevTx, 'source tx')}</p>
+<p class="muted">JSON: <a href="/api/vaults/xrpl/broker/${esc(b.id)}">/api/vaults/xrpl/broker/${esc(shortId(b.id))}…</a> · <a href="/methodology#vaults">Method</a> · Last change ${txLink(ctx.network, b.prevTx, 'source tx')}</p>
 <p class="cite">Cite as: ReserveWatch, ${esc(b.asset.code)} loan broker ${esc(shortId(b.id))}, ${esc(NET_LABEL[ctx.network])} ledger ${esc(s.ledgerIndex ?? '')}, read ${esc(s.updatedAt.slice(0, 10))}. ${esc(NOT_ADVICE)}</p>`;
   return { title, description, path: brokerPath(b.id), noindex: isTestNetwork(ctx.network), jsonLd: ld(title, description, brokerPath(b.id)), body };
 }
@@ -368,7 +387,7 @@ export function homeTile(snap: VaultsSnapshot | null): string {
   const n = snap?.vaults.length ?? 0;
   const sav = snap?.amendments.find(a => a.name === 'SingleAssetVault');
   const line = !snap ? 'Readings start shortly.' : sav?.enabled === false ? 'Not yet active on mainnet. Readings start when the SingleAssetVault amendment is enabled.' : `${n.toLocaleString('en-US')} XRPL lending vault${n === 1 ? '' : 's'} · ${snap.brokers.length} broker${snap.brokers.length === 1 ? '' : 's'} · ${snap.loans.length} loan${snap.loans.length === 1 ? '' : 's'}`;
-  return `<section class="card vtile"><h2 class="vtile-h"><a href="${VAULTS_PATH}">Vault reserves: ${sav?.enabled === false || !snap ? 'XRPL lending vaults' : `${n.toLocaleString('en-US')} XRPL lending vault${n === 1 ? '' : 's'}`}</a></h2><p class="muted">${esc(line)} Assets in vault vs lent out, first-loss cover, impaired loans. ${esc(NOT_ADVICE)}</p></section>`;
+  return `<section class="card vtile" style="margin-top:24px"><h2 class="vtile-h" style="font-size:1.25rem;margin:0 0 4px"><a href="${VAULTS_PATH}" style="text-decoration:none">Vault reserves: ${sav?.enabled === false || !snap ? 'XRPL lending vaults' : `${n.toLocaleString('en-US')} XRPL lending vault${n === 1 ? '' : 's'}`}</a></h2><p class="muted" style="margin:0">${esc(line)} Assets in vault vs lent out, first-loss cover, impaired loans. ${esc(NOT_ADVICE)}</p></section>`;
 }
 
 /** Small line for an existing token page when vaults hold that token. */

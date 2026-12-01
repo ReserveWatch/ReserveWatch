@@ -50,7 +50,7 @@ Token ids: `meld-gld`, `meld-slv`, `unlisted-gold-rmeld` ("Unverified listing" â
 
 ## Vault reserves (XRPL lending vaults, XLS-65 / XLS-66)
 Off unless `VAULTS_NETWORK` is set (`devnet` / `testnet` = noindex preview with a "Test network preview" banner; `mainnet` = public).
-Routes: `/vaults`, `/vaults/{vaultId}`, `/vaults/broker/{brokerId}`, JSON `/api/vaults`, `/api/vaults/{vaultId}`, `/api/vaults/broker/{brokerId}`.
+Routes: `/vaults` (XRPL tab), `/vaults/xrpl/{vaultId}`, `/vaults/xrpl/broker/{brokerId}`, JSON `/api/vaults`, `/api/vaults/xrpl/{vaultId}`, `/api/vaults/xrpl/broker/{brokerId}`. Chain adapters in `src/vaults/adapter.ts` (XRPL only; plan in docs/vaults-chain-rollout.md).
 Code: `src/vaults/` (parse, read, pages). Read-only JSON-RPC; never signs or holds funds. One-off reader: `VAULTS_NETWORK=devnet DATA_DIR=data npx tsx scripts/vaults-read.ts`.
 Mainnet switch: [docs/vaults-mainnet-switch.md](docs/vaults-mainnet-switch.md).
 
