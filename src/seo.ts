@@ -11,6 +11,7 @@ import { loadNews, newsDays, type NewsFile } from './content/news.js';
 import { SNAPSHOTS } from './content/snapshots.js';
 import { CLASS_PAGES } from './content/commodities.js';
 import { LEARN_GUIDES } from './content/learn.js';
+import { TRANSLATED_PATHS, alternatePaths, localizedPath, LOCALE_META, isTranslatedPath, parseLocalePath, type Locale } from './i18n/locales.js';
 import { BRIEFS } from './content/briefs.js';
 
 export const SITE_URL = (process.env.SITE_URL || 'https://thereservewatch.com').replace(/\/+$/, '');
@@ -46,6 +47,10 @@ export interface SeoMeta {
   /** Override the feed URL, for example a ledger filter. */
   rssHref?: string;
   jsonLd?: object[];
+  /** BCP 47 language for html lang / og:locale. English default. */
+  locale?: string;
+  /** hreflang alternates, including x-default when this page is translated. */
+  alternates?: { lang: string; path: string }[];
 }
 
 /** <head> tags: description, canonical, robots, Open Graph, Twitter card, JSON-LD. */
@@ -56,11 +61,17 @@ export function seoHead(m: SeoMeta): string {
   const robots = m.noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large';
   const canonical = !m.noindex || m.canonical ? `<link rel="canonical" href="${escAttr(url)}">` : '';
   const feed = m.rss ? `<link rel="alternate" type="application/rss+xml" title="ReserveWatch news" href="${escAttr(m.rssHref ?? '/news/feed.xml')}">` : '';
+  const ogLocale = m.locale && m.locale !== 'en' && m.locale in LOCALE_META ? LOCALE_META[m.locale as Locale].og : 'en_US';
+  const hreflang = (m.alternates ?? []).map(a => `<link rel="alternate" hreflang="${escAttr(a.lang)}" href="${escAttr(abs(a.path))}">`).join('');
+  const ogAlts = (m.alternates ?? []).filter(a => a.lang !== 'x-default' && a.lang !== (m.locale ?? 'en')).map(a => {
+    const og = a.lang in LOCALE_META ? LOCALE_META[a.lang as Locale].og : a.lang;
+    return `<meta property="og:locale:alternate" content="${escAttr(og)}">`;
+  }).join('');
   return `<title>${escAttr(m.title)}</title>
 <meta name="description" content="${escAttr(m.description)}">
 ${canonical}<meta name="robots" content="${robots}">
-${feed}
-<meta property="og:site_name" content="${SITE_NAME}"><meta property="og:type" content="${m.ogType ?? 'website'}"><meta property="og:locale" content="en_US">
+${feed}${hreflang}
+<meta property="og:site_name" content="${SITE_NAME}"><meta property="og:type" content="${m.ogType ?? 'website'}"><meta property="og:locale" content="${escAttr(ogLocale)}">${ogAlts}
 <meta property="og:title" content="${escAttr(m.title)}"><meta property="og:description" content="${escAttr(m.description)}"><meta property="og:url" content="${escAttr(url)}">
 <meta property="og:image" content="${img}"><meta property="og:image:width" content="${OG_IMAGE_W}"><meta property="og:image:height" content="${OG_IMAGE_H}"><meta property="og:image:type" content="image/png"><meta property="og:image:alt" content="ReserveWatch: On-chain reserve health for tokenized assets">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escAttr(m.title)}"><meta name="twitter:description" content="${escAttr(m.description)}"><meta name="twitter:image" content="${img}"><meta name="twitter:image:alt" content="ReserveWatch: On-chain reserve health for tokenized assets">
@@ -243,6 +254,9 @@ ${vaults ? `- [Vault reserves](${vaults.url}): on-chain reserve health for XRPL 
 - Next report rule: ${NEXT_REPORT_RULE}
 - Attestation JSON: ${abs('/api/attestations')}. MCP tool: get_attestation_freshness.
 - [Corrections log](${abs(CORRECTIONS_PATH)}): dated fixes with the old value, the new value, and the source. JSON: ${abs('/api/corrections')}.
+- [PAXG vs XAUT attestation facts](${abs('/compare/paxg-vs-xaut')}): dated, issuer-neutral comparison generated from the attestation registry. Not a ranking. Each chain is listed on its own and supplies are never added across chains.
+- [State of tokenized commodity reserves reports](${abs('/reports')}): monthly dated tables of on-chain supply per chain (never summed across chains), report freshness, and coverage. A missing figure is Not measured.
+- Translations: Spanish, Japanese and Korean versions of the home page, /attestations, the PAXG vs XAUT comparison, and the attestation explainer live under /es/, /ja/ and /ko/ with hreflang.
 - XRPL TokenEscrow readiness JSON: ${abs('/api/escrow-readiness')} (allowTrustLineLocking for tracked XRPL commodity tokens, plus RLUSD as a reference settlement asset, not a commodity token). XLS-85 is XRP Ledger only.
 - Stellar claimable balances are on each Stellar token page and ${abs('/ledger/stellar')}. The same count and amount are on ${abs('/api/tokens?ledger=stellar')} under claimableBalances. MCP tool: get_stellar_claimable_balances.
 - Per-ledger 7-day volume is marketActivity on ${abs('/api/tokens')} (method, source, asOf). ledger=all returns xrpl, solana, and stellar separately. They are not added together.
@@ -276,6 +290,9 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     ...CLASS_PAGES.map(c => ({ loc: abs(classPublicPath(c.slug)), lastmod: TOKENS.some(t => c.codes.includes(t.metal)) ? liveDate : legalDate, changefreq: 'weekly', priority: TOKENS.some(t => c.codes.includes(t.metal)) ? '0.8' : '0.5' })),
     { loc: abs('/attestations'), lastmod: ATTESTATION_CHECKED, changefreq: 'daily', priority: '0.7' },
     { loc: abs(CORRECTIONS_PATH), lastmod: [...CORRECTIONS.map(c => c.date)].sort().at(-1) ?? legalDate, changefreq: 'weekly', priority: '0.5' },
+    { loc: abs('/compare/paxg-vs-xaut'), lastmod: '2026-12-01', changefreq: 'weekly', priority: '0.7' },
+    { loc: abs('/reports'), lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.6' },
+    { loc: abs('/reports/2026-11'), lastmod: '2026-11-30', changefreq: 'monthly', priority: '0.6' },
     { loc: abs('/methodology'), lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.6' },
     { loc: abs('/about'), lastmod: '2026-11-06', changefreq: 'monthly', priority: '0.5' },
     { loc: abs('/independent'), lastmod: '2026-11-06', changefreq: 'monthly', priority: '0.5' },
@@ -300,12 +317,43 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs('/contact'), lastmod: legalDate, changefreq: 'yearly', priority: '0.3' },
     { loc: abs('/llms.txt'), lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.3' },
     { loc: abs('/llms-full.txt'), lastmod: '2026-12-01', changefreq: 'daily', priority: '0.3' },
-    // Additive: vault reserve pages, only when the caller passes them (mainnet).
-    ...extra.map(u => ({ loc: abs(u.path), lastmod: u.lastmod, changefreq: u.changefreq, priority: u.priority })),
   ];
+  const byPath = new Map(urls.map(u => [u.loc, u]));
+  // Locale variants of the four translated top pages, inserted before additive extras
+  // so existing sitemap tests still see vault URLs appended at the end.
+  for (const path of TRANSLATED_PATHS) {
+    const en = byPath.get(abs(path));
+    if (!en) continue;
+    for (const loc of ['es', 'ja', 'ko'] as const) {
+      const href = abs(localizedPath(loc, path));
+      if (!byPath.has(href)) {
+        const row = { loc: href, lastmod: en.lastmod, changefreq: en.changefreq, priority: en.priority };
+        urls.push(row);
+        byPath.set(href, row);
+      }
+    }
+  }
+  // Additive: vault reserve pages, only when the caller passes them (mainnet).
+  urls.push(...extra.map(u => ({ loc: abs(u.path), lastmod: u.lastmod, changefreq: u.changefreq, priority: u.priority })));
+  const pathOf = (loc: string) => loc.startsWith(SITE_URL) ? loc.slice(SITE_URL.length) || '/' : loc;
+  const xhtmlFor = (loc: string): string => {
+    const path = pathOf(loc);
+    const parsed = (path === '/' || isTranslatedPath(path)) ? { path } : parseLocalePath(path);
+    if (!parsed) return '';
+    const key = parsed.path;
+    if (key !== '/' && !isTranslatedPath(key)) return '';
+    return alternatePaths(key).map(a => `<xhtml:link rel="alternate" hreflang="${escAttr(a.lang)}" href="${escAttr(abs(a.path))}"/>`).join('');
+  };
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(u => `  <url><loc>${escAttr(u.loc)}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('\n')}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${urls.map(u => {
+    const links = xhtmlFor(u.loc);
+    // Untranslated URLs stay on one line so existing loc+lastmod assertions keep working.
+    return links
+      ? `  <url><loc>${escAttr(u.loc)}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority>${links}</url>`
+      : `  <url><loc>${escAttr(u.loc)}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`;
+  }).join('\n')}
 </urlset>
 `;
 }
+

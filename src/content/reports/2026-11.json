@@ -1,0 +1,256 @@
+{
+  "id": "2026-11",
+  "periodLabel": "November 2026",
+  "periodStart": "2026-11-01",
+  "periodEnd": "2026-11-30",
+  "generatedAt": "2026-12-01T16:00:00.562Z",
+  "reuse": "reuse-note",
+  "notes": [
+    "XRPL circulating supply is taken from the last weekly snapshot in the period (2026-11-26, captured 2026-11-26). Earlier snapshots in the same month were not used for the supply column.",
+    "Solana and Stellar circulating supply is Not measured in this issue because those ledgers are not in the weekly snapshot archive used to generate the file.",
+    "Supply figures are never added across ledgers or unlike assets. A blank or missing reading is stored as null and shown as Not measured, not as 0, unless the snapshot itself recorded a measured zero.",
+    "Report freshness and coverage are not frozen in this file. The report page computes them from the live attestation registry using the period-end date, so later registry corrections appear."
+  ],
+  "supplies": [
+    {
+      "tokenId": "meld-gld",
+      "name": "Meld Gold GLD",
+      "displayCode": "GLD",
+      "ledger": "XRPL",
+      "commodity": "gold",
+      "circulating": 1000,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "meld-slv",
+      "name": "Meld Gold SLV",
+      "displayCode": "SLV",
+      "ledger": "XRPL",
+      "commodity": "silver",
+      "circulating": 1000,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "unlisted-gold-rmeld",
+      "name": "Unverified \"GOLD\" (issuer rMELD…)",
+      "displayCode": "GOLD",
+      "ledger": "XRPL",
+      "commodity": "gold",
+      "circulating": 2696023.50340271,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "assetiko-xaua",
+      "name": "Assetiko XAUa",
+      "displayCode": "XAUa",
+      "ledger": "XRPL",
+      "commodity": "gold",
+      "circulating": 1503.9968761909,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "assetiko-xaga",
+      "name": "Assetiko XAGa",
+      "displayCode": "XAGa",
+      "ledger": "XRPL",
+      "commodity": "silver",
+      "circulating": 54999.98607958313,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "assetiko-xpta",
+      "name": "Assetiko XPTa",
+      "displayCode": "XPTa",
+      "ledger": "XRPL",
+      "commodity": "platinum",
+      "circulating": 1922.999904778495,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "justoken-jmwh",
+      "name": "Justoken JMWH (energy, MWh)",
+      "displayCode": "JMWH",
+      "ledger": "XRPL",
+      "commodity": "electricity",
+      "circulating": 44296156.3307,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "ctrl-alt-dia-ad-col1",
+      "name": "Ctrl Alt Diamonds: AD Collection 1",
+      "displayCode": "DIA-AD-COL1",
+      "ledger": "XRPL",
+      "commodity": "diamonds",
+      "circulating": 230900,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "ctrl-alt-dia-ag-col1",
+      "name": "Ctrl Alt Diamonds: AG Collection 1",
+      "displayCode": "DIA-AG-COL1",
+      "ledger": "XRPL",
+      "commodity": "diamonds",
+      "circulating": 736246,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "ctrl-alt-dia-fs-col1",
+      "name": "Ctrl Alt Diamonds: FS Collection 1",
+      "displayCode": "DIA-FS-COL1",
+      "ledger": "XRPL",
+      "commodity": "diamonds",
+      "circulating": 368838,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "ctrl-alt-dia-kd-col1",
+      "name": "Ctrl Alt Diamonds: KD Collection 1",
+      "displayCode": "DIA-KD-COL1",
+      "ledger": "XRPL",
+      "commodity": "diamonds",
+      "circulating": 2212,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "ctrl-alt-dia-kps-col1",
+      "name": "Ctrl Alt Diamonds: KPS Collection 1",
+      "displayCode": "DIA-KPS-COL1",
+      "ledger": "XRPL",
+      "commodity": "diamonds",
+      "circulating": 1112622,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "ctrl-alt-dia-l-col1",
+      "name": "Ctrl Alt Diamonds: L Collection 1",
+      "displayCode": "DIA-L-COL1",
+      "ledger": "XRPL",
+      "commodity": "diamonds",
+      "circulating": 1699513,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "ctrl-alt-dia-s-col1",
+      "name": "Ctrl Alt Diamonds: S Collection 1",
+      "displayCode": "DIA-S-COL1",
+      "ledger": "XRPL",
+      "commodity": "diamonds",
+      "circulating": 741667,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "ctrl-alt-dia-sd-col1",
+      "name": "Ctrl Alt Diamonds: SD Collection 1",
+      "displayCode": "DIA-SD-COL1",
+      "ledger": "XRPL",
+      "commodity": "diamonds",
+      "circulating": 739884,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "ctrl-alt-dia-sg-col1",
+      "name": "Ctrl Alt Diamonds: SG Collection 1",
+      "displayCode": "DIA-SG-COL1",
+      "ledger": "XRPL",
+      "commodity": "diamonds",
+      "circulating": 53811,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "bpg-xau",
+      "name": "BPG XAU (GateHub)",
+      "displayCode": "XAU",
+      "ledger": "XRPL",
+      "commodity": "gold",
+      "circulating": 3948.1395132601124,
+      "asOf": "2026-11-26",
+      "source": "Weekly XRPL snapshot 2026-11-26 (captured 2026-11-26)."
+    },
+    {
+      "tokenId": "solana-paxg",
+      "name": "PAX Gold (PAXG)",
+      "displayCode": "PAXG",
+      "ledger": "Solana",
+      "commodity": "Gold",
+      "circulating": null,
+      "asOf": null,
+      "source": "Not measured — the weekly snapshot archive used for this issue is XRPL-only, so Solana supply for this period is not on file."
+    },
+    {
+      "tokenId": "solana-xaut0",
+      "name": "Tether Gold (XAUT0)",
+      "displayCode": "XAUT0",
+      "ledger": "Solana",
+      "commodity": "Gold",
+      "circulating": null,
+      "asOf": null,
+      "source": "Not measured — the weekly snapshot archive used for this issue is XRPL-only, so Solana supply for this period is not on file."
+    },
+    {
+      "tokenId": "solana-xaum",
+      "name": "Matrixdock Gold (XAUm)",
+      "displayCode": "XAUm",
+      "ledger": "Solana",
+      "commodity": "Gold",
+      "circulating": null,
+      "asOf": null,
+      "source": "Not measured — the weekly snapshot archive used for this issue is XRPL-only, so Solana supply for this period is not on file."
+    },
+    {
+      "tokenId": "solana-dgld",
+      "name": "DGLD",
+      "displayCode": "DGLD",
+      "ledger": "Solana",
+      "commodity": "Gold",
+      "circulating": null,
+      "asOf": null,
+      "source": "Not measured — the weekly snapshot archive used for this issue is XRPL-only, so Solana supply for this period is not on file."
+    },
+    {
+      "tokenId": "solana-vnxau",
+      "name": "VNX Gold (VNXAU)",
+      "displayCode": "VNXAU",
+      "ledger": "Solana",
+      "commodity": "Gold",
+      "circulating": null,
+      "asOf": null,
+      "source": "Not measured — the weekly snapshot archive used for this issue is XRPL-only, so Solana supply for this period is not on file."
+    },
+    {
+      "tokenId": "stellar-xaum",
+      "name": "Matrixdock Gold (XAUm)",
+      "displayCode": "XAUm",
+      "ledger": "Stellar",
+      "commodity": "Gold",
+      "circulating": null,
+      "asOf": null,
+      "source": "Not measured — the weekly snapshot archive used for this issue is XRPL-only, so Stellar supply for this period is not on file."
+    },
+    {
+      "tokenId": "stellar-vnxau",
+      "name": "VNX Gold (VNXAU)",
+      "displayCode": "VNXAU",
+      "ledger": "Stellar",
+      "commodity": "Gold",
+      "circulating": null,
+      "asOf": null,
+      "source": "Not measured — the weekly snapshot archive used for this issue is XRPL-only, so Stellar supply for this period is not on file."
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import { ATTESTATION_EXPLAINER } from './learn-attestation.js';
+
 // Learn hub pillar explainers (/learn/:slug). Clear Money Voice: plain words, on-ledger facts, issuer-neutral,
 // no investment advice, no vault-audit or proof-of-reserves claims. Rules described here must match monitor.ts.
 // Bodies are HTML builders; server.ts passes live thresholds and helpers so numbers never drift from the code.
@@ -205,7 +207,6 @@ const GLOSSARY_GUIDE: LearnGuide = {
 };
 
 /** New pillar guides served from this module, in hub order. */
-
 // ---------- 4. XRPL lending loans and collateral ----------
 const XRPL_LENDING_LOANS: LearnGuide = {
   slug: 'xrpl-lending-loans-collateral',
@@ -248,7 +249,7 @@ const XRPL_LENDING_LOANS: LearnGuide = {
   ],
 };
 
-export const LEARN_GUIDES: LearnGuide[] = [PEG_VS_SPOT, UNVERIFIED, GLOSSARY_GUIDE, XRPL_LENDING_LOANS];
+export const LEARN_GUIDES: LearnGuide[] = [PEG_VS_SPOT, UNVERIFIED, GLOSSARY_GUIDE, XRPL_LENDING_LOANS, ATTESTATION_EXPLAINER];
 
 /** FAQ for the clawback pillar (body lives in server.ts). Wording matches that page; no live token lists. */
 export const CLAWBACK_FAQ: { q: string; a: string }[] = [
