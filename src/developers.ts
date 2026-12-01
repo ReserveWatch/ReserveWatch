@@ -7,6 +7,7 @@ import { isTestNetwork } from './vaults/read.js';
 import type { DailyIndexEntry } from './vaults/snapshots.js';
 import { howToCiteVaults } from './vaults/pages.js';
 import { VAULTS_DISCLAIMER } from './vaults/tools.js';
+import { developersLicenceHtml, NOTICE_PATH } from './vaults/licence.js';
 
 export const DEVELOPERS_PATH = '/developers';
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -35,7 +36,7 @@ export function developersPage(o: DevelopersOpts) {
   const mcpConfig = JSON.stringify({ mcpServers: { reservewatch: { type: 'http', url: `${u}/mcp` } } }, null, 2);
   const vaultSection = !v ? '' : `<h2 id="vaults">Vault reserves (XRPL lending vaults)</h2>
 ${test ? `<p class="notice"><b>Test network.</b> This server reads XRPL ${esc(v)}. Responses carry <code>testNetwork: true</code>. Test assets have no market value and are never shown as mainnet data.</p>` : ''}
-<p>Single Asset Vaults (XLS-65) and the Lending Protocol (XLS-66). ${esc(VAULTS_DISCLAIMER)} Every response carries <code>network</code>, <code>testNetwork</code>, <code>ledgerIndex</code>, <code>readingSha256</code> and the methodology version.</p>
+<p>Single Asset Vaults (XLS-65) and the Lending Protocol (XLS-66). ${esc(VAULTS_DISCLAIMER)} Every response carries <code>network</code>, <code>testNetwork</code>, <code>ledgerIndex</code>, <code>readingSha256</code>, the methodology version, <code>license</code> (<code>CC-BY-4.0</code>), <code>licenseUrl</code> and <code>notice</code>. <a href="${NOTICE_PATH}">Notice: not advice, not an audit, no reliance</a> (information, not a condition of use).</p>
 <div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>What it returns</th></tr></thead><tbody>
 ${row('GET', '/api/vaults', 'All vaults, loan brokers, loans, amendment status and recent credit events')}
 ${row('GET', '/api/vaults/xrpl/{vaultId}', 'One vault with its brokers and loans')}
@@ -77,9 +78,9 @@ ${vaultSection}
 <h2 id="rate-limits">Rate limits</h2>
 ${rate}
 <h2 id="license">Licence</h2>
-<p>Readings may be cited and reused with a visible credit to ReserveWatch and a link back. Terms: <a href="/license">data license</a> and <a href="/terms">terms of use</a>. No warranty. Not investment advice, and not a claim that any vault, reserve or audit was verified.</p>
+${developersLicenceHtml(!!v)}
 <h2 id="cite">How to cite ReserveWatch</h2>
-<p>Name ReserveWatch, the reading date (UTC) and the canonical URL from the page or the tool result, for example: <code>ReserveWatch, 2026-12-01, ${esc(u)}/token/solana-paxg</code>. Weekly token snapshots have fixed URLs at <a href="/snapshots">/snapshots</a>.${v ? ` For Vault reserves, cite a daily snapshot file and its SHA-256 (<a href="#cite-vaults">see above</a>).` : ''}</p>
+<p>Name ReserveWatch, the reading date (UTC) and the canonical URL from the page or the tool result, for example: <code>ReserveWatch, 2026-12-01, ${esc(u)}/token/solana-paxg</code>. Weekly token snapshots have fixed URLs at <a href="/snapshots">/snapshots</a>.${v ? ` For Vault reserves we ask that you credit a daily snapshot file with its permalink and SHA-256 (<a href="#cite-vaults">see above</a>); that is a request, not a licence condition.` : ''}</p>
 <p class="meter-cap">Corrections and data questions: <a href="/contact">contact</a>.</p></div>`;
   return { title, description, noindex: test, body, path: DEVELOPERS_PATH };
 }

@@ -8,8 +8,13 @@ import type { VaultsSnapshot } from './read.js';
 import type { VaultsNetwork } from './parse.js';
 import { rwaLoan } from './parse.js';
 import { VAULTS_METHOD_VERSION } from './method.js';
+import { copyrightLine, licenseField, noteField } from './licence.js';
 
-export const DAILY_SCHEMA = 'reservewatch.vault-reserves.daily/1';
+/**
+ * /2 (2026-12): structured CC-BY-4.0 `license` object, `copyright`, and the compact no-reliance `note`.
+ * Files already published under /1 are never rewritten; the hash chain links /1 and /2 files unchanged.
+ */
+export const DAILY_SCHEMA = 'reservewatch.vault-reserves.daily/2';
 /** Daily files kept on disk. Older ones are removed so the volume does not fill up. */
 export const DAILY_KEEP = 120;
 
@@ -65,15 +70,16 @@ export function readDaily(dir: string, n: VaultsNetwork, date: string): string |
 }
 
 /** Build one day's file. prevSha256 links it to the day before (a hash chain). */
-export function buildDaily(s: VaultsSnapshot, date: string, prevSha256: string | null): { text: string; sha256: string } {
+export function buildDaily(s: VaultsSnapshot, date: string, prevSha256: string | null, env: NodeJS.ProcessEnv = process.env): { text: string; sha256: string } {
   const body = {
     schema: DAILY_SCHEMA,
     date,
     readAt: s.updatedAt,
     prevSha256,
     readingSha256: readingHash(s),
-    license: 'CC BY 4.0, cite ReserveWatch',
-    note: 'Ledger facts, not a default prediction or a safety rating. Informational only, not investment advice. Amounts in different assets are never added together. Loans carry no on-ledger collateral.',
+    license: licenseField(date.slice(0, 4), env),
+    copyright: copyrightLine(date.slice(0, 4), env),
+    note: noteField(),
     ...readingBody(s),
     loansRwa: byId(s.loans).map(l => rwaLoan(l, s.network)),
     events: s.events.slice(0, 500),
@@ -109,4 +115,29 @@ export function publishDaily(dir: string, s: VaultsSnapshot): DailyIndexEntry | 
   fs.writeFileSync(indexPath(dir, s.network) + '.tmp', JSON.stringify(next));
   fs.renameSync(indexPath(dir, s.network) + '.tmp', indexPath(dir, s.network));
   return entry;
+}
+
+/**
+ * Check the published hash chain: each index row links to the row before, and each file still on disk
+ * hashes to its row and carries the same prevSha256. Works across schema versions (/1 and /2 files):
+ * the chain only uses the bytes of each file, never its field layout.
+ */
+export function verifyChain(dir: string, n: VaultsNetwork): { ok: boolean; checked: number; problems: string[] } {
+  const idx = listDaily(dir, n);
+  const problems: string[] = [];
+  let checked = 0;
+  idx.forEach((e, i) => {
+    const prev = i ? idx[i - 1].sha256 : null;
+    if (e.prevSha256 !== prev) problems.push(`${e.date}: prevSha256 does not match ${i ? idx[i - 1].date : 'start'}`);
+    const text = readDaily(dir, n, e.date);
+    if (text == null) return;
+    checked++;
+    if (sha256(text) !== e.sha256) problems.push(`${e.date}: file bytes do not match sha256`);
+    try {
+      const body = JSON.parse(text) as { prevSha256?: string | null; date?: string };
+      if ((body.prevSha256 ?? null) !== e.prevSha256) problems.push(`${e.date}: file prevSha256 differs from index`);
+      if (body.date !== e.date) problems.push(`${e.date}: file date differs`);
+    } catch { problems.push(`${e.date}: not JSON`); }
+  });
+  return { ok: problems.length === 0, checked, problems };
 }

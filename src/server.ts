@@ -39,6 +39,7 @@ import { brokerDetailPage, brokerPath, chainTabs, homeTile, plannedChainPage, me
 import { type AssetRef } from './vaults/parse.js';
 import { DATE_RE, listDaily, publishDaily, readDaily, readingHash } from './vaults/snapshots.js';
 import { NEUTRALITY, VAULTS_METHOD_PATH, VAULTS_METHOD_VERSION } from './vaults/method.js';
+import { licencePageVaultsHtml, scopeLineHtml, CC_BY_URL } from './vaults/licence.js';
 import { brokerPayload, calendarPayload, loansPayload, overviewPayload, snapshotsListPayload, vaultPayload, type VaultsDataCtx } from './vaults/tools.js';
 import { rateLimiter, RATE_LIMIT_PER_MIN } from './ratelimit.js';
 import { developersPage, DEVELOPERS_PATH } from './developers.js';
@@ -2181,8 +2182,8 @@ function vaultsDatasetLd() {
   return {
     '@context': 'https://schema.org', '@type': 'Dataset', '@id': SITE_URL + VAULTS_PATH + '#dataset',
     name: 'XRPL lending vault reserve readings',
-    description: 'Automated readings of XRP Ledger Single Asset Vault (XLS-65) and Lending Protocol (XLS-66) ledger entries: assets in vault and lent out per asset, first-loss cover versus the on-ledger minimum, debt limits, vault phases, and impaired or defaulted loan events. Ledger facts, not ratings, not audits, not investment advice.',
-    url: SITE_URL + VAULTS_PATH, isAccessibleForFree: true, inLanguage: 'en', license: SITE_URL + '/license',
+    description: 'Automated readings of XRP Ledger Single Asset Vault (XLS-65) and Lending Protocol (XLS-66) ledger entries: assets in vault and lent out per asset, first-loss cover versus the on-ledger minimum, debt limits, vault phases, and impaired or defaulted loan events. Readings of public XRPL data with derived fields, licensed CC BY 4.0; not ratings, not audits, not investment advice. Notice: https://thereservewatch.com/license#vaults-notice',
+    url: SITE_URL + VAULTS_PATH, isAccessibleForFree: true, inLanguage: 'en', license: CC_BY_URL,
     keywords: ['XRPL lending vault', 'XRPL lending protocol', 'XLS-66', 'single asset vault', 'XLS-65', 'RLUSD lending vault', 'first-loss capital', 'loan broker', 'impaired loans', 'defaulted loans', 'vault utilization'],
     creator: orgRef(), publisher: orgRef(),
     ...(vaultsSnap ? { dateModified: vaultsSnap.updatedAt } : {}),
@@ -2331,12 +2332,12 @@ app.get('/disclaimer', (_q, r) => { r.send(legalPage('Disclaimer', '/disclaimer'
 app.get('/terms', (_q, r) => { r.send(legalPage('Terms of use', '/terms', 'Terms for the ReserveWatch site and JSON API. Informational service, no warranty, credit when you reuse a reading.', TERMS)); });
 app.get('/contact', (_q, r) => { r.send(legalPage('Contact', '/contact', 'Contact ReserveWatch about a correction, a data question, or a press inquiry.', CONTACT)); });
 app.get('/privacy', (_q, r) => { r.send(legalPage('Privacy', '/privacy', 'ReserveWatch has no accounts or login cookies. The host keeps ordinary server logs. Analytics are off.', PRIVACY())); });
-app.get('/license', (_q, r) => { r.send(legalPage('Data license', '/license', 'Cite and reuse ReserveWatch readings with credit and a link back. No warranty. Not investment advice.', `
+app.get('/license', (_q, r) => { r.send(legalPage('Data license', '/license', 'Cite and reuse ReserveWatch readings with credit and a link back. No warranty. Not investment advice.', `${vaultsPublic() ? scopeLineHtml() : ''}
+${vaultsPublic() ? '<h2 id="reuse-note">Other readings: ReserveWatch reuse note</h2>' : '<span id="reuse-note"></span>'}
 <p>ReserveWatch's published on-ledger facts and weekly snapshots may be cited and reused if you give a visible credit and a link back to <a href="https://thereservewatch.com">https://thereservewatch.com</a>.</p>
 <p>There is no warranty. The readings are not investment advice. They are not a claim that a physical vault or an audit was verified.</p>
 <p>This is ReserveWatch's own reuse note.</p>${vaultsPublic() ? `
-<h2 id="vaults">Vault reserves</h2>
-<p>Vault reserves readings, the <a href="/developers#vaults">JSON API</a> and the daily snapshot files under <a href="${VAULTS_PATH}/snapshots">${VAULTS_PATH}/snapshots</a> follow the same terms. Each daily file also states its licence in its <code>license</code> field (CC BY 4.0, cite ReserveWatch). Cite a file by its permalink and SHA-256: <a href="/developers#cite-vaults">how to cite</a>. These are ledger facts, not a safety rating and not an audit.</p>` : ''}
+${licencePageVaultsHtml(new Date().getUTCFullYear())}` : ''}
 <p>API and MCP docs, rate limits and citation examples: <a href="/developers">/developers</a>.</p>`)); });
 app.get('/snapshots', (_q, r) => { r.send(snapshotsIndex()); });
 app.get('/snapshots/:week', (q, r) => {

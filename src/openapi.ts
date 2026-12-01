@@ -94,6 +94,9 @@ function vaultSchemas(): Record<string, unknown> {
         chain: { const: 'xrpl' }, methodology: { type: 'string' }, readingSha256: { type: ['string', 'null'] },
         network: { type: 'string', enum: ['mainnet', 'testnet', 'devnet'] }, testNetwork: { type: 'boolean' }, networkLabel: { type: 'string' },
         updatedAt: { type: ['string', 'null'] }, ledgerIndex: { type: ['integer', 'null'] }, complete: { type: 'boolean' }, disclaimer: { type: 'string' },
+        license: { const: 'CC-BY-4.0', description: 'SPDX id. Vault reserves data is licensed CC BY 4.0.' },
+        licenseUrl: { const: 'https://creativecommons.org/licenses/by/4.0/' },
+        notice: { type: 'string', description: 'No-reliance notice (information, not a condition of use).' },
       },
     },
     RwaLoan: {
@@ -121,7 +124,7 @@ export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unkno
       title: 'ReserveWatch public readings',
       version: vaults ? '1.1.0' : '1.0.0',
       summary: vaults ? 'Public ledger readings for commodity tokens and XRPL lending vault reserves.' : 'Public ledger readings for commodity tokens.',
-      description: `Machine-readable readings for commodity tokens on XRPL, Solana, and Stellar${vaults ? ', and XRPL lending vault reserves (XLS-65, XLS-66)' : ''}. ${RATE} Cite as: ReserveWatch, the reading date, and the canonical URL. ${PUBLIC_RECORD_DISCLAIMER}`,
+      description: `Machine-readable readings for commodity tokens on XRPL, Solana, and Stellar${vaults ? ', and XRPL lending vault reserves (XLS-65, XLS-66)' : ''}. ${RATE} Cite as: ReserveWatch, the reading date, and the canonical URL. ${vaults ? 'Licences per path: Vault reserves paths (/api/vaults*, /vaults/snapshots/*) and the vault MCP tools are CC BY 4.0 (CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/; notice https://thereservewatch.com/license#vaults-notice). All other paths are under the ReserveWatch reuse note (https://thereservewatch.com/license#reuse-note). ' : ''}${PUBLIC_RECORD_DISCLAIMER}`,
       license: { name: 'ReserveWatch data license', url: `${SITE_URL}/license` },
       contact: { name: 'ReserveWatch corrections and data questions', url: `${SITE_URL}/contact` },
       termsOfService: `${SITE_URL}/terms`,

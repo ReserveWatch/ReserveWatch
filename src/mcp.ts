@@ -7,6 +7,7 @@ import {
   brokerPayload, calendarPayload, citeSnapshot, loansPayload, NOT_ENABLED, snapshotPayload, snapshotsListPayload, vaultPayload,
   vaultsMeta, VAULTS_DISCLAIMER, CALENDAR_HORIZON_DAYS, type VaultsDataCtx,
 } from './vaults/tools.js';
+import { CC_BY_URL, LICENSE_SPDX, NOTICE_URL } from './vaults/licence.js';
 
 export const MCP_PROTOCOL = '2025-06-18';
 const SUPPORTED = new Set(['2025-06-18', '2025-03-26']);
@@ -29,6 +30,10 @@ export interface McpToolResult {
     data: unknown;
     canonicalUrl: string;
     disclaimer: string;
+    /** Vault tools only: SPDX licence id, licence URL, and the no-reliance notice URL. */
+    license?: string;
+    licenseUrl?: string;
+    notice?: string;
   };
   isError?: boolean;
 }
@@ -152,6 +157,14 @@ function toolResult(data: unknown, canonicalUrl: string, isError = false, discla
   };
 }
 
+/** Vault tool result: same shape, plus the CC BY 4.0 licence and the no-reliance notice link. */
+function vaultResult(data: unknown, canonicalUrl: string, isError = false): McpToolResult {
+  const base = toolResult(data, canonicalUrl, isError, VAULTS_DISCLAIMER);
+  base.content[0].text += `\nLicence: CC BY 4.0 (${CC_BY_URL}). Notice, not advice, no reliance: ${NOTICE_URL}`;
+  base.structuredContent = { ...base.structuredContent, license: LICENSE_SPDX, licenseUrl: CC_BY_URL, notice: NOTICE_URL };
+  return base;
+}
+
 function rpcResult(id: JsonRpc['id'], result: unknown) {
   return { jsonrpc: '2.0' as const, id: id ?? null, result };
 }
@@ -173,8 +186,8 @@ function callVaultTool(name: string, args: Record<string, unknown>, ctx: McpCont
   if (!c || !c.network) {
     return toolResult({ status: NOT_ENABLED, message: 'Vault reserves are not enabled on this server yet. Nothing is read or shown until the XRPL lending amendments are live on the configured network.' }, home, true, VAULTS_DISCLAIMER);
   }
-  const ok = (data: unknown, url: string) => toolResult(data, url, false, VAULTS_DISCLAIMER);
-  const bad = (data: unknown, url = home) => toolResult({ ...vaultsMeta(c), ...(data as object) }, url, true, VAULTS_DISCLAIMER);
+  const ok = (data: unknown, url: string) => vaultResult(data, url);
+  const bad = (data: unknown, url = home) => vaultResult({ ...vaultsMeta(c), ...(data as object) }, url, true);
   const str = (k: string) => (typeof args[k] === 'string' ? (args[k] as string).trim() : '');
   if (name === 'list_vaults') {
     const asset = str('asset').toUpperCase();

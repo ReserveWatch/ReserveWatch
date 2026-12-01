@@ -4,6 +4,7 @@ import { isTestNetwork, type VaultsSnapshot } from './read.js';
 import { paymentCalendar, rwaLoan, scheduledPayments, statusSlug, type VaultsNetwork } from './parse.js';
 import { DATE_RE, type DailyIndexEntry } from './snapshots.js';
 import { VAULTS_METHOD_PATH, VAULTS_METHOD_VERSION } from './method.js';
+import { attribution, licenceMeta } from './licence.js';
 
 export const VAULTS_DISCLAIMER = 'Ledger facts, not a default prediction or a safety rating. Informational only, not investment advice. Amounts in different assets are never added together. Loans carry no on-ledger collateral; first-loss cover is held by the broker.';
 export const NOT_ENABLED = 'section not enabled';
@@ -26,6 +27,7 @@ export function vaultsMeta(c: VaultsDataCtx) {
     ...(test ? { networkLabel: `Test network data (XRPL ${c.network}). Not mainnet data, and test assets have no market value.` } : {}),
     updatedAt: c.snap?.updatedAt ?? null, ledgerIndex: c.snap?.ledgerIndex ?? null, complete: c.snap?.complete ?? false,
     disclaimer: VAULTS_DISCLAIMER,
+    ...licenceMeta(),
   };
 }
 
@@ -91,13 +93,16 @@ export function snapshotPayload(c: VaultsDataCtx, siteUrl: string, date: string)
   return { ...vaultsMeta(c), date, url: snapshotUrl(siteUrl, date), sha256: entry.sha256, prevSha256: entry.prevSha256, snapshot: JSON.parse(text) as unknown };
 }
 
-/** Citation strings for one daily snapshot. */
+/** Citation strings for one daily snapshot: the memo's full and short attribution, plus BibTeX. A request, not a licence condition. */
 export function citeSnapshot(siteUrl: string, e: Pick<DailyIndexEntry, 'date' | 'sha256'>) {
   const url = snapshotUrl(siteUrl, e.date);
   const key = `reservewatch_vaults_${e.date.replace(/-/g, '')}`;
+  const a = attribution(e.date, e.sha256);
   return {
     url,
-    text: `ReserveWatch, "XRPL lending vault reserve readings, daily snapshot ${e.date}" (method ${VAULTS_METHOD_VERSION}), ${url}, SHA-256 ${e.sha256}.`,
-    bibtex: `@misc{${key},\n  author = {{ReserveWatch}},\n  title = {XRPL lending vault reserve readings, daily snapshot ${e.date}},\n  year = {${e.date.slice(0, 4)}},\n  howpublished = {\\url{${url}}},\n  note = {Method ${VAULTS_METHOD_VERSION}. SHA-256 ${e.sha256}}\n}`,
+    text: a.full,
+    short: a.short,
+    request: 'Citing the permalink and SHA-256 is a request that helps others verify the exact file. It is not an extra licence condition.',
+    bibtex: `@misc{${key},\n  author = {{ReserveWatch}},\n  title = {XRPL lending vault reserve readings, daily snapshot ${e.date}},\n  year = {${e.date.slice(0, 4)}},\n  howpublished = {\\url{${url}}},\n  note = {Method ${VAULTS_METHOD_VERSION}. SHA-256 ${e.sha256}. CC BY 4.0, https://creativecommons.org/licenses/by/4.0/}\n}`,
   };
 }
