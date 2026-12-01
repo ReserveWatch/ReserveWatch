@@ -175,7 +175,7 @@ export function classPublicPath(slug: string): string {
 }
 
 /** Short, machine-readable site summary (llms.txt). Facts only; no issuer addresses. */
-export function llmsTxt(liveFacts?: string, vaults?: { url: string; plain: string }, developers = true): string {
+export function llmsTxt(liveFacts?: string, vaults?: { url: string; plain: string }, developers = true, vaultsPrelaunch = false): string {
   const learn = [
     { href: abs('/learn/clawback-freeze-trust-lines'), title: 'Clawback, freeze and trust lines', note: 'What an issuer can and cannot do to tokens held on a trust line.' },
     ...LEARN_GUIDES.map(g => ({ href: abs(`/learn/${g.slug}`), title: g.crumb, note: g.blurb })),
@@ -234,7 +234,7 @@ News: /news (daily summaries with sources), RSS /news/feed.xml, JSON /api/news
 ${vaults ? `- [Vault reserves](${vaults.url}): on-chain reserve health for XRPL lending vaults (XLS-65 Single Asset Vault, XLS-66 Lending Protocol). Assets in vault vs lent out per asset, first-loss cover vs the on-ledger minimum, debt limits, phases, and impaired or defaulted loans. Ledger facts, not a default prediction or a safety rating. JSON: ${abs('/api/vaults')}. ${vaults.plain}
 - Vault reserves API (free, no key): ${abs('/api/vaults/v1/loans')} (rwa.xyz-aligned loan fields; collateral_asset is always null), ${abs('/api/vaults/v1/calendar')} (scheduled payments), ${abs('/api/vaults/v1/snapshots')} (daily snapshot index). Per vault: ${abs('/api/vaults/xrpl/{vaultId}')}. Per broker: ${abs('/api/vaults/xrpl/broker/{brokerId}')}. Amounts in different assets are never added together.
 - Vault reserves method and neutrality policy: ${abs('/vaults/method')}. Daily hashed snapshots: ${abs('/vaults/snapshots')}. Each file: ${abs('/vaults/snapshots/{YYYY-MM-DD}.json')}, never rewritten; its SHA-256 is in the index.
-- Vault reserves MCP tools at ${abs('/mcp')}: list_vaults, get_vault, get_broker, list_loans, get_payment_calendar, list_vault_snapshots, get_vault_snapshot. Read only.\n` : ''}- [Attestations](${abs('/attestations')}): issuer-published report dates and live proof-of-reserves feed status for tracked commodity tokens. ReserveWatch has not audited any vault.
+- Vault reserves MCP tools at ${abs('/mcp')}: list_vaults, get_vault, get_broker, list_loans, get_payment_calendar, list_vault_snapshots, get_vault_snapshot. Read only.\n` : vaultsPrelaunch ? `- [Vault reserves](${abs('/vaults')}): pre-launch status of the XRPL SingleAssetVault, LendingProtocol and LendingProtocolV1_1 amendments, with earliest activation times if the majority holds. Readings, the API, MCP tools and daily snapshots start when the amendments are enabled on mainnet. XRPL lending loans carry no on-ledger collateral: ${abs('/learn/xrpl-lending-loans-collateral')}.\n` : ''}- [Attestations](${abs('/attestations')}): issuer-published report dates and live proof-of-reserves feed status for tracked commodity tokens. ReserveWatch has not audited any vault.
 - Attestation JSON: ${abs('/api/attestations')}
 - XRPL TokenEscrow readiness JSON: ${abs('/api/escrow-readiness')} (allowTrustLineLocking for tracked XRPL commodity tokens, plus RLUSD as a reference settlement asset, not a commodity token). XLS-85 is XRP Ledger only.
 - Stellar claimable balances are on each Stellar token page and ${abs('/ledger/stellar')}. The same count and amount are on ${abs('/api/tokens?ledger=stellar')} under claimableBalances. MCP tool: get_stellar_claimable_balances.

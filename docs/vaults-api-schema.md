@@ -68,3 +68,19 @@ Canonical JSON (keys sorted at every level, entries sorted by ID), schema `reser
   - Settings change log from VaultCreate, VaultSet, LoanBrokerSet and cover transactions.
   - Daily snapshots with a SHA-256 hash chain; a deterministic hash of the current reading.
   - JSON loan fields aligned to the rwa.xyz loan schema (/api/vaults/v1/loans).
+
+## Vault object fields (already returned; documented here)
+
+These fields are on each item in `vaults` (`/api/vaults`) and on `vault` (`/api/vaults/xrpl/{vaultId}`). They were already in the JSON; this documents them. No existing field was renamed or removed.
+
+| Field | Meaning |
+|---|---|
+| `kind` | `open-ended` or `closed-ended` (VaultKind) |
+| `phase` | `No phase`, `Subscription`, `Investment`, or `Redemption`. Closed-ended phase from SubscriptionDate and RedemptionDate (XLS-65.4.4). Open-ended vaults are `No phase`. |
+| `subscriptionDate`, `redemptionDate` | ISO times on closed-ended vaults; null on open-ended vaults |
+| `private` | `true` when deposits are gated by a permissioned domain (XLS-80) |
+
+## Snapshot signatures (additive)
+
+Daily snapshot files may also be published with a detached Ed25519 signature at the same URL with `.sig` appended, over the exact file bytes. The SHA-256 hash chain is unchanged. When a signature exists, `/api/vaults/v1/snapshots` includes an additive `signatureUrl` on that entry. Commodity weekly snapshots have the same pattern at `/snapshots/YYYY-MM-DD.json` and `/snapshots/YYYY-MM-DD.json.sig`. The public key is at `/.well-known/reservewatch-snapshot-key`.
+

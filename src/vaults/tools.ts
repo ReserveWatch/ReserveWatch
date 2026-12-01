@@ -16,6 +16,8 @@ export interface VaultsDataCtx {
   readingSha: string | null;
   daily: DailyIndexEntry[];
   readDaily: (date: string) => string | null;
+  /** Optional: detached signature bytes for a daily file, when one has been published. */
+  readDailySig?: (date: string) => string | null;
   nowIso: string;
 }
 
@@ -81,7 +83,11 @@ export function snapshotsListPayload(c: VaultsDataCtx, siteUrl: string) {
   return {
     ...vaultsMeta(c),
     note: 'One canonical JSON file per UTC day from a complete reading, never rewritten. sha256 is over the exact bytes served; prevSha256 links each file to the day before.',
-    snapshots: [...c.daily].reverse().map(e => ({ ...e, url: snapshotUrl(siteUrl, e.date) })),
+    snapshots: [...c.daily].reverse().map(e => {
+      const url = snapshotUrl(siteUrl, e.date);
+      const signed = !!c.readDailySig?.(e.date);
+      return { ...e, url, ...(signed ? { signatureUrl: url + '.sig' } : {}) };
+    }),
   };
 }
 

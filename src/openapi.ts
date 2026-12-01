@@ -15,7 +15,7 @@ const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 const HEX64 = { type: 'string', pattern: '^[0-9A-Fa-f]{64}$' };
 
 export interface OpenApiOptions {
-  /** VAULTS_NETWORK. Vault paths are described only when the section is enabled. */
+  /** VAULTS_NETWORK. Vault paths are always described; they document 404 until the section is enabled. */
   vaults?: VaultsNetwork | null;
 }
 
@@ -23,24 +23,26 @@ const RATE = RATE_LIMIT_PER_MIN > 0
   ? `Free, no API key. Fair use: ${RATE_LIMIT_PER_MIN} requests per minute per IP across /api/* and /mcp; over that the API answers 429 with Retry-After. RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset headers are sent on every response. Please cache: readings refresh every few minutes.`
   : 'Free, no API key. Fair use: please cache; readings refresh every few minutes.';
 
-function vaultPaths(network: VaultsNetwork): Record<string, unknown> {
-  const test = network !== 'mainnet';
+function vaultPaths(network: VaultsNetwork | null): Record<string, unknown> {
+  const pending = !network;
+  const test = !!network && network !== 'mainnet';
   const tag = ['Vault reserves'];
-  const note = test ? ` This server reads XRPL ${network}: test-network data, labeled testNetwork: true, with no market value.` : '';
+  const pendingNote = ' These paths return 404 until the XRPL lending amendments are enabled and VAULTS_NETWORK is set; see /vaults for amendment status.';
+  const note = pending ? pendingNote : (test ? ` This server reads XRPL ${network}: test-network data, labeled testNetwork: true, with no market value.` : '');
   const meta = (extra: Record<string, unknown>, description: string) => json({ allOf: [ref('VaultsMeta'), { type: 'object', additionalProperties: true, properties: extra }] }, description);
   return {
     '/api/vaults': {
       get: {
         operationId: 'listVaultReserves', tags: tag, summary: 'All XRPL lending vault readings',
         description: `Vaults (XLS-65), loan brokers and loans (XLS-66), amendment status and recent credit events.${note} ${VAULTS_DISCLAIMER}`,
-        responses: { '200': meta({ amendments: { type: 'array', items: { type: 'object', additionalProperties: true } }, vaults: { type: 'array', items: { type: 'object', additionalProperties: true } }, brokers: { type: 'array', items: { type: 'object', additionalProperties: true } }, loans: { type: 'array', items: { type: 'object', additionalProperties: true } }, events: { type: 'array', items: { type: 'object', additionalProperties: true } } }, 'Current reading.') },
+        responses: { '200': meta({ amendments: { type: 'array', items: { type: 'object', additionalProperties: true } }, vaults: { type: 'array', items: ref('Vault') }, brokers: { type: 'array', items: { type: 'object', additionalProperties: true } }, loans: { type: 'array', items: { type: 'object', additionalProperties: true } }, events: { type: 'array', items: { type: 'object', additionalProperties: true } } }, 'Current reading.'), ...(pending ? { '404': err('Vault reserves are not enabled on this server yet.') } : {}) },
       },
     },
     '/api/vaults/xrpl/{vaultId}': {
       get: {
         operationId: 'getVault', tags: tag, summary: 'One vault with its brokers and loans',
         parameters: [{ name: 'vaultId', in: 'path', required: true, schema: HEX64 }],
-        responses: { '200': meta({ vault: { type: 'object', additionalProperties: true }, brokers: { type: 'array', items: { type: 'object', additionalProperties: true } }, loans: { type: 'array', items: { type: 'object', additionalProperties: true } }, loansRwa: { type: 'array', items: ref('RwaLoan') } }, 'One vault.'), '404': err('Unknown vault id.') },
+        responses: { '200': meta({ vault: ref('Vault'), brokers: { type: 'array', items: { type: 'object', additionalProperties: true } }, loans: { type: 'array', items: { type: 'object', additionalProperties: true } }, loansRwa: { type: 'array', items: ref('RwaLoan') } }, 'One vault.'), '404': err(pending ? 'Vault reserves are not enabled, or unknown vault id.' : 'Unknown vault id.') },
       },
     },
     '/api/vaults/xrpl/broker/{brokerId}': {
@@ -58,29 +60,37 @@ function vaultPaths(network: VaultsNetwork): Record<string, unknown> {
           { name: 'broker', in: 'query', required: false, schema: HEX64, description: 'Only loans of this LoanBroker.' },
           { name: 'status', in: 'query', required: false, schema: { type: 'string', enum: ['active', 'late', 'pastgrace', 'impaired', 'defaulted', 'repaid'] } },
         ],
-        responses: { '200': meta({ schema: { type: 'string' }, loans: { type: 'array', items: ref('RwaLoan') } }, 'Loans.') },
+        responses: { '200': meta({ schema: { type: 'string' }, loans: { type: 'array', items: ref('RwaLoan') } }, 'Loans.'), ...(pending ? { '404': err('Vault reserves are not enabled on this server yet.') } : {}) },
       },
     },
     '/api/vaults/v1/calendar': {
       get: {
         operationId: 'paymentCalendar', tags: tag, summary: `Scheduled loan payments, next ${CALENDAR_HORIZON_DAYS} days`,
         description: 'From NextPaymentDueDate + PaymentInterval × n while payments remain. A schedule, not a prediction that payments will be made. Buckets are per asset; different assets are never added together.',
-        responses: { '200': meta({ generatedAt: { type: 'string' }, horizonDays: { type: 'integer' }, note: { type: 'string' }, buckets: { type: 'array', items: { type: 'object', additionalProperties: true } }, payments: { type: 'array', items: { type: 'object', additionalProperties: true } } }, 'Payment calendar.') },
+        responses: { '200': meta({ generatedAt: { type: 'string' }, horizonDays: { type: 'integer' }, note: { type: 'string' }, buckets: { type: 'array', items: { type: 'object', additionalProperties: true } }, payments: { type: 'array', items: { type: 'object', additionalProperties: true } } }, 'Payment calendar.'), ...(pending ? { '404': err('Vault reserves are not enabled on this server yet.') } : {}) },
       },
     },
     '/api/vaults/v1/snapshots': {
       get: {
         operationId: 'listVaultSnapshots', tags: tag, summary: 'Index of daily hashed snapshots',
         description: 'Each entry has the permalink, the SHA-256 of the exact bytes served, and the previous day\'s SHA-256 (a hash chain).',
-        responses: { '200': meta({ snapshots: { type: 'array', items: ref('DailySnapshotEntry') } }, 'Snapshot index, newest first.') },
+        responses: { '200': meta({ snapshots: { type: 'array', items: ref('DailySnapshotEntry') } }, 'Snapshot index, newest first.'), ...(pending ? { '404': err('Vault reserves are not enabled on this server yet.') } : {}) },
       },
     },
     '/vaults/snapshots/{date}.json': {
       get: {
         operationId: 'getVaultSnapshot', tags: tag, summary: 'One daily snapshot file (immutable)',
-        description: 'Canonical JSON, never rewritten. The X-Content-SHA256 header repeats the hash. Check with: curl -s URL | sha256sum',
+        description: 'Canonical JSON, never rewritten. The X-Content-SHA256 header repeats the hash. Check with: curl -s URL | sha256sum. A detached Ed25519 signature, when published, is at the same URL with .sig appended.',
         parameters: [{ name: 'date', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }],
-        responses: { '200': json({ type: 'object', additionalProperties: true }, 'Snapshot file.'), '404': err('No snapshot for that date.') },
+        responses: { '200': json({ type: 'object', additionalProperties: true }, 'Snapshot file.'), '404': err(pending ? 'Vault reserves are not enabled, or no snapshot for that date.' : 'No snapshot for that date.') },
+      },
+    },
+    '/vaults/snapshots/{date}.json.sig': {
+      get: {
+        operationId: 'getVaultSnapshotSignature', tags: tag, summary: 'Detached Ed25519 signature of one daily snapshot',
+        description: 'One line of standard Base64 of the 64 raw Ed25519 signature bytes, over the exact snapshot file bytes. Public key: /.well-known/reservewatch-snapshot-key.',
+        parameters: [{ name: 'date', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }],
+        responses: { '200': { description: 'Detached signature (text/plain).' }, '404': err('No signature for that date.') },
       },
     },
   };
@@ -88,6 +98,20 @@ function vaultPaths(network: VaultsNetwork): Record<string, unknown> {
 
 function vaultSchemas(): Record<string, unknown> {
   return {
+    Vault: {
+      type: 'object', additionalProperties: true,
+      properties: {
+        id: HEX64, account: { type: 'string' }, owner: { type: 'string' },
+        asset: { type: 'object', additionalProperties: true },
+        assetsTotal: { type: ['number', 'null'] }, assetsAvailable: { type: ['number', 'null'] },
+        deployed: { type: ['number', 'null'] }, utilizationPct: { type: ['number', 'null'] },
+        assetsMaximum: { type: ['number', 'null'] },
+        kind: { type: 'string', enum: ['open-ended', 'closed-ended'] },
+        phase: { type: 'string', enum: ['No phase', 'Subscription', 'Investment', 'Redemption'], description: 'Closed-ended phase from SubscriptionDate and RedemptionDate (XLS-65.4.4). Open-ended vaults are "No phase".' },
+        subscriptionDate: { type: ['string', 'null'] }, redemptionDate: { type: ['string', 'null'] },
+        private: { type: 'boolean', description: 'True when deposits are gated by a permissioned domain (XLS-80). Additive documentation of a field the API already returns.' },
+      },
+    },
     VaultsMeta: {
       type: 'object', required: ['chain', 'network', 'testNetwork', 'disclaimer'],
       properties: {
@@ -111,29 +135,48 @@ function vaultSchemas(): Record<string, unknown> {
     },
     DailySnapshotEntry: {
       type: 'object', required: ['date', 'sha256', 'url'],
-      properties: { date: { type: 'string' }, sha256: { type: 'string' }, prevSha256: { type: ['string', 'null'] }, ledgerIndex: { type: ['integer', 'null'] }, bytes: { type: 'integer' }, url: { type: 'string' } },
+      properties: { date: { type: 'string' }, sha256: { type: 'string' }, prevSha256: { type: ['string', 'null'] }, ledgerIndex: { type: ['integer', 'null'] }, bytes: { type: 'integer' }, url: { type: 'string' }, signatureUrl: { type: 'string', description: 'URL of the detached Ed25519 .sig, when a signature has been published. Additive.' } },
     },
   };
 }
 
 export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unknown> {
   const vaults = opts.vaults ?? null;
+  const pendingVaults = !vaults;
   return {
     openapi: '3.1.0',
     info: {
       title: 'ReserveWatch public readings',
-      version: vaults ? '1.1.0' : '1.0.0',
-      summary: vaults ? 'Public ledger readings for commodity tokens and XRPL lending vault reserves.' : 'Public ledger readings for commodity tokens.',
-      description: `Machine-readable readings for commodity tokens on XRPL, Solana, and Stellar${vaults ? ', and XRPL lending vault reserves (XLS-65, XLS-66)' : ''}. ${RATE} Cite as: ReserveWatch, the reading date, and the canonical URL. ${vaults ? 'Licences per path: Vault reserves paths (/api/vaults*, /vaults/snapshots/*) and the vault MCP tools are CC BY 4.0 (CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/; notice https://thereservewatch.com/license#vaults-notice). All other paths are under the ReserveWatch reuse note (https://thereservewatch.com/license#reuse-note). ' : ''}${PUBLIC_RECORD_DISCLAIMER}`,
+      version: vaults ? '1.1.0' : '1.0.1',
+      summary: vaults ? 'Public ledger readings for commodity tokens and XRPL lending vault reserves.' : 'Public ledger readings for commodity tokens, plus forthcoming XRPL vault-reserve paths.',
+      description: `Machine-readable readings for commodity tokens on XRPL, Solana, and Stellar${vaults ? ', and XRPL lending vault reserves (XLS-65, XLS-66)' : pendingVaults ? '. Vault reserves paths are documented and return 404 until the XRPL lending amendments are enabled (see /vaults)' : ''}. ${RATE} Cite as: ReserveWatch, the reading date, and the canonical URL. ${'Licences per path: Vault reserves paths (/api/vaults*, /vaults/snapshots/*) and the vault MCP tools are CC BY 4.0 (CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/; notice https://thereservewatch.com/license#vaults-notice) when those paths are served. All other paths are under the ReserveWatch reuse note (https://thereservewatch.com/license#reuse-note). '}${PUBLIC_RECORD_DISCLAIMER}`,
       license: { name: 'ReserveWatch data license', url: `${SITE_URL}/license` },
       contact: { name: 'ReserveWatch corrections and data questions', url: `${SITE_URL}/contact` },
       termsOfService: `${SITE_URL}/terms`,
     },
     externalDocs: { description: 'API and MCP docs with examples', url: `${SITE_URL}/developers` },
     servers: [{ url: SITE_URL }],
-    ...(vaults ? { components: { schemas: vaultSchemas() } } : {}),
+    components: { schemas: vaultSchemas() },
     paths: {
-      ...(vaults ? vaultPaths(vaults) : {}),
+      ...vaultPaths(vaults),
+      '/snapshots/{week}.json': {
+        get: {
+          operationId: 'getWeeklySnapshot',
+          summary: 'One weekly commodity-token snapshot (canonical JSON)',
+          description: 'Frozen weekly copy of XRPL commodity-token readings. Canonical JSON (sorted keys). A detached Ed25519 signature, when published, is at the same URL with .sig appended. Public key: /.well-known/reservewatch-snapshot-key.',
+          parameters: [{ name: 'week', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }],
+          responses: { '200': json({ type: 'object', additionalProperties: true }, 'Weekly snapshot.'), '404': err('No weekly snapshot for that date.') },
+        },
+      },
+      '/snapshots/{week}.json.sig': {
+        get: {
+          operationId: 'getWeeklySnapshotSignature',
+          summary: 'Detached Ed25519 signature of one weekly snapshot',
+          description: 'One line of standard Base64 of the 64 raw Ed25519 signature bytes, over the exact weekly snapshot JSON bytes.',
+          parameters: [{ name: 'week', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }],
+          responses: { '200': { description: 'Detached signature (text/plain).' }, '404': err('No signature for that week.') },
+        },
+      },
       '/api/tokens': {
         get: {
           operationId: 'listTokens',

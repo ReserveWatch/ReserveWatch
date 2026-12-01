@@ -2,15 +2,17 @@
 
 Section: **Vault reserves** — "On-chain reserve health for XRPL lending vaults." Routes `/vaults` (XRPL default tab), `/vaults/xrpl/<vaultId>`, `/vaults/xrpl/broker/<brokerId>`, planned chains `/vaults/stellar` etc. ("Not measured yet", noindex). JSON `/api/vaults`, `/api/vaults/xrpl/<vaultId>`, `/api/vaults/xrpl/broker/<brokerId>` (JSON is always noindex). Chain adapters: `src/vaults/adapter.ts`; see chain-rollout-plan.md.
 
-Feature flag: `VAULTS_NETWORK` (unset = off; `devnet` / `testnet` = noindex preview; `mainnet` = public).
+Feature flag: `VAULTS_NETWORK` (unset = public pre-launch status page at `/vaults`; `devnet` / `testnet` = noindex preview of the live section; `mainnet` = public live section, which replaces the status page).
 
-| `VAULTS_NETWORK` | Routes | Nav + homepage tile | Sitemap / llms / token-page links / methodology section | Indexing |
-|---|---|---|---|---|
-| unset (default after merge) | 404 | hidden | none | n/a |
-| `devnet` / `testnet` | live, "Test network preview" banner | hidden (only with `VAULTS_PREVIEW_CHROME=1`, local demos) | none (methodology section only with preview chrome) | `noindex,follow` + `X-Robots-Tag: noindex` |
-| `mainnet` | live | shown | added (additive only) | indexable |
+| `VAULTS_NETWORK` | `/vaults` | Other vault routes and `/api/vaults*` | Nav + homepage tile | Sitemap / llms / methodology | Indexing |
+|---|---|---|---|---|---|
+| unset (default) | Pre-launch status page (amendment majority, earliest activation times, what will be published) | 404 (MCP vault tools return "section not enabled") | Status tile and "Vault reserves" nav link | `/vaults` only (status page); `/developers` listed; a short methodology pointer | `/vaults` is indexable |
+| `devnet` / `testnet` | Live section, "Test network preview" banner | live | hidden (only with `VAULTS_PREVIEW_CHROME=1`, local demos) | none (methodology section only with preview chrome) | `noindex,follow` + `X-Robots-Tag: noindex` |
+| `mainnet` | Live section (replaces the status page) | live | shown | added (additive only): method, snapshots, detail pages | indexable |
 
-Before activation, `mainnet` mode is safe to turn on: the page shows "Not yet active on mainnet" (from the `feature` RPC), never $0, and the reader only moves its ledger cursor forward so nothing created at activation is missed.
+The pre-launch page reads mainnet amendment status from public rippled `feature` (cached, with a static last-known fallback) and shows as-of times. Earliest activation times hold only if the majority holds. One lost vote resets the 14-day clock.
+
+Before activation, `mainnet` mode is also safe to turn on: the live page shows "Not yet active on mainnet" (from the `feature` RPC), never $0, and the reader only moves its ledger cursor forward so nothing created at activation is missed. Setting `VAULTS_NETWORK=mainnet` is what replaces the status page with the live section. The watch routine still uses that step.
 
 ## Earliest dates (not guaranteed)
 - SingleAssetVault (XLS-65): no earlier than **Wed Dec 9, 2026 ~2:38 PM ET**.
@@ -39,7 +41,13 @@ Before activation, `mainnet` mode is safe to turn on: the page shows "Not yet ac
 9. **Report** the live URLs to Business Ideas.
 
 ## Rollback
-`flyctl secrets unset VAULTS_NETWORK -a reservewatch` — routes 404 again, nav/tile/sitemap entries disappear. No other state changes.
+`flyctl secrets unset VAULTS_NETWORK -a reservewatch` — the live section, API, MCP vault tools, method page and daily snapshots go away; `/vaults` returns to the public pre-launch status page (indexable, in the sitemap and nav). No other state changes. This is no longer a 404.
+
+## Pre-launch status page (this change)
+- `/vaults` is public and indexable while `VAULTS_NETWORK` is unset. It is the page people should find before Dec 9–11.
+- `/learn/xrpl-lending-loans-collateral` explains, from XLS-66 and XLS-66.4.2, that XRPL lending loans have no on-ledger collateral and that LendingProtocolV1_1 requires a closed-ended vault for new brokers.
+- The watch routine is unchanged: after the amendments are enabled on-ledger, set `VAULTS_NETWORK=mainnet`, deploy (preserving `src/content/snapshots.ts`), smoke-test, and submit `/vaults` to IndexNow and the sitemap. The live section then replaces the status page at the same URL.
+- Do not set `VAULTS_NETWORK=mainnet` before activation unless you intend to show the live "Not yet active on mainnet" overview (optional pre-activation arm, step 2) instead of the status page.
 
 ## Env reference
 - `VAULTS_NETWORK` = `mainnet` | `testnet` | `devnet`
@@ -48,6 +56,7 @@ Before activation, `mainnet` mode is safe to turn on: the page shows "Not yet ac
 - `VAULTS_DISCOVERY` = `ledgers` (mainnet default: follow new ledgers) | `scan` (test networks: whole-state ledger_data, resumable)
 - `VAULTS_LEDGERS_PER_RUN` (default 400), `VAULTS_SCAN_MAX_PAGES` (default 3000), `VAULTS_START_LEDGER`, `VAULTS_REFRESH_SEC` (default 900)
 - `LICENSOR_NAME` (optional; unset at launch = "© <year> ReserveWatch"; set once an LLC exists)
+- `SNAPSHOT_SIGNING_KEY` (optional PKCS8 PEM of the Ed25519 private key that signs weekly commodity snapshot JSON and vault daily snapshot files). Adds a secret; does not change `REFRESH_TOKEN`, `SAME_AS_URLS`, or `CONTACT_EMAIL`. The public key is at `/.well-known/reservewatch-snapshot-key`.
 - `VAULTS_PREVIEW_CHROME=1` local demo only: show nav + tile on a test network. Never set in production.
 
 ## Known limits (Phase 1)

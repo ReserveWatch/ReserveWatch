@@ -200,24 +200,39 @@ test('sitemap and llms are additive and unchanged without vault input', () => {
   assert.match(llmsTxt('x', { url: 'https://thereservewatch.com/vaults', plain: 'p' }), /Vault reserves/);
 });
 
-test('server: with VAULTS_NETWORK unset the section is invisible', { skip: !!process.env.VAULTS_NETWORK }, async () => {
+test('server: with VAULTS_NETWORK unset, /vaults is the public status page; live vault routes stay 404', { skip: !!process.env.VAULTS_NETWORK }, async () => {
   const server = http.createServer(app);
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
   const port = (server.address() as AddressInfo).port;
   try {
     const res = await fetch(`http://127.0.0.1:${port}/vaults`);
-    assert.equal(res.status, 404);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-robots-tag'), null);
+    const html = await res.text();
+    assert.match(html, /SingleAssetVault/);
+    assert.match(html, /LendingProtocolV1_1/);
+    assert.match(html, /if the majority holds/);
+    assert.match(html, /CC BY 4\.0/);
+    assert.match(html, /\/learn\/xrpl-lending-loans-collateral/);
+    assert.equal(/Peak Academic|OnchainAccord/i.test(html), false);
     const api = await fetch(`http://127.0.0.1:${port}/api/vaults`);
     assert.equal(api.status, 404);
     for (const p of ['/vaults/method', '/vaults/snapshots', '/vaults/snapshots/2026-12-01.json', '/api/vaults/v1/loans', '/api/vaults/v1/calendar']) {
       assert.equal((await fetch(`http://127.0.0.1:${port}${p}`)).status, 404, p);
     }
     const home = await (await fetch(`http://127.0.0.1:${port}/`)).text();
-    assert.equal(home.includes('Vault reserves'), false);
+    assert.match(home, /Vault reserves/);
     const sm = await (await fetch(`http://127.0.0.1:${port}/sitemap.xml`)).text();
-    assert.equal(sm.includes('/vaults'), false);
+    assert.match(sm, /\/vaults<\/loc>/);
+    assert.equal(sm.includes('/vaults/method'), false);
     const meth = await (await fetch(`http://127.0.0.1:${port}/methodology`)).text();
-    assert.equal(meth.includes('id="vaults"'), false);
+    assert.match(meth, /id="vaults"/);
+    const learn = await fetch(`http://127.0.0.1:${port}/learn/xrpl-lending-loans-collateral`);
+    assert.equal(learn.status, 200);
+    const learnHtml = await learn.text();
+    assert.match(learnHtml, /no on-ledger collateral/i);
+    assert.match(learnHtml, /LendingProtocolV1_1/);
+    assert.equal(/Peak Academic|OnchainAccord|xrpldashboard|TrueSource/i.test(learnHtml), false);
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }

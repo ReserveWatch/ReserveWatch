@@ -205,7 +205,50 @@ const GLOSSARY_GUIDE: LearnGuide = {
 };
 
 /** New pillar guides served from this module, in hub order. */
-export const LEARN_GUIDES: LearnGuide[] = [PEG_VS_SPOT, UNVERIFIED, GLOSSARY_GUIDE];
+
+// ---------- 4. XRPL lending loans and collateral ----------
+const XRPL_LENDING_LOANS: LearnGuide = {
+  slug: 'xrpl-lending-loans-collateral',
+  title: 'XRPL loans have no on-ledger collateral · ReserveWatch',
+  h1: 'XRPL lending loans have no on-ledger collateral',
+  crumb: 'XRPL lending loans',
+  description: 'XLS-66 lending loans carry no on-ledger collateral. They rely on first-loss cover and broker terms. V1.1 closed-ended vault rules, sourced. Not advice.',
+  blurb: 'Why XRPL lending loans are uncollateralized on the ledger, and what V1.1 changes for new brokers.',
+  datePublished: '2026-12-01', dateModified: '2026-12-01',
+  body: () => `<p class="notice"><b>Short version:</b> On the XRP Ledger, a lending-protocol loan is an uncollateralized, fixed-term loan. Nothing is posted on the ledger as collateral for the loan. Credit assessment and any off-ledger security sit in the broker's underwriting and in the broker's terms with the borrower, which ReserveWatch cannot read. First-loss cover is optional capital the broker may deposit; it is not loan collateral. This page describes the public specifications. It is not investment advice, not an audit, and not a claim that any vault or reserve was verified.</p>
+<p class="muted">Sources read 1 December 2026: <a href="https://xls.xrpl.org/xls/XLS-0066-lending-protocol.html">XLS-66 Lending Protocol</a>, <a href="https://xrpl.org/docs/concepts/tokens/lending-protocol">xrpl.org, Lending Protocol</a>, and <a href="https://xls.xrpl.org/xls/XLS-0066-lending-protocol/66.4-lending-protocol-v1_1/66.4.2-closed-ended-loan-gates.html">XLS-66.4.2 closed-ended loan gates (LendingProtocolV1_1)</a>. Vault phases come from <a href="https://xls.xrpl.org/xls/XLS-0065-single-asset-vault.html">XLS-65</a>.</p>
+
+<h2>1. What an XLS-66 loan is</h2>
+<p>XLS-66 adds two ledger entries, <code>LoanBroker</code> and <code>Loan</code>, on top of a Single Asset Vault (XLS-65). Depositors put one asset into the vault. The loan broker may then originate a fixed-term, interest-accruing loan by transferring principal from the vault to a borrower. The specification's own words call these <b>on-chain uncollateralized</b> loans. The current design intentionally omits automated on-ledger collateral and liquidation, and relies on off-chain underwriting to assess the borrower.</p>
+<p>There is no collateral asset field on the Loan entry. If ReserveWatch later publishes loan records, <code>collateral_asset</code> is always <code>null</code> for that reason. An absent collateral field is not a zero of collateral; there is no on-ledger collateral to measure.</p>
+
+<h2>2. First-loss cover is not collateral</h2>
+<p>The broker may optionally deposit first-loss capital into the loan broker (CoverAvailable), in the same asset as the vault. Three on-ledger parameters describe it:</p>
+<ul>
+<li><b>CoverAvailable</b> — the amount of cover the broker has deposited.</li>
+<li><b>CoverRateMinimum</b> — the share of outstanding debt that cover is supposed to meet.</li>
+<li><b>CoverRateLiquidation</b> — the maximum share of the minimum required cover that can be moved into the vault if a loan is defaulted.</li>
+</ul>
+<p>If available cover falls below the minimum, the specification says the broker cannot originate new loans and cannot take fees directly; fees go to cover instead. On a default, cover can absorb part of the loss before depositors absorb the rest. Cover can be zero. It is held by the broker, not posted against a named loan as collateral, and it does not make a loan collateralized on the ledger.</p>
+<p>Anything agreed off the ledger — a security interest, a guarantee, a contract between broker and borrower — is outside what the ledger, and ReserveWatch, can read.</p>
+
+<h2>3. LendingProtocolV1_1: closed-ended vaults for new brokers</h2>
+<p>Closed-ended vaults move through three phases from on-ledger dates (XLS-65): <b>Subscription</b> (deposits open, until SubscriptionDate), <b>Investment</b> (no deposits or withdrawals), and <b>Redemption</b> (withdrawals open, from RedemptionDate). Open-ended vaults have no phases.</p>
+<p>Under <code>LendingProtocolV1_1</code>, a <b>new</b> loan broker can be created only against a closed-ended vault. Creating one against an open-ended vault fails (<code>tecNO_PERMISSION</code>). A broker that already exists on an open-ended vault can still be updated. This rule applies when a broker is created, not when an existing broker is changed.</p>
+<p>On a closed-ended vault, a new loan may be originated only during the Investment phase, and only if the final scheduled payment plus a 60-second buffer falls before the vault's RedemptionDate. The buffer is a floor on the scheduled dates, not a promise that the borrower will pay on time. Repayment, loan management and loan deletion remain allowed in every phase, so late funds can still return to the vault after redemption opens.</p>
+<p>Those V1_1 rules take effect when the <code>LendingProtocolV1_1</code> amendment is enabled on the network. The parent Lending Protocol, without V1_1, does not apply the closed-ended broker and origination gates. Amendment status: <a href="/vaults">/vaults</a>.</p>
+
+<h2>4. What this is not</h2>
+<p>This page is a reading of the public specifications. It is not a review of any broker, vault, or borrower. It is not a claim that first-loss cover will be deposited, or that it will be enough. It is not investment, legal, or credit advice, and it is not a vault or reserve verification.</p>
+<p class="muted" style="margin-top:24px">Related: <a href="/vaults">Vault reserves amendment status</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+  faq: () => [
+    { q: 'Do XRPL lending loans have on-ledger collateral?', a: 'No. XLS-66 lending loans are uncollateralized on the ledger. There is no collateral asset on the Loan entry. Credit assessment and any off-ledger security sit in the broker\'s underwriting and terms, which are not on the ledger.' },
+    { q: 'Is first-loss cover the same as collateral?', a: 'No. First-loss cover is optional capital a loan broker may deposit. On a default, some of that cover can be moved into the vault to absorb part of the loss. It is held by the broker, it can be zero, and it is not collateral posted against a loan.' },
+    { q: 'What does LendingProtocolV1_1 change for new brokers?', a: 'After LendingProtocolV1_1 is enabled, a new loan broker can be created only against a closed-ended vault. Existing brokers on an open-ended vault can still be updated. New loans on a closed-ended vault may be originated only during the Investment phase, and only if the final scheduled payment plus a 60-second buffer falls before RedemptionDate. Repayment and loan management stay available in every phase.' },
+  ],
+};
+
+export const LEARN_GUIDES: LearnGuide[] = [PEG_VS_SPOT, UNVERIFIED, GLOSSARY_GUIDE, XRPL_LENDING_LOANS];
 
 /** FAQ for the clawback pillar (body lives in server.ts). Wording matches that page; no live token lists. */
 export const CLAWBACK_FAQ: { q: string; a: string }[] = [

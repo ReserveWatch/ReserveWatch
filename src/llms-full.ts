@@ -307,12 +307,15 @@ Index: ${abs('/briefs')}`;
 function apiSection(vaultsPublic = false): string {
   const spec = openApiDocument({ vaults: vaultsPublic ? 'mainnet' : null });
   const paths = spec.paths as Record<string, { get?: { summary?: string } }>;
-  const listed = Object.entries(paths).map(([path, ops]) => `- GET ${abs(path)} — ${ops.get?.summary ?? 'Public reading'}`);
+  const listed = Object.entries(paths)
+    .filter(([path]) => vaultsPublic || !path.includes('vaults'))
+    .map(([path, ops]) => `- GET ${abs(path)} — ${ops.get?.summary ?? 'Public reading'}`);
+  const pending = vaultsPublic ? '' : `\n- Vault reserves paths are documented in ${abs('/openapi.json')} and ${abs('/developers')} and return 404 until the XRPL lending amendments are enabled. Status: ${abs('/vaults')}.`;
   return `## API, OpenAPI, and MCP
 
 The JSON API is free to cite. Attribute "${SITE_NAME}" and link the URL. Do not describe a reading as an audit, proof of reserves, a credit rating, or investment advice. Ledger volumes are not added together.
 
-${listed.join('\n')}
+${listed.join('\n')}${pending}
 - GET ${abs('/api/tokens?ledger=solana')} — Solana readings
 - GET ${abs('/api/tokens?ledger=stellar')} — Stellar readings, including claimableBalances
 - GET ${abs('/api/tokens?ledger=all')} — XRPL, Solana, and Stellar, each with its own marketActivity

@@ -37,12 +37,16 @@ import { isTestNetwork, vaultsConfig, type VaultsSnapshot } from './vaults/read.
 import { PLANNED_CHAINS, xrplAdapter } from './vaults/adapter.js';
 import { brokerDetailPage, brokerPath, chainTabs, homeTile, plannedChainPage, methodNote, overviewPage, parseOverviewQuery, snapshotsIndexPage, vaultsMethodPage, tokenVaultLine, vaultDetailPage, vaultPath, vaultsPlain, VAULT_FAQ, VAULTS_PATH, OVERVIEW_DESCRIPTION, OVERVIEW_H1, type Rendered, type VaultsCtx } from './vaults/pages.js';
 import { type AssetRef } from './vaults/parse.js';
-import { DATE_RE, listDaily, publishDaily, readDaily, readingHash } from './vaults/snapshots.js';
+import { DATE_RE, listDaily, publishDaily, readDaily, readDailySig, readingHash, signMissingDaily } from './vaults/snapshots.js';
 import { NEUTRALITY, VAULTS_METHOD_PATH, VAULTS_METHOD_VERSION } from './vaults/method.js';
 import { licencePageVaultsHtml, scopeLineHtml, CC_BY_URL } from './vaults/licence.js';
 import { brokerPayload, calendarPayload, loansPayload, overviewPayload, snapshotsListPayload, vaultPayload, type VaultsDataCtx } from './vaults/tools.js';
 import { rateLimiter, RATE_LIMIT_PER_MIN } from './ratelimit.js';
 import { developersPage, DEVELOPERS_PATH } from './developers.js';
+import { amendmentsForPage, refreshAmendments, cachedAmendments } from './vaults/amendments.js';
+import { statusHomeTile, vaultsStatusPage, STATUS_FAQ, LEARN_LOANS_PATH } from './vaults/status.js';
+import { SNAPSHOT_KEY_PATH, snapshotPublicKeyDocument, signingKeyFromEnv } from './signing.js';
+import { weeklySnapshotOf, weeklySnapshotSha256, weeklySnapshotSig, weeklySnapshotText } from './weekly-snapshots.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
@@ -81,6 +85,8 @@ let vaultsSha: string | null = vaultsSnap ? readingHash(vaultsSnap) : null;
 const vaultsPublic = () => VAULTS.network === 'mainnet';
 /** Nav and homepage tile also show in a local test-network demo with VAULTS_PREVIEW_CHROME=1. */
 const vaultsChrome = () => vaultsPublic() || (!!VAULTS.network && VAULTS.previewChrome);
+/** Nav and footer: the pre-launch status page is public while the section is off; test networks stay hidden. */
+const vaultsNav = () => vaultsChrome() || !VAULTS.network;
 async function refreshVaults() {
   if (!VAULTS.network || vaultsBusy) return;
   vaultsBusy = true;
@@ -347,9 +353,9 @@ ${o.refresh ? '<script>setTimeout(function(){location.reload()},60000)</script>'
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">${PLAUSIBLE_DOMAIN ? `<script defer data-domain="${esc(PLAUSIBLE_DOMAIN)}" src="https://plausible.io/js/script.js"></script>` : ''}<style>${CSS}</style></head><body>
 <a class="skip" href="#content">Skip to content</a>
-<header><div class="wrap"><a href="/" class="brand"><img src="/logo.png" alt="ReserveWatch: On-chain reserve health for tokenized assets" width="441" height="96"></a><nav aria-label="Primary"><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a>${vaultsChrome() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/faq">FAQ</a><a href="/about">About</a></nav></div></header>
+<header><div class="wrap"><a href="/" class="brand"><img src="/logo.png" alt="ReserveWatch: On-chain reserve health for tokenized assets" width="441" height="96"></a><nav aria-label="Primary"><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/faq">FAQ</a><a href="/about">About</a></nav></div></header>
 <main id="content">${o.body}</main>
-<footer><div class="wrap"><nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a>${vaultsChrome() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/developers">API and MCP</a></nav>
+<footer><div class="wrap"><nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/developers">API and MCP</a></nav>
 <p>Public XRPL, Solana and Stellar readings, plus a spot price for gold, silver, platinum, and palladium. Not investment advice and not proof of reserves. RLUSD and USDV are valued at a nominal $1. Measured is not a safety rating. <a href="/disclaimer">Disclaimer</a>.</p>
 <p>© ${new Date().getFullYear()} ${SITE_NAME}. <a href="/independent">Independent</a>; not affiliated with Ripple, the XRPL Foundation, or any token issuer listed. Endpoints: XRPL ${esc(endpointList()[0])}; Solana ${esc(SOLANA_ENDPOINT())}; Horizon ${esc(HORIZON_ENDPOINT())}; Soroban ${esc(SOROBAN_ENDPOINT())}.</p></div></footer></body></html>`;
 
@@ -700,7 +706,7 @@ ${activitySection('xrpl')}
 ${latestNewsHtml()}
 ${todayLine('xrpl')}
 ${bottomLedgerTables('xrpl')}
-${vaultsChrome() ? homeTile(vaultsSnap) : ''}` });
+${vaultsChrome() ? homeTile(vaultsSnap) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR)) : ''}` });
 }
 
 const METAL_NAME: Record<string, string> = Object.fromEntries(Object.entries(COMMODITY_META).map(([k, v]) => [k, v.name]));
@@ -1085,7 +1091,9 @@ const METHODOLOGY = () => `
 <h2 id="vaults">Vault reserves (XRPL lending vaults)</h2>
 ${methodNote()}
 <p><b>Neutrality policy.</b> ${NEUTRALITY.slice(0, 4).map(n => esc(n.k)).join(' · ')}. Full text, corrections policy and versioned changelog (${esc(VAULTS_METHOD_VERSION)}): <a href="${VAULTS_METHOD_PATH}#neutrality">Vault reserves methodology</a>.</p>
-<p>Readings: <a href="${VAULTS_PATH}">Vault reserves</a> · <a href="${VAULTS_PATH}/snapshots">daily snapshots</a>.</p>` : ''}`;
+<p>Readings: <a href="${VAULTS_PATH}">Vault reserves</a> · <a href="${VAULTS_PATH}/snapshots">daily snapshots</a>.</p>` : !VAULTS.network ? `
+<h2 id="vaults">Vault reserves (XRPL lending vaults)</h2>
+<p>This section is not live yet. A public status page at <a href="${VAULTS_PATH}">/vaults</a> reports amendment majority and the earliest activation times, which hold only if the majority holds. XRPL lending loans carry no on-ledger collateral: <a href="${LEARN_LOANS_PATH}">explainer</a>.</p>` : ''}`;
 
 const ABOUT = () => `
 <p><b>${SITE_NAME}. ${TAGLINE}.</b> It reads public XRPL, Solana and Stellar data for tokenized commodities — on the XRP Ledger today ${trackedClassList()} — and compares issuer controls, liquidity, and public verification. The legacy OK / WARN / CRITICAL overall is still published, separately, as the worst raw check.</p>
@@ -1313,7 +1321,7 @@ ${s.notes?.length ? `<h2>Context for this snapshot</h2><ul>${s.notes.map(n => `<
 <h2>Each token and why</h2>${groups}
 <h2>Summary table</h2>
 <table><tr><th>Token</th><th>Label</th><th>Circulating</th><th>Spot / token</th><th>AMM TVL</th><th>Peg vs spot</th><th>Clawback</th><th>Global freeze</th></tr>${table}</table>
-<p class="muted">Source: <a href="/api/tokens">/api/tokens</a> at capture time. AMM pools counted: ${esc(snapQuotes(s).join(', '))}. Spot metal prices from a public price API (metals only). ${prev ? `Previous: <a href="${snapPath(prev)}">snapshot #${snapNo(prev)}, ${longDate(prev.week)}</a>. ` : ''}${next ? `Next: <a href="${snapPath(next)}">snapshot #${snapNo(next)}, ${longDate(next.week)}</a>. ` : ''}<a href="/snapshots">All weekly snapshots</a>.</p></div>` });
+<p class="muted">Canonical JSON: <a href="/snapshots/${esc(s.week)}.json">/snapshots/${esc(s.week)}.json</a>${signingKeyFromEnv() ? ` · signature <a href="/snapshots/${esc(s.week)}.json.sig">.sig</a>` : ''} · <a href="/developers#verify-signatures">how to verify</a>. Source: <a href="/api/tokens">/api/tokens</a> at capture time. AMM pools counted: ${esc(snapQuotes(s).join(', '))}. Spot metal prices from a public price API (metals only). ${prev ? `Previous: <a href="${snapPath(prev)}">snapshot #${snapNo(prev)}, ${longDate(prev.week)}</a>. ` : ''}${next ? `Next: <a href="${snapPath(next)}">snapshot #${snapNo(next)}, ${longDate(next.week)}</a>. ` : ''}<a href="/snapshots">All weekly snapshots</a>.</p></div>` });
 }
 
 function snapshotsIndex() {
@@ -1328,7 +1336,7 @@ function snapshotsIndex() {
     jsonLd: [breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Weekly snapshots', path: '/snapshots' }]), snapshotsDatasetLd()],
     body: `<div class="legal"><h1>Weekly ledger snapshots</h1>
 <p class="answer">These pages are frozen weekly copies of the legacy worst-check labels. They are not rewritten when the live comparison changes. The current reading is on the <a href="/state">state page</a>.</p>
-<p>Once a week we save a frozen copy of ReserveWatch's raw checks for every tracked XRPL commodity token: the legacy OK, WARN, or CRITICAL overall, why, and what changed since the week before. Those archived labels are not relabeled when the live site's comparison menu changes. Live comparison is on the <a href="/">home page</a>; every legacy-label change between snapshots is in the <a href="/alerts">alert log</a>.</p>
+<p>Once a week we save a frozen copy of ReserveWatch's raw checks for every tracked XRPL commodity token: the legacy OK, WARN, or CRITICAL overall, why, and what changed since the week before. Those archived labels are not relabeled when the live site's comparison menu changes. Live comparison is on the <a href="/">home page</a>; every legacy-label change between snapshots is in the <a href="/alerts">alert log</a>. Each week also has a canonical JSON file at <code>/snapshots/YYYY-MM-DD.json</code> and, when a signing key is configured, a detached Ed25519 signature at <code>.json.sig</code>. <a href="/developers#verify-signatures">How to verify</a>.</p>
 <ul>${rows}</ul>
 <p class="notice">Automated readings of public ledger data, not investment advice, not an audit, and not proof of reserves. See the <a href="/methodology">methodology</a>.</p>
 ${citeLine('/snapshots')}</div>` });
@@ -2067,7 +2075,7 @@ app.use((q, r, next) => (q.path.startsWith('/api/') || q.path === '/mcp' ? apiLi
 app.get('/robots.txt', (_q, r) => { r.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(robotsTxt()); });
 app.get('/llms.txt', (_q, r) => {
   const facts = snap ? stateAnswer(summarizeState(stateRows(), snap.updatedAt, snap.marketActivity)) : '';
-  r.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(llmsTxt(facts, vaultsPublic() ? { url: SITE_URL + VAULTS_PATH, plain: vaultsPlain(vaultsSnap) } : undefined, !isTestNetwork(VAULTS.network)));
+  r.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(llmsTxt(facts, vaultsPublic() ? { url: SITE_URL + VAULTS_PATH, plain: vaultsPlain(vaultsSnap) } : undefined, !isTestNetwork(VAULTS.network), !VAULTS.network));
 });
 function llmsFullPages(): LlmsPage[] {
   const ctx: LearnCtx = {
@@ -2082,7 +2090,7 @@ function llmsFullPages(): LlmsPage[] {
     { title: 'Disclaimer', path: '/disclaimer', html: DISCLAIMER },
     { title: 'Clawback, freeze and trust lines', path: '/learn/clawback-freeze-trust-lines', html: clawbackArticleHtml() },
     ...LEARN_GUIDES.map(g => ({ title: g.h1, path: `/learn/${g.slug}`, html: g.body(ctx) })),
-    ...(vaultsPublic() ? [{ title: OVERVIEW_H1.replace(/\.$/, ''), path: VAULTS_PATH, html: `<p>${esc(OVERVIEW_DESCRIPTION)}</p><p>${esc(vaultsPlain(vaultsSnap))}</p>${VAULT_FAQ.map(f => `<h2>${esc(f.q)}</h2><p>${esc(f.a)}</p>`).join('')}${methodNote()}` }] : []),
+    ...(vaultsPublic() ? [{ title: OVERVIEW_H1.replace(/\.$/, ''), path: VAULTS_PATH, html: `<p>${esc(OVERVIEW_DESCRIPTION)}</p><p>${esc(vaultsPlain(vaultsSnap))}</p>${VAULT_FAQ.map(f => `<h2>${esc(f.q)}</h2><p>${esc(f.a)}</p>`).join('')}${methodNote()}` }] : !VAULTS.network ? [{ title: 'XRPL lending vaults are not yet active on mainnet', path: VAULTS_PATH, html: `<p>Public amendment status for SingleAssetVault, LendingProtocol and LendingProtocolV1_1. Earliest activation times hold only if the majority holds. The live section, API, MCP tools and daily snapshots start when the amendments are enabled.</p>${STATUS_FAQ.map(f => `<h2>${esc(f.q)}</h2><p>${esc(f.a)}</p>`).join('')}` }] : []),
   ];
 }
 app.get('/llms-full.txt', (_q, r) => {
@@ -2108,6 +2116,7 @@ app.get('/sitemap.xml', (_q, r) => {
   const xml = sitemapXml(/^\d{4}-\d{2}-\d{2}$/.test(live) ? live : new Date().toISOString().slice(0, 10), LEGAL_UPDATED_ISO, undefined, [
     // /developers is noindex on a test-network preview, so it is listed only in unset and mainnet modes.
     ...(isTestNetwork(VAULTS.network) ? [] : [{ path: '/developers', lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.5' }]),
+    ...(!VAULTS.network ? [{ path: VAULTS_PATH, lastmod: new Date().toISOString().slice(0, 10), changefreq: 'hourly', priority: '0.7' }] : []),
     ...(vaultsPublic() ? vaultsSitemapUrls() : []),
   ]);
   r.set('Content-Type', 'text/xml; charset=utf-8');
@@ -2211,7 +2220,19 @@ function vaultsNotFound(q: express.Request, r: express.Response, what: string) {
   r.status(vaultsSnap ? 404 : 503).set('X-Robots-Tag', 'noindex').send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: `<h1>Not found</h1><p>${vaultsSnap ? `Unknown ${esc(what)}.` : 'Vault readings are loading.'} <a href="${VAULTS_PATH}">All vault reserves</a>.</p>` }));
 }
 app.get(VAULTS_PATH, (q, r, next) => {
-  if (!VAULTS.network) return next();
+  if (!VAULTS.network) {
+    const out = vaultsStatusPage(amendmentsForPage(DATA_DIR));
+    const pageName = out.title.endsWith(' · ReserveWatch') ? out.title.slice(0, -' · ReserveWatch'.length) : out.title;
+    sendVaults(r, {
+      ...out,
+      jsonLd: [
+        breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Vault reserves', path: VAULTS_PATH }]),
+        { '@context': 'https://schema.org', '@type': 'WebPage', name: pageName, description: out.description, url: SITE_URL + VAULTS_PATH, dateModified: new Date().toISOString().slice(0, 10) },
+        faqPageLd(STATUS_FAQ),
+      ],
+    });
+    return;
+  }
   sendVaults(r, overviewPage(vaultsCtx(), { crumbs: vaultsCrumbs(), dataset: vaultsDatasetLd(), faq: faqPageLd(VAULT_FAQ.map(f => ({ q: f.q, a: f.a }))) }, parseOverviewQuery(q.query as Record<string, unknown>)));
 });
 app.get(VAULTS_METHOD_PATH, (_q, r, next) => {
@@ -2224,7 +2245,15 @@ app.get(`${VAULTS_PATH}/snapshots`, (_q, r, next) => {
 });
 app.get(`${VAULTS_PATH}/snapshots/:file`, (q, r, next) => {
   if (!VAULTS.network) return next();
-  const m = /^(\d{4}-\d{2}-\d{2})\.json$/.exec(String(q.params.file));
+  const name = String(q.params.file);
+  const sig = /^(\d{4}-\d{2}-\d{2})\.json\.sig$/.exec(name);
+  if (sig && DATE_RE.test(sig[1])) {
+    const body = readDailySig(DATA_DIR, VAULTS.network, sig[1]);
+    if (body == null) return void r.status(404).set('X-Robots-Tag', 'noindex').type('text/plain').send('no signature for that date');
+    r.set('X-Robots-Tag', 'noindex').type('text/plain; charset=utf-8').set('Cache-Control', 'public, max-age=86400, immutable').send(body);
+    return;
+  }
+  const m = /^(\d{4}-\d{2}-\d{2})\.json$/.exec(name);
   const text = m && DATE_RE.test(m[1]) ? readDaily(DATA_DIR, VAULTS.network, m[1]) : null;
   if (text == null) return void r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'no snapshot for that date' });
   const entry = listDaily(DATA_DIR, VAULTS.network).find(e => e.date === m![1]);
@@ -2262,7 +2291,7 @@ app.get('/vaults/broker/:id', (q, r, next) => {
 });
 function vaultsData(): VaultsDataCtx {
   const net = VAULTS.network;
-  return { network: net, snap: vaultsSnap, readingSha: vaultsSha, daily: net ? listDaily(DATA_DIR, net) : [], readDaily: d => (net ? readDaily(DATA_DIR, net, d) : null), nowIso: new Date().toISOString() };
+  return { network: net, snap: vaultsSnap, readingSha: vaultsSha, daily: net ? listDaily(DATA_DIR, net) : [], readDaily: d => (net ? readDaily(DATA_DIR, net, d) : null), readDailySig: d => (net ? readDailySig(DATA_DIR, net, d) : null), nowIso: new Date().toISOString() };
 }
 app.get('/api/vaults/v1/loans', (q, r, next) => {
   if (!VAULTS.network) return next();
@@ -2339,9 +2368,39 @@ ${vaultsPublic() ? '<h2 id="reuse-note">Other readings: ReserveWatch reuse note<
 <p>This is ReserveWatch's own reuse note.</p>${vaultsPublic() ? `
 ${licencePageVaultsHtml(new Date().getUTCFullYear())}` : ''}
 <p>API and MCP docs, rate limits and citation examples: <a href="/developers">/developers</a>.</p>`)); });
+app.get(SNAPSHOT_KEY_PATH, (_q, r) => {
+  r.set('Content-Type', 'application/json; charset=utf-8').set('Cache-Control', 'public, max-age=86400').json(snapshotPublicKeyDocument(SITE_URL));
+});
+app.get('/snapshots/:week.json', (q, r) => {
+  const s = weeklySnapshotOf(String(q.params.week));
+  if (!s) return void r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'no weekly snapshot for that date' });
+  const text = weeklySnapshotText(s);
+  r.set('Content-Type', 'application/json; charset=utf-8').set('Cache-Control', 'public, max-age=86400, immutable').set('X-Content-SHA256', weeklySnapshotSha256(s)).send(text);
+});
+app.get('/snapshots/:week.json.sig', (q, r) => {
+  const s = weeklySnapshotOf(String(q.params.week));
+  const sig = s ? weeklySnapshotSig(s) : null;
+  if (sig == null) return void r.status(404).set('X-Robots-Tag', 'noindex').type('text/plain').send('no signature for that week');
+  r.type('text/plain; charset=utf-8').set('Cache-Control', 'public, max-age=86400, immutable').send(sig);
+});
 app.get('/snapshots', (_q, r) => { r.send(snapshotsIndex()); });
 app.get('/snapshots/:week', (q, r) => {
-  const s = SNAPSHOTS.find(x => x.week === q.params.week);
+  const weekParam = String(q.params.week);
+  const asJson = /^(\d{4}-\d{2}-\d{2})\.json$/.exec(weekParam);
+  const asSig = /^(\d{4}-\d{2}-\d{2})\.json\.sig$/.exec(weekParam);
+  if (asJson || asSig) {
+    const week = (asJson || asSig)![1];
+    const snap = weeklySnapshotOf(week);
+    if (!snap) return void r.status(404).set('X-Robots-Tag', 'noindex').type(asSig ? 'text/plain' : 'application/json').send(asSig ? 'no signature for that week' : JSON.stringify({ error: 'no weekly snapshot for that date' }));
+    if (asSig) {
+      const sig = weeklySnapshotSig(snap);
+      if (sig == null) return void r.status(404).set('X-Robots-Tag', 'noindex').type('text/plain').send('no signature for that week');
+      return void r.type('text/plain; charset=utf-8').set('Cache-Control', 'public, max-age=86400, immutable').send(sig);
+    }
+    const text = weeklySnapshotText(snap);
+    return void r.set('Content-Type', 'application/json; charset=utf-8').set('Cache-Control', 'public, max-age=86400, immutable').set('X-Content-SHA256', weeklySnapshotSha256(snap)).send(text);
+  }
+  const s = SNAPSHOTS.find(x => x.week === weekParam);
   if (!s) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1><p>No snapshot for that week. <a href="/snapshots">See all weekly snapshots</a>.</p>' }));
   r.send(snapshotPage(s));
 });
@@ -2615,6 +2674,11 @@ if (entry === fileURLToPath(import.meta.url)) {
     refresh();
     setInterval(refresh, POLL_SEC * 1000);
     // VAULTS_REFRESH_SEC=0 serves the cached reading only (previews, demos); nothing is read.
+    void refreshAmendments(DATA_DIR);
+    setInterval(() => void refreshAmendments(DATA_DIR), 5 * 60 * 1000);
+    if (VAULTS.network) {
+      try { signMissingDaily(DATA_DIR, VAULTS.network); } catch (e) { console.warn('[vaults] snapshot signatures', (e as Error).message); }
+    }
     if (VAULTS.network && VAULTS.refreshSec > 0) {
       void refreshVaults();
       setInterval(() => void refreshVaults(), VAULTS.refreshSec * 1000);
