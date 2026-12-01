@@ -1,23 +1,136 @@
 // OpenAPI 3.1 description of the public read-only ReserveWatch endpoints.
 import { PUBLIC_RECORD_DISCLAIMER } from './content/attestations.js';
 import { SITE_URL } from './seo.js';
+import type { VaultsNetwork } from './vaults/parse.js';
+import { VAULTS_DISCLAIMER, CALENDAR_HORIZON_DAYS } from './vaults/tools.js';
+import { RATE_LIMIT_PER_MIN } from './ratelimit.js';
 
 const json = (schema: object, description: string) => ({
   description,
   content: { 'application/json': { schema } },
 });
 
-export function openApiDocument(): Record<string, unknown> {
+const err = (description: string) => json({ type: 'object', properties: { error: { type: 'string' } } }, description);
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+const HEX64 = { type: 'string', pattern: '^[0-9A-Fa-f]{64}$' };
+
+export interface OpenApiOptions {
+  /** VAULTS_NETWORK. Vault paths are described only when the section is enabled. */
+  vaults?: VaultsNetwork | null;
+}
+
+const RATE = RATE_LIMIT_PER_MIN > 0
+  ? `Free, no API key. Fair use: ${RATE_LIMIT_PER_MIN} requests per minute per IP across /api/* and /mcp; over that the API answers 429 with Retry-After. RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset headers are sent on every response. Please cache: readings refresh every few minutes.`
+  : 'Free, no API key. Fair use: please cache; readings refresh every few minutes.';
+
+function vaultPaths(network: VaultsNetwork): Record<string, unknown> {
+  const test = network !== 'mainnet';
+  const tag = ['Vault reserves'];
+  const note = test ? ` This server reads XRPL ${network}: test-network data, labeled testNetwork: true, with no market value.` : '';
+  const meta = (extra: Record<string, unknown>, description: string) => json({ allOf: [ref('VaultsMeta'), { type: 'object', additionalProperties: true, properties: extra }] }, description);
+  return {
+    '/api/vaults': {
+      get: {
+        operationId: 'listVaultReserves', tags: tag, summary: 'All XRPL lending vault readings',
+        description: `Vaults (XLS-65), loan brokers and loans (XLS-66), amendment status and recent credit events.${note} ${VAULTS_DISCLAIMER}`,
+        responses: { '200': meta({ amendments: { type: 'array', items: { type: 'object', additionalProperties: true } }, vaults: { type: 'array', items: { type: 'object', additionalProperties: true } }, brokers: { type: 'array', items: { type: 'object', additionalProperties: true } }, loans: { type: 'array', items: { type: 'object', additionalProperties: true } }, events: { type: 'array', items: { type: 'object', additionalProperties: true } } }, 'Current reading.') },
+      },
+    },
+    '/api/vaults/xrpl/{vaultId}': {
+      get: {
+        operationId: 'getVault', tags: tag, summary: 'One vault with its brokers and loans',
+        parameters: [{ name: 'vaultId', in: 'path', required: true, schema: HEX64 }],
+        responses: { '200': meta({ vault: { type: 'object', additionalProperties: true }, brokers: { type: 'array', items: { type: 'object', additionalProperties: true } }, loans: { type: 'array', items: { type: 'object', additionalProperties: true } }, loansRwa: { type: 'array', items: ref('RwaLoan') } }, 'One vault.'), '404': err('Unknown vault id.') },
+      },
+    },
+    '/api/vaults/xrpl/broker/{brokerId}': {
+      get: {
+        operationId: 'getLoanBroker', tags: tag, summary: 'One loan broker with cover, loans and events',
+        parameters: [{ name: 'brokerId', in: 'path', required: true, schema: HEX64 }],
+        responses: { '200': meta({ broker: { type: 'object', additionalProperties: true }, loans: { type: 'array', items: { type: 'object', additionalProperties: true } }, loansRwa: { type: 'array', items: ref('RwaLoan') }, events: { type: 'array', items: { type: 'object', additionalProperties: true } } }, 'One loan broker.'), '404': err('Unknown broker id.') },
+      },
+    },
+    '/api/vaults/v1/loans': {
+      get: {
+        operationId: 'listLoans', tags: tag, summary: 'Loans in rwa.xyz-aligned fields',
+        description: `Field names follow the rwa.xyz loan schema. Fields XLS-66 does not carry are null, never 0. collateral_asset is always null: XRPL loans carry no on-ledger collateral.${note}`,
+        parameters: [
+          { name: 'broker', in: 'query', required: false, schema: HEX64, description: 'Only loans of this LoanBroker.' },
+          { name: 'status', in: 'query', required: false, schema: { type: 'string', enum: ['active', 'late', 'pastgrace', 'impaired', 'defaulted', 'repaid'] } },
+        ],
+        responses: { '200': meta({ schema: { type: 'string' }, loans: { type: 'array', items: ref('RwaLoan') } }, 'Loans.') },
+      },
+    },
+    '/api/vaults/v1/calendar': {
+      get: {
+        operationId: 'paymentCalendar', tags: tag, summary: `Scheduled loan payments, next ${CALENDAR_HORIZON_DAYS} days`,
+        description: 'From NextPaymentDueDate + PaymentInterval × n while payments remain. A schedule, not a prediction that payments will be made. Buckets are per asset; different assets are never added together.',
+        responses: { '200': meta({ generatedAt: { type: 'string' }, horizonDays: { type: 'integer' }, note: { type: 'string' }, buckets: { type: 'array', items: { type: 'object', additionalProperties: true } }, payments: { type: 'array', items: { type: 'object', additionalProperties: true } } }, 'Payment calendar.') },
+      },
+    },
+    '/api/vaults/v1/snapshots': {
+      get: {
+        operationId: 'listVaultSnapshots', tags: tag, summary: 'Index of daily hashed snapshots',
+        description: 'Each entry has the permalink, the SHA-256 of the exact bytes served, and the previous day\'s SHA-256 (a hash chain).',
+        responses: { '200': meta({ snapshots: { type: 'array', items: ref('DailySnapshotEntry') } }, 'Snapshot index, newest first.') },
+      },
+    },
+    '/vaults/snapshots/{date}.json': {
+      get: {
+        operationId: 'getVaultSnapshot', tags: tag, summary: 'One daily snapshot file (immutable)',
+        description: 'Canonical JSON, never rewritten. The X-Content-SHA256 header repeats the hash. Check with: curl -s URL | sha256sum',
+        parameters: [{ name: 'date', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }],
+        responses: { '200': json({ type: 'object', additionalProperties: true }, 'Snapshot file.'), '404': err('No snapshot for that date.') },
+      },
+    },
+  };
+}
+
+function vaultSchemas(): Record<string, unknown> {
+  return {
+    VaultsMeta: {
+      type: 'object', required: ['chain', 'network', 'testNetwork', 'disclaimer'],
+      properties: {
+        chain: { const: 'xrpl' }, methodology: { type: 'string' }, readingSha256: { type: ['string', 'null'] },
+        network: { type: 'string', enum: ['mainnet', 'testnet', 'devnet'] }, testNetwork: { type: 'boolean' }, networkLabel: { type: 'string' },
+        updatedAt: { type: ['string', 'null'] }, ledgerIndex: { type: ['integer', 'null'] }, complete: { type: 'boolean' }, disclaimer: { type: 'string' },
+      },
+    },
+    RwaLoan: {
+      type: 'object', additionalProperties: true, required: ['id', 'status', 'collateral_asset'],
+      properties: {
+        id: { type: 'string' }, status: { type: 'string', enum: ['active', 'repaid', 'late', 'defaulted'] },
+        base_asset: { type: 'object', additionalProperties: true },
+        collateral_asset: { type: 'null', description: 'Always null. XRPL loans carry no on-ledger collateral.' },
+        outstanding_principal_token: { type: ['number', 'null'] }, next_payment_due_date: { type: ['string', 'null'] },
+        grace_period_end_date: { type: ['string', 'null'] }, xrpl_status: { type: 'string' }, xrpl_loan_broker_id: { type: 'string' },
+      },
+    },
+    DailySnapshotEntry: {
+      type: 'object', required: ['date', 'sha256', 'url'],
+      properties: { date: { type: 'string' }, sha256: { type: 'string' }, prevSha256: { type: ['string', 'null'] }, ledgerIndex: { type: ['integer', 'null'] }, bytes: { type: 'integer' }, url: { type: 'string' } },
+    },
+  };
+}
+
+export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unknown> {
+  const vaults = opts.vaults ?? null;
   return {
     openapi: '3.1.0',
     info: {
       title: 'ReserveWatch public readings',
-      version: '1.0.0',
-      summary: 'Public ledger readings for commodity tokens.',
-      description: `Machine-readable readings for commodity tokens on XRPL, Solana, and Stellar. ${PUBLIC_RECORD_DISCLAIMER}`,
+      version: vaults ? '1.1.0' : '1.0.0',
+      summary: vaults ? 'Public ledger readings for commodity tokens and XRPL lending vault reserves.' : 'Public ledger readings for commodity tokens.',
+      description: `Machine-readable readings for commodity tokens on XRPL, Solana, and Stellar${vaults ? ', and XRPL lending vault reserves (XLS-65, XLS-66)' : ''}. ${RATE} Cite as: ReserveWatch, the reading date, and the canonical URL. ${PUBLIC_RECORD_DISCLAIMER}`,
+      license: { name: 'ReserveWatch data license', url: `${SITE_URL}/license` },
+      contact: { name: 'ReserveWatch corrections and data questions', url: `${SITE_URL}/contact` },
+      termsOfService: `${SITE_URL}/terms`,
     },
+    externalDocs: { description: 'API and MCP docs with examples', url: `${SITE_URL}/developers` },
     servers: [{ url: SITE_URL }],
+    ...(vaults ? { components: { schemas: vaultSchemas() } } : {}),
     paths: {
+      ...(vaults ? vaultPaths(vaults) : {}),
       '/api/tokens': {
         get: {
           operationId: 'listTokens',
@@ -146,6 +259,18 @@ export function openApiDocument(): Record<string, unknown> {
             }, 'Escrow-readiness rows.'),
           },
         },
+      },
+      '/api/commodities': {
+        get: { operationId: 'listCommodities', summary: 'Commodity classes and tracked token ids', responses: { '200': json({ type: 'object', additionalProperties: true }, 'Commodity classes.') } },
+      },
+      '/api/commodities/{slug}': {
+        get: { operationId: 'getCommodity', summary: 'One commodity class', parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': json({ type: 'object', additionalProperties: true }, 'One class.'), '404': err('Unknown class.') } },
+      },
+      '/api/history/{tokenId}': {
+        get: { operationId: 'tokenHistory', summary: 'Stored reading changes for one token', parameters: [{ name: 'tokenId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': json({ type: 'object', additionalProperties: true }, 'History.') } },
+      },
+      '/api/news': {
+        get: { operationId: 'news', summary: 'News JSON (summaries with source links)', responses: { '200': json({ type: 'object', additionalProperties: true }, 'News file.') } },
       },
       '/healthz': {
         get: {

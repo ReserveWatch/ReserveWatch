@@ -3,6 +3,10 @@
 
 import { isTrackedToken, presentAttestation, presentAttestations, PUBLIC_RECORD_DISCLAIMER, ATTESTATION_CHECKED } from './content/attestations.js';
 import { SITE_URL } from './seo.js';
+import {
+  brokerPayload, calendarPayload, citeSnapshot, loansPayload, NOT_ENABLED, snapshotPayload, snapshotsListPayload, vaultPayload,
+  vaultsMeta, VAULTS_DISCLAIMER, CALENDAR_HORIZON_DAYS, type VaultsDataCtx,
+} from './vaults/tools.js';
 
 export const MCP_PROTOCOL = '2025-06-18';
 const SUPPORTED = new Set(['2025-06-18', '2025-03-26']);
@@ -35,7 +39,66 @@ export interface McpContext {
   escrow: () => Promise<unknown>;
   /** Open Stellar claimable balances. Optional so older callers still type-check. */
   claimableBalances?: (tokenId?: string) => unknown;
+  /** Vault reserves data (same source as /api/vaults/v1/*). Optional; absent means the section is not enabled. */
+  vaults?: () => VaultsDataCtx;
 }
+
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+const noArgs = { type: 'object', properties: {}, additionalProperties: false } as const;
+const HEX64 = { type: 'string', pattern: '^[0-9A-Fa-f]{64}$' } as const;
+const VAULT_NOTE = 'XRPL Vault reserves (XLS-65 / XLS-66). Read only. Returns "section not enabled" when the server has no VAULTS_NETWORK; test-network data is labeled testNetwork: true. Ledger facts, not a safety rating; loans carry no on-ledger collateral.';
+
+export const VAULT_TOOLS = [
+  {
+    name: 'list_vaults',
+    description: `List XRPL lending vaults (Single Asset Vaults) with assets in vault and lent out per asset, plus loan brokers. Amounts in different assets are never added together. ${VAULT_NOTE}`,
+    inputSchema: { type: 'object', properties: { asset: { type: 'string', description: 'Optional asset code filter, for example RLUSD or XRP.' } }, additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'get_vault',
+    description: `One XRPL lending vault by its 64-hex ledger entry id, with its loan brokers and loans (rwa.xyz-aligned fields in loansRwa). ${VAULT_NOTE}`,
+    inputSchema: { type: 'object', properties: { vaultId: { ...HEX64, description: 'Vault ledger entry id (64 hex characters).' } }, required: ['vaultId'], additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'get_broker',
+    description: `One XLS-66 loan broker by its 64-hex ledger entry id: first-loss cover versus the on-ledger minimum, debt, loans and credit events. ${VAULT_NOTE}`,
+    inputSchema: { type: 'object', properties: { brokerId: { ...HEX64, description: 'LoanBroker ledger entry id (64 hex characters).' } }, required: ['brokerId'], additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'list_loans',
+    description: `Loans in rwa.xyz-aligned fields (collateral_asset is always null on XRPL). Optional filters by broker and status. ${VAULT_NOTE}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        brokerId: { ...HEX64, description: 'Optional LoanBroker id.' },
+        status: { type: 'string', enum: ['active', 'late', 'pastgrace', 'impaired', 'defaulted', 'repaid'], description: 'Optional status word slug.' },
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'get_payment_calendar',
+    description: `Scheduled loan payments from NextPaymentDueDate and PaymentInterval, up to ${CALENDAR_HORIZON_DAYS} days ahead. A schedule, not a prediction that payments will be made. ${VAULT_NOTE}`,
+    inputSchema: { type: 'object', properties: { horizonDays: { type: 'integer', minimum: 1, maximum: CALENDAR_HORIZON_DAYS, description: `Days ahead, 1 to ${CALENDAR_HORIZON_DAYS}. Default ${CALENDAR_HORIZON_DAYS}.` } }, additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'list_vault_snapshots',
+    description: `Published daily snapshot files with permalinks, SHA-256 and the previous day's SHA-256 (a hash chain), plus a ready-made citation for the newest one. ${VAULT_NOTE}`,
+    inputSchema: noArgs,
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'get_vault_snapshot',
+    description: `One published daily snapshot (YYYY-MM-DD, UTC) with its permalink, SHA-256 and citation text. ${VAULT_NOTE}`,
+    inputSchema: { type: 'object', properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'UTC date, YYYY-MM-DD.' } }, required: ['date'], additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+];
 
 const TOOLS = [
   {
@@ -76,13 +139,15 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
-];
+].map(tool => ({ ...tool, annotations: READ_ONLY }));
+const ALL_TOOLS = [...TOOLS, ...VAULT_TOOLS];
+export const TOOL_NAMES = ALL_TOOLS.map(t => t.name);
 
-function toolResult(data: unknown, canonicalUrl: string, isError = false): McpToolResult {
-  const text = `${JSON.stringify(data)}\n\nCanonical URL: ${canonicalUrl}\n${PUBLIC_RECORD_DISCLAIMER}`;
+function toolResult(data: unknown, canonicalUrl: string, isError = false, disclaimer: string = PUBLIC_RECORD_DISCLAIMER): McpToolResult {
+  const text = `${JSON.stringify(data)}\n\nCanonical URL: ${canonicalUrl}\n${disclaimer}`;
   return {
     content: [{ type: 'text', text }],
-    structuredContent: { data, canonicalUrl, disclaimer: PUBLIC_RECORD_DISCLAIMER },
+    structuredContent: { data, canonicalUrl, disclaimer },
     ...(isError ? { isError: true } : {}),
   };
 }
@@ -102,7 +167,57 @@ function argsOf(params: unknown): Record<string, unknown> {
   return {};
 }
 
+function callVaultTool(name: string, args: Record<string, unknown>, ctx: McpContext): McpToolResult {
+  const home = `${SITE_URL}/vaults`;
+  const c = ctx.vaults?.();
+  if (!c || !c.network) {
+    return toolResult({ status: NOT_ENABLED, message: 'Vault reserves are not enabled on this server yet. Nothing is read or shown until the XRPL lending amendments are live on the configured network.' }, home, true, VAULTS_DISCLAIMER);
+  }
+  const ok = (data: unknown, url: string) => toolResult(data, url, false, VAULTS_DISCLAIMER);
+  const bad = (data: unknown, url = home) => toolResult({ ...vaultsMeta(c), ...(data as object) }, url, true, VAULTS_DISCLAIMER);
+  const str = (k: string) => (typeof args[k] === 'string' ? (args[k] as string).trim() : '');
+  if (name === 'list_vaults') {
+    const asset = str('asset').toUpperCase();
+    const vaults = (c.snap?.vaults ?? []).filter(v => !asset || v.asset.code.toUpperCase() === asset);
+    return ok({
+      ...vaultsMeta(c),
+      vaults: vaults.map(v => ({ ...v, url: `${SITE_URL}/vaults/xrpl/${v.id}` })),
+      brokers: (c.snap?.brokers ?? []).filter(b => vaults.some(v => v.id === b.vaultId)).map(b => ({ ...b, url: `${SITE_URL}/vaults/xrpl/broker/${b.id}` })),
+    }, home);
+  }
+  if (name === 'get_vault') {
+    const id = str('vaultId');
+    const data = vaultPayload(c, id);
+    return data ? ok(data, `${SITE_URL}/vaults/xrpl/${data.vault.id}`) : bad({ error: 'Unknown vault id.', vaultId: id });
+  }
+  if (name === 'get_broker') {
+    const id = str('brokerId');
+    const data = brokerPayload(c, id);
+    return data ? ok(data, `${SITE_URL}/vaults/xrpl/broker/${data.broker.id}`) : bad({ error: 'Unknown loan broker id.', brokerId: id });
+  }
+  if (name === 'list_loans') {
+    const broker = str('brokerId');
+    return ok(loansPayload(c, broker || null, str('status') || null), broker ? `${SITE_URL}/vaults/xrpl/broker/${broker.toUpperCase()}` : home);
+  }
+  if (name === 'get_payment_calendar') {
+    const h = typeof args.horizonDays === 'number' ? args.horizonDays : CALENDAR_HORIZON_DAYS;
+    return ok(calendarPayload(c, h), `${home}#calendar`);
+  }
+  if (name === 'list_vault_snapshots') {
+    const data = snapshotsListPayload(c, SITE_URL);
+    const newest = c.daily.at(-1);
+    return ok({ ...data, citeNewest: newest ? citeSnapshot(SITE_URL, newest) : null }, `${home}/snapshots`);
+  }
+  if (name === 'get_vault_snapshot') {
+    const date = str('date');
+    const data = snapshotPayload(c, SITE_URL, date);
+    return data ? ok({ ...data, cite: citeSnapshot(SITE_URL, data) }, data.url) : bad({ error: 'No published snapshot for that date.', date }, `${home}/snapshots`);
+  }
+  return bad({ error: 'Unknown tool.', name });
+}
+
 async function callTool(name: string, args: Record<string, unknown>, ctx: McpContext): Promise<McpToolResult> {
+  if (VAULT_TOOLS.some(t => t.name === name)) return callVaultTool(name, args, ctx);
   if (name === 'list_commodity_tokens') {
     return toolResult(ctx.listTokens(), `${SITE_URL}/`);
   }
@@ -158,17 +273,17 @@ export async function handleMcpMessage(message: JsonRpc, ctx: McpContext): Promi
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'ReserveWatch', version: '1.0.0' },
-        instructions: `Read-only public ledger readings. ${PUBLIC_RECORD_DISCLAIMER}`,
+        instructions: `Read-only public ledger readings: commodity tokens on XRPL, Solana and Stellar, and XRPL lending Vault reserves. No keys, no writes, no signing. Cite results with the canonicalUrl each tool returns. ${PUBLIC_RECORD_DISCLAIMER}`,
       }),
     };
   }
   if (method === 'ping') return { status: 200, body: rpcResult(message.id, {}) };
-  if (method === 'tools/list') return { status: 200, body: rpcResult(message.id, { tools: TOOLS }) };
+  if (method === 'tools/list') return { status: 200, body: rpcResult(message.id, { tools: ALL_TOOLS }) };
   if (method === 'tools/call') {
     const params = message.params as { name?: unknown } | undefined;
     const name = typeof params?.name === 'string' ? params.name : '';
     if (!name) return { status: 200, body: rpcError(message.id, -32602, 'Invalid params') };
-    const known = TOOLS.some(tool => tool.name === name);
+    const known = ALL_TOOLS.some(tool => tool.name === name);
     if (!known) return { status: 200, body: rpcError(message.id, -32602, 'Unknown tool') };
     const result = await callTool(name, argsOf(message.params), ctx);
     return { status: 200, body: rpcResult(message.id, result) };

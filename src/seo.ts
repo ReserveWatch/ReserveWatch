@@ -174,7 +174,7 @@ export function classPublicPath(slug: string): string {
 }
 
 /** Short, machine-readable site summary (llms.txt). Facts only; no issuer addresses. */
-export function llmsTxt(liveFacts?: string, vaults?: { url: string; plain: string }): string {
+export function llmsTxt(liveFacts?: string, vaults?: { url: string; plain: string }, developers = true): string {
   const learn = [
     { href: abs('/learn/clawback-freeze-trust-lines'), title: 'Clawback, freeze and trust lines', note: 'What an issuer can and cannot do to tokens held on a trust line.' },
     ...LEARN_GUIDES.map(g => ({ href: abs(`/learn/${g.slug}`), title: g.crumb, note: g.blurb })),
@@ -230,18 +230,22 @@ News: /news (daily summaries with sources), RSS /news/feed.xml, JSON /api/news
 - [Independence](${abs('/independent')}): not a custodian, issuer, vault auditor, or investment advice.
 - [llms-full.txt](${abs('/llms-full.txt')}): full-text companion. Tokens, per-ledger volume, XLS-85, Stellar claimable balances, attestations, methodology, and FAQ.
 - [Dataset JSON API](${abs('/api/tokens')}): free JSON readings (application/json). Free to cite.
-${vaults ? `- [Vault reserves](${vaults.url}): on-chain reserve health for XRPL lending vaults (XLS-65 Single Asset Vault, XLS-66 Lending Protocol). Assets in vault vs lent out per asset, first-loss cover vs the on-ledger minimum, debt limits, phases, and impaired or defaulted loans. Ledger facts, not a default prediction or a safety rating. JSON: ${abs('/api/vaults')}. ${vaults.plain}\n` : ''}- [Attestations](${abs('/attestations')}): issuer-published report dates and live proof-of-reserves feed status for tracked commodity tokens. ReserveWatch has not audited any vault.
+${vaults ? `- [Vault reserves](${vaults.url}): on-chain reserve health for XRPL lending vaults (XLS-65 Single Asset Vault, XLS-66 Lending Protocol). Assets in vault vs lent out per asset, first-loss cover vs the on-ledger minimum, debt limits, phases, and impaired or defaulted loans. Ledger facts, not a default prediction or a safety rating. JSON: ${abs('/api/vaults')}. ${vaults.plain}
+- Vault reserves API (free, no key): ${abs('/api/vaults/v1/loans')} (rwa.xyz-aligned loan fields; collateral_asset is always null), ${abs('/api/vaults/v1/calendar')} (scheduled payments), ${abs('/api/vaults/v1/snapshots')} (daily snapshot index). Per vault: ${abs('/api/vaults/xrpl/{vaultId}')}. Per broker: ${abs('/api/vaults/xrpl/broker/{brokerId}')}. Amounts in different assets are never added together.
+- Vault reserves method and neutrality policy: ${abs('/vaults/method')}. Daily hashed snapshots: ${abs('/vaults/snapshots')}. Each file: ${abs('/vaults/snapshots/{YYYY-MM-DD}.json')}, never rewritten; its SHA-256 is in the index.
+- Vault reserves MCP tools at ${abs('/mcp')}: list_vaults, get_vault, get_broker, list_loans, get_payment_calendar, list_vault_snapshots, get_vault_snapshot. Read only.\n` : ''}- [Attestations](${abs('/attestations')}): issuer-published report dates and live proof-of-reserves feed status for tracked commodity tokens. ReserveWatch has not audited any vault.
 - Attestation JSON: ${abs('/api/attestations')}
 - XRPL TokenEscrow readiness JSON: ${abs('/api/escrow-readiness')} (allowTrustLineLocking for tracked XRPL commodity tokens, plus RLUSD as a reference settlement asset, not a commodity token). XLS-85 is XRP Ledger only.
 - Stellar claimable balances are on each Stellar token page and ${abs('/ledger/stellar')}. The same count and amount are on ${abs('/api/tokens?ledger=stellar')} under claimableBalances. MCP tool: get_stellar_claimable_balances.
 - Per-ledger 7-day volume is marketActivity on ${abs('/api/tokens')} (method, source, asOf). ledger=all returns xrpl, solana, and stellar separately. They are not added together.
 - OpenAPI: ${abs('/openapi.json')}
-- Public read-only MCP: ${abs('/mcp')} (no API key; each tool returns the reading, the canonical page URL, and the non-audit disclaimer). get_token_reading includes that token's marketActivity.
+${developers ? `- [API and MCP docs](${abs('/developers')}): curl examples, rate limits, licence, and how to cite.\n` : ''}- Public read-only MCP: ${abs('/mcp')} (no API key; each tool returns the reading, the canonical page URL, and the non-audit disclaimer). get_token_reading includes that token's marketActivity.
 
 ## Citation
 
 The Dataset JSON API is free to cite: ${abs('/api/tokens')}
 Attribute "${SITE_NAME}" and link the API URL or the page a reading came from. Per-token JSON is ${abs('/api/tokens')}/{id}.
+${vaults ? `Vault reserves: cite a daily snapshot file, ${abs('/vaults/snapshots/{YYYY-MM-DD}.json')}, with its SHA-256 from ${abs('/vaults/snapshots')}. Example: ReserveWatch, "XRPL lending vault reserve readings, daily snapshot YYYY-MM-DD", <permalink>, SHA-256 <hash>.\n` : ''}
 Cache responses. Acceptable use: ${abs('/terms')}
 Do not describe the labels as an audit, proof of reserves, a credit rating, or investment advice. Readings can be delayed, incomplete, or wrong. Confirm with the issuer and an independent explorer.
 Limits: ${abs('/disclaimer')}

@@ -34,6 +34,8 @@ export interface LlmsFullInput {
   solanaLedger?: LedgerMarketActivity;
   stellarLedger?: LedgerMarketActivity;
   pages: LlmsPage[];
+  /** True only in mainnet mode: list the Vault reserves API and MCP tools. */
+  vaultsPublic?: boolean;
 }
 
 const KICKER: Record<PresentTone, string> = {
@@ -302,8 +304,8 @@ ${briefs}
 Index: ${abs('/briefs')}`;
 }
 
-function apiSection(): string {
-  const spec = openApiDocument();
+function apiSection(vaultsPublic = false): string {
+  const spec = openApiDocument({ vaults: vaultsPublic ? 'mainnet' : null });
   const paths = spec.paths as Record<string, { get?: { summary?: string } }>;
   const listed = Object.entries(paths).map(([path, ops]) => `- GET ${abs(path)} — ${ops.get?.summary ?? 'Public reading'}`);
   return `## API, OpenAPI, and MCP
@@ -314,12 +316,9 @@ ${listed.join('\n')}
 - GET ${abs('/api/tokens?ledger=solana')} — Solana readings
 - GET ${abs('/api/tokens?ledger=stellar')} — Stellar readings, including claimableBalances
 - GET ${abs('/api/tokens?ledger=all')} — XRPL, Solana, and Stellar, each with its own marketActivity
-- GET ${abs('/api/commodities')} — commodity classes and tracked token ids
-- GET ${abs('/api/commodities/{slug}')} — one class
-- GET ${abs('/api/news')} — news JSON
-- GET ${abs('/api/history/{tokenId}')} — stored reading changes for one token
 - GET ${abs('/openapi.json')} — OpenAPI 3.1 document
-- POST ${abs('/mcp')} — public read-only MCP (no API key). Tools: list_commodity_tokens, get_token_reading, get_attestation_freshness, get_xrpl_escrow_readiness, get_stellar_claimable_balances.
+- POST ${abs('/mcp')} — public read-only MCP (no API key). Tools: list_commodity_tokens, get_token_reading, get_attestation_freshness, get_xrpl_escrow_readiness, get_stellar_claimable_balances${vaultsPublic ? ', and for XRPL Vault reserves: list_vaults, get_vault, get_broker, list_loans, get_payment_calendar, list_vault_snapshots, get_vault_snapshot' : ''}.
+- Docs with curl examples, rate limits, licence and how to cite: ${abs('/developers')}
 
 Per-token JSON is ${abs('/api/tokens/{id}')}. Cache responses. Acceptable use: ${abs('/terms')}`;
 }
@@ -369,7 +368,7 @@ export function llmsFullTxt(input: LlmsFullInput): string {
     '',
     attestationSection(asOf),
     '',
-    apiSection(),
+    apiSection(input.vaultsPublic === true),
     '',
     newsAndSnapshots(),
     '',

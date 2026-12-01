@@ -4,6 +4,7 @@
 import type { AmendmentStatus, ObjectHistory, VaultsSnapshot } from './read.js';
 import { explorerAccount, explorerTx, isTestNetwork } from './read.js';
 import type { DailyIndexEntry } from './snapshots.js';
+import { citeSnapshot } from './tools.js';
 import { CORRECTIONS, METHOD_CHANGELOG, NEUTRALITY, QUALITY_GATE, RWA_MAPPING, VAULTS_METHOD_PATH, VAULTS_METHOD_VERSION } from './method.js';
 import { paymentCalendar, scheduledPayments, statusSlug, totalsByAsset, usdEquivalent, type AssetRef, type SettingsChange, type AssetTotal, type BrokerReading, type CreditEvent, type LoanReading, type LoanStatus, type SeriesPoint, type VaultReading, type VaultsNetwork } from './parse.js';
 
@@ -533,7 +534,7 @@ ${notAdvice()}
 
 
 /** Vault reserves methodology: versioned, with neutrality covenants, corrections policy and changelog. */
-export function vaultsMethodPage(network: VaultsNetwork): Rendered {
+export function vaultsMethodPage(network: VaultsNetwork, daily: DailyIndexEntry[] = [], siteUrl = 'https://thereservewatch.com'): Rendered {
   const title = 'Vault reserves methodology and neutrality policy · ReserveWatch';
   const description = `How ReserveWatch reads XRPL lending vaults (XLS-65, XLS-66): method ${VAULTS_METHOD_VERSION}, neutrality covenants, corrections policy, snapshot hashes, API fields.`.slice(0, 155);
   const body = `${VAULTS_CSS}${previewBanner(network)}<div class="legal"><p class="crumb"><a href="${VAULTS_PATH}">Vault reserves</a></p>
@@ -553,7 +554,9 @@ ${methodNote()}
 <h2 id="snapshots">Daily snapshots and hashes</h2>
 <p>Once per UTC day, from a complete reading, ReserveWatch publishes <code>${VAULTS_PATH}/snapshots/YYYY-MM-DD.json</code>. The file is canonical JSON (object keys sorted at every level, entries sorted by ID). Its SHA-256 is computed over the exact bytes served, and each file carries <code>prevSha256</code>, the hash of the day before, so the files form a hash chain. Check one with <code>curl -s URL | sha256sum</code>. Published files are never rewritten; the newest ${'120'} files are kept online and older ones are removed while their hashes stay in the index.</p>
 <p>The <b>reading SHA-256</b> on the overview is the hash of the same canonical body for the current reading (ledger facts and status words, without read time or errors), so the same reading always gives the same hash. Snapshots are stored on ReserveWatch's own data volume and are not yet anchored to an outside timestamp service.</p>
+${howToCiteVaults(siteUrl, daily)}
 <h2 id="api">JSON API and field names</h2>
+<p>Free, no API key. Full reference with curl examples, rate limits and the MCP server for AI agents: <a href="/developers#vaults">/developers</a>. OpenAPI 3.1: <a href="/openapi.json">/openapi.json</a>.</p>
 <p><a href="/api/vaults">/api/vaults</a> (all readings), <a href="/api/vaults/v1/loans">/api/vaults/v1/loans</a> (loans in rwa.xyz-aligned fields), <a href="/api/vaults/v1/calendar">/api/vaults/v1/calendar</a> (scheduled payments), <code>/api/vaults/xrpl/&lt;vaultId&gt;</code>, <code>/api/vaults/xrpl/broker/&lt;brokerId&gt;</code>. Loan field mapping to the <a href="https://docs.rwa.xyz/schemas/loans" target="_blank" rel="noopener">rwa.xyz loan schema</a>:</p>
 <div class="table-wrap"><table><thead><tr><th>Field</th><th>From the XRPL Loan entry</th></tr></thead><tbody>${RWA_MAPPING.map(([f, v]) => `<tr><td><code>${esc(f)}</code></td><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>
 <h2 id="corrections">Corrections policy</h2>
@@ -566,11 +569,13 @@ ${METHOD_CHANGELOG.map(c => `<h3>${esc(c.version)} · ${esc(c.date)}</h3><ul>${c
 }
 
 /** Index of published daily snapshot files with their SHA-256 hash chain. */
-export function snapshotsIndexPage(network: VaultsNetwork, list: DailyIndexEntry[]): Rendered {
+export function snapshotsIndexPage(network: VaultsNetwork, list: DailyIndexEntry[], siteUrl = 'https://thereservewatch.com'): Rendered {
   const rows = [...list].reverse().map(e => `<tr><td><a href="${VAULTS_PATH}/snapshots/${esc(e.date)}.json">${esc(e.date)}</a></td><td>${esc(e.ledgerIndex ?? '—')}</td><td><code class="scrollcode">${esc(e.sha256)}</code></td><td><code class="scrollcode">${esc(e.prevSha256 ?? 'none (first file)')}</code></td><td data-v="${e.bytes}">${(e.bytes / 1024).toLocaleString('en-US', { maximumFractionDigits: 0 })} KB</td></tr>`).join('');
   const body = `${VAULTS_CSS}${previewBanner(network)}<p class="crumb"><a href="${VAULTS_PATH}">Vault reserves</a></p><h1>Daily vault reserve snapshots</h1>${notAdvice()}
 <p>One canonical JSON file per UTC day, published from a complete reading and never rewritten. Each row shows the file's SHA-256 and the previous day's, so the files form a hash chain. Check a file with <code>curl -s URL | sha256sum</code>. How it works: <a href="${VAULTS_METHOD_PATH}#snapshots">method</a>.</p>
-${rows ? `<div class="table-wrap"><table><thead><tr><th>Date (UTC)</th><th>Ledger</th><th>SHA-256</th><th>Previous SHA-256</th><th>Size</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="card"><p class="muted">No daily snapshot published yet. The first file is published from the first complete reading of a UTC day.</p></div>'}`;
+${rows ? `<div class="table-wrap"><table><thead><tr><th>Date (UTC)</th><th>Ledger</th><th>SHA-256</th><th>Previous SHA-256</th><th>Size</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="card"><p class="muted">No daily snapshot published yet. The first file is published from the first complete reading of a UTC day.</p></div>'}
+<p class="muted">JSON index: <a href="/api/vaults/v1/snapshots">/api/vaults/v1/snapshots</a> · MCP tools <code>list_vault_snapshots</code> and <code>get_vault_snapshot</code> at <a href="/developers#mcp">/mcp</a>.</p>
+${howToCiteVaults(siteUrl, list)}`;
   return { title: 'Daily XRPL vault reserve snapshots · ReserveWatch', description: 'Daily, hash-chained snapshots of XRPL lending vault reserve readings (XLS-65, XLS-66) that others can cite. Ledger facts, not ratings.', path: `${VAULTS_PATH}/snapshots`, noindex: isTestNetwork(network), jsonLd: [], body };
 }
 
@@ -656,3 +661,17 @@ td .meter-cap{display:block}
 table.vsort th button{background:none;border:0;padding:0;font:inherit;font-weight:750;letter-spacing:inherit;text-transform:inherit;color:inherit;cursor:pointer}
 @media(max-width:720px){.vstats{grid-template-columns:1fr 1fr}.vstat{padding:12px}.vbig{font-size:1.4rem}}
 </style>`;
+
+/** "How to cite ReserveWatch" block for Vault reserves: stable snapshot permalinks, hashes, text and BibTeX. */
+export function howToCiteVaults(siteUrl: string, list: DailyIndexEntry[], id = 'how-to-cite'): string {
+  const latest = list.at(-1) ?? null;
+  const example = latest ?? { date: 'YYYY-MM-DD', sha256: '<sha256 from the index>' };
+  const c = citeSnapshot(siteUrl, example);
+  const recent = [...list].reverse().slice(0, 5);
+  return `<section class="vsec" id="${esc(id)}"><h2>How to cite ReserveWatch</h2>
+<p>Cite a fixed daily snapshot, not the live page, so a reader can check exactly what you saw. Each file has a stable permalink, <code>${esc(siteUrl)}${VAULTS_PATH}/snapshots/YYYY-MM-DD.json</code>, is never rewritten, and is identified by the SHA-256 of its exact bytes. Check it with <code>curl -s URL | sha256sum</code>.</p>
+${recent.length ? `<div class="table-wrap"><table><thead><tr><th>Snapshot permalink</th><th>SHA-256</th></tr></thead><tbody>${recent.map(e => `<tr><td><a href="${VAULTS_PATH}/snapshots/${esc(e.date)}.json">${esc(siteUrl)}${VAULTS_PATH}/snapshots/${esc(e.date)}.json</a></td><td><code class="scrollcode">${esc(e.sha256)}</code></td></tr>`).join('')}</tbody></table></div><p class="meter-cap">Newest ${recent.length} shown. Full list with the hash chain: <a href="${VAULTS_PATH}/snapshots">${VAULTS_PATH}/snapshots</a>.</p>` : `<p class="muted">No daily snapshot is published yet. Until then cite the live page with its reading SHA-256 and read time. The format below is the one to use once files exist.</p>`}
+<h3>Text</h3><pre class="scrollcode">${esc(c.text)}</pre>
+<h3>BibTeX</h3><pre class="scrollcode">${esc(c.bibtex)}</pre>
+<p class="meter-cap">Please keep the disclaimer with any reuse: ${esc(LEDGER_FACT)} ${esc(NOT_ADVICE)} Reuse terms: <a href="/license">data license</a>.</p></section>`;
+}
