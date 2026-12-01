@@ -32,6 +32,10 @@ const paths = [
   ...loadNews().weeks.map(w => `/news/week/${w.week}`),
   ...NEWS_TAGS.filter(tag => newsByTag(tag).length > 0).map(tag => `/news/tag/${tag}`),
   '/disclaimer', '/terms', '/contact', '/privacy', '/license', '/developers', '/snapshots', '/briefs', '/learn', '/vaults',
+  '/compare/paxg-vs-xaut', '/reports', '/reports/2026-11',
+  '/es', '/ja', '/ko', '/es/attestations', '/ja/attestations', '/ko/attestations',
+  '/es/compare/paxg-vs-xaut', '/ja/compare/paxg-vs-xaut', '/ko/compare/paxg-vs-xaut',
+  '/es/learn/attestation-vs-audit-vs-proof-of-reserves', '/ja/learn/attestation-vs-audit-vs-proof-of-reserves', '/ko/learn/attestation-vs-audit-vs-proof-of-reserves',
   '/learn/clawback-freeze-trust-lines',
   ...['gold', 'silver', 'platinum', 'energy', 'diamonds', 'palladium', 'oil', 'natural-gas', 'uranium', 'copper', 'timber', 'wheat', 'soybeans', 'corn', 'cotton', 'agriculture', 'other'].map(slug => {
     const tracked = CLASS_PAGES.some(c => c.slug === slug && TOKENS.some(t => c.codes.includes(t.metal)));
@@ -43,7 +47,7 @@ const paths = [
   ...LEARN_GUIDES.map(g => `/learn/${g.slug}`),
 ];
 
-const live = new Set(['/', '/state', '/alerts', '/gold', '/silver', '/platinum', '/energy', '/diamonds', ...TOKENS.map(t => `/token/${t.id}`)]);
+const live = new Set(['/', '/es', '/ja', '/ko', '/state', '/alerts', '/gold', '/silver', '/platinum', '/energy', '/diamonds', ...TOKENS.map(t => `/token/${t.id}`)]);
 
 test('rendered titles and descriptions stay within search limits and stay unique', async () => {
   const server = http.createServer(app);

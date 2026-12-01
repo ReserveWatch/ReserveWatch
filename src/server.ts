@@ -50,6 +50,13 @@ import { amendmentsForPage, refreshAmendments, cachedAmendments } from './vaults
 import { statusHomeTile, vaultsStatusPage, STATUS_FAQ, LEARN_LOANS_PATH } from './vaults/status.js';
 import { SNAPSHOT_KEY_PATH, snapshotPublicKeyDocument, signingKeyFromEnv } from './signing.js';
 import { weeklySnapshotOf, weeklySnapshotSha256, weeklySnapshotSig, weeklySnapshotText } from './weekly-snapshots.js';
+import { COMPARE_PATH, COMPARE_H1, comparePageModel, compareTableHtml, compareArticleHtml } from './content/compare-paxg-xaut.js';
+import { LEARN_ATTESTATION_PATH, LEARN_ATTESTATION_SLUG, registryTableHtml, learnAttestationBody, learnAttestationJsonLd } from './content/learn-attestation.js';
+import { tokenProductFaqs, attestationsFaqs, faqBlockHtml, compareFaqs, learnAttestationFaqs } from './content/token-faqs.js';
+import { listReports, loadReport, reportPageModel, reportsIndexHtml, reportCsv, reportJsonPayload, REPORTS_PATH, REPORTS_INDEX_TITLE, REPORTS_INDEX_DESCRIPTION } from './content/reports.js';
+import { alternatePaths, localizedPath, isLocale, type Locale, type TranslatedPath } from './i18n/locales.js';
+import { msg } from './i18n/messages.js';
+import { languageSwitcher, localeSectionNav, attestationsLocaleIntro, compareLocaleIntro, learnLocaleProse, disclaimersHtml, translatedStateAnswer, volumeDepthPhrases } from './i18n/pages.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
@@ -348,6 +355,10 @@ footer nav a{font-weight:650;text-decoration:none}
 ul.flag-row{align-items:flex-start}
 .flag-row li{font-size:.92rem}
 .cite-summary{margin:0 0 12px;max-width:48rem;font-size:1.05rem;line-height:1.45;color:var(--rw-navy)}
+.langs{margin:10px 0 0;font-size:.92rem}
+.langs p{margin:4px 0 0}
+.langs a[aria-current="page"]{font-weight:700;text-decoration:none}
+
 @media(max-width:720px){
 header .wrap,main,footer .wrap{padding-left:16px;padding-right:16px}
 header .wrap{flex-direction:column;align-items:stretch;gap:12px;padding-top:12px;padding-bottom:12px}
@@ -366,16 +377,35 @@ main{padding-top:24px}
 }`
 
 interface PageOpts extends SeoMeta { body: string; /** Auto-refresh live-data pages for open browser tabs. */ refresh?: boolean }
-const page = (o: PageOpts) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-${o.refresh ? '<script>setTimeout(function(){location.reload()},60000)</script>' : ''}${seoHead(o)}<meta name="theme-color" content="#0B1F33">
+function chromeHome(locale: Locale): string {
+  return locale === 'en' ? '/' : localizedPath(locale, '/');
+}
+function chromeAttestations(locale: Locale): string {
+  return locale === 'en' ? '/attestations' : localizedPath(locale, '/attestations');
+}
+const page = (o: PageOpts) => {
+  const locale: Locale = o.locale && isLocale(o.locale) ? o.locale : 'en';
+  const copy = msg(locale);
+  const home = chromeHome(locale);
+  const att = chromeAttestations(locale);
+  const attLabel = locale === 'en' ? 'Attestations' : copy.navAttestations;
+  const switcher = o.alternates?.length && o.path
+    ? languageSwitcher(locale, (locale === 'en' ? o.path : (o.path.replace(/^\/(es|ja|ko)/, '') || '/')) as TranslatedPath)
+    : '';
+  const footerDisclaimer = locale === 'en'
+    ? 'Public XRPL, Solana, Stellar and Ethereum readings, plus a spot price for gold, silver, platinum, and palladium. Not investment advice and not proof of reserves. RLUSD and USDV are valued at a nominal $1. Measured is not a safety rating.'
+    : copy.footerDisclaimer;
+  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+${o.refresh ? '<script>setTimeout(function(){location.reload()},60000)</script>' : ''}${seoHead({ ...o, locale }) }<meta name="theme-color" content="#0B1F33">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">${PLAUSIBLE_DOMAIN ? `<script defer data-domain="${esc(PLAUSIBLE_DOMAIN)}" src="https://plausible.io/js/script.js"></script>` : ''}<style>${CSS}</style></head><body>
-<a class="skip" href="#content">Skip to content</a>
-<header><div class="wrap"><a href="/" class="brand"><img src="/logo.png" alt="ReserveWatch: On-chain reserve health for tokenized assets" width="441" height="96"></a><nav aria-label="Primary"><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/faq">FAQ</a><a href="/about">About</a></nav></div></header>
+<a class="skip" href="#content">${esc(copy.skip)}</a>
+<header><div class="wrap"><a href="${home}" class="brand"><img src="/logo.png" alt="ReserveWatch: On-chain reserve health for tokenized assets" width="441" height="96"></a><nav aria-label="Primary"><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Snapshots</a><a href="/news">News</a><a href="${att}">${esc(attLabel)}</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/faq">FAQ</a><a href="/about">About</a></nav>${switcher}</div></header>
 <main id="content">${o.body}</main>
-<footer><div class="wrap"><nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="/attestations">Attestations</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/developers">API and MCP</a></nav>
-<p>Public XRPL, Solana, Stellar and Ethereum readings, plus a spot price for gold, silver, platinum, and palladium. Not investment advice and not proof of reserves. RLUSD and USDV are valued at a nominal $1. Measured is not a safety rating. <a href="/disclaimer">Disclaimer</a>.</p>
+<footer><div class="wrap"><nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="${att}">${esc(attLabel)}</a><a href="/compare/paxg-vs-xaut">PAXG vs XAUT</a><a href="/reports">Reports</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/developers">API and MCP</a></nav>
+<p>${esc(footerDisclaimer)} <a href="/disclaimer">Disclaimer</a>.</p>
 <p>© ${new Date().getFullYear()} ${SITE_NAME}. <a href="/independent">Independent</a>; not affiliated with Ripple, the XRPL Foundation, or any token issuer listed. Endpoints: XRPL ${esc(endpointList()[0])}; Solana ${esc(SOLANA_ENDPOINT())}; Horizon ${esc(HORIZON_ENDPOINT())}; Soroban ${esc(SOROBAN_ENDPOINT())}; Ethereum ${esc(ethereumEndpoints()[0])}.</p></div></footer></body></html>`;
+};
 
 function header(): string {
   if (!snap) return `<div class="card">${lastError ? `Snapshot error: ${esc(lastError)}` : 'Loading first snapshot from XRPL… refresh in a few seconds.'}</div>`;
@@ -712,7 +742,8 @@ function xrplCite(t: TokenReport): [string, string] {
 function listPage() {
   return page({
     title: 'ReserveWatch · Tokenized commodity reserve health',
-    description: DEFAULT_DESCRIPTION, path: '/', refresh: true,
+    description: DEFAULT_DESCRIPTION, path: '/', refresh: true, locale: 'en',
+    alternates: alternatePaths('/'),
     jsonLd: [orgLd(CONTACT_EMAIL), websiteLd(), datasetLd(snap?.updatedAt)],
     body: `<div class="mast"><h1>${esc(TAGLINE)}</h1>
 <p class="lede">Public readings for tokenized assets. XRPL is the default view. Solana, Stellar and Ethereum are the other tabs. Not a buy or sell list.</p>
@@ -895,10 +926,12 @@ function tokenPage(t: TokenReport) {
   const bookRows = t.books.map(b => `<tr><td>${esc(b.pair)}</td><td>${usd(b.bestBidUsd, 4)} <span class="muted">(${b.fundedBids ?? b.bidCount}/${b.bidCount} funded)</span></td><td>${usd(b.bestAskUsd, 4)} <span class="muted">(${b.fundedAsks ?? b.askCount}/${b.askCount} funded)</span></td><td>${b.spreadPct == null ? '—' : fmt(b.spreadPct, 1) + '%'}</td></tr>`).join('');
   const holderRows = t.holders.topHolders.map(h => `<tr><td>${acct(h.account)}${h.label ? ` <span class="muted">(${esc(h.label)})</span>` : ''}</td><td>${fmt(h.balance, 4)}</td><td>${fmt(h.pct, 2)}%</td></tr>`).join('');
   const checks = t.checks.map(c => `<tr><td>${badge(c.severity)}</td><td>${esc(c.key)}</td><td>${esc(c.message)}</td></tr>`).join('');
+  const productFaqs = tokenProductFaqs(t.id, readingDay());
   return page({
     title: tokenTitle(t), description: tokenDescription(t), path: `/token/${t.id}`, refresh: true,
     jsonLd: [
       breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Commodities', path: '/commodities' }, { name: commodityMeta(t.metal).title, path: classHref(commodityMeta(t.metal).slug) }, { name: t.name, path: `/token/${t.id}` }]),
+      ...(productFaqs.length ? [faqPageLd(productFaqs)] : []),
       tokenThingLd({
         id: t.id, name: t.name, description: tokenDescription(t),
         properties: [
@@ -952,6 +985,7 @@ ${t.errors.length ? `<h3>Fetch errors</h3><ul>${t.errors.map(e => `<li>${esc(e)}
 ${vaultsPublic() ? tokenVaultLine(vaultsSnap, t.issuer, t.currency) : ''}
 <p class="muted">JSON: <a href="/api/tokens/${esc(t.id)}">/api/tokens/${esc(t.id)}</a> · More ${esc(METAL_NAME[t.metal] ?? t.metal)} tokens: <a href="${classHref(commodityMeta(t.metal).slug)}">${esc(commodityMeta(t.metal).title)} on XRPL</a> · <a href="/methodology">How checks work</a></p>
 ${historySection(t.id, DATA_DIR)}
+${productFaqs.length ? faqBlockHtml(productFaqs) : ''}
 ${citeLine('/token/' + t.id, t.updatedAt)}` });
 }
 
@@ -1401,6 +1435,10 @@ function learnLiveTable(slug: string): { html: string; asOf: string } {
       const ident = live ? chips(viewOf(live).categories.identity.items) : '<span class="muted">see snapshot</span>';
       return `<tr><td>${link(t.id, t.name)}</td><td><span class="pill">${esc(t.label)}</span></td><td>${ident}</td><td><span class="legacy-mark legacy-${t.status}">${t.status.toUpperCase()}</span></td></tr>`;
     }).join('')}</table><p class="muted">Legacy overall is the worst raw check and is not the comparison. Records that disagree with the account stay Critical. An unpublished issuer link stays Not confirmed.</p>` };
+  }
+  if (slug === LEARN_ATTESTATION_SLUG) {
+    const day = (asOf || new Date().toISOString()).slice(0, 10);
+    return { asOf: day, html: registryTableHtml(day) };
   }
   return { asOf, html: '' };
 }
@@ -2000,6 +2038,7 @@ function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, l
     { q: `Is ${token.displayCode} on ${chainName} backed?`, a: `${token.name} on ${chainName} is a public ledger reading. ReserveWatch can show reported supply and issuer controls. It cannot show that gold is in a vault, that a reserve was audited, or that a holder can redeem. ReserveWatch has not checked any vault. This is not a buy or sell rating.` },
     { q: `What can the ${chainName} ledger not show for ${token.displayCode}?`, a: 'Holder counts when the endpoint does not return them, AMM pool tables, order books, xrp-ledger.toml, and the legacy OK, WARN, and CRITICAL overall are not available on this ledger. 7-day volume is a separate labeled figure. A missing volume read is not measured, not zero. Those gaps are the ledger boundary. They are not a failed check and not proof that metal is missing.' },
     ...(token.bridged ? [{ q: `Is ${token.displayCode} on ${chainName} a bridged commodity token?`, a: `${token.name} is labeled bridged. ReserveWatch reads the ${chainName} token the project publishes. It does not check the token on another network, and it does not check a vault.` }] : []),
+    ...tokenProductFaqs(token.id, (row.updatedAt || new Date().toISOString()).slice(0, 10)),
   ];
   const siblings = CHAIN_TOKENS.filter(item => item.ledger === token.ledger && item.id !== token.id);
   const twins = CHAIN_TOKENS.filter(item => item.displayCode === token.displayCode && item.id !== token.id);
@@ -2124,7 +2163,10 @@ function llmsFullPages(): LlmsPage[] {
     { title: 'Independence', path: '/independent', html: INDEPENDENT() },
     { title: 'Disclaimer', path: '/disclaimer', html: DISCLAIMER },
     { title: 'Clawback, freeze and trust lines', path: '/learn/clawback-freeze-trust-lines', html: clawbackArticleHtml() },
-    ...LEARN_GUIDES.map(g => ({ title: g.h1, path: `/learn/${g.slug}`, html: g.body(ctx) })),
+    ...LEARN_GUIDES.map(g => ({ title: g.h1, path: `/learn/${g.slug}`, html: g.body({ ...ctx, asOf: todayUtc(), liveTable: g.slug === LEARN_ATTESTATION_SLUG ? registryTableHtml(todayUtc()) : ctx.liveTable }) })),
+    { title: COMPARE_H1, path: COMPARE_PATH, html: compareArticleHtml(todayUtc()) },
+    { title: 'State of tokenized commodity reserves', path: REPORTS_PATH, html: reportsIndexHtml() },
+    ...listReports().map(item => { const report = loadReport(item.id)!; const model = reportPageModel(report); return { title: model.h1, path: item.path, html: model.bodyInner }; }),
     ...(vaultsPublic() ? [{ title: OVERVIEW_H1.replace(/\.$/, ''), path: VAULTS_PATH, html: `<p>${esc(OVERVIEW_DESCRIPTION)}</p><p>${esc(vaultsPlain(vaultsSnap))}</p>${VAULT_FAQ.map(f => `<h2>${esc(f.q)}</h2><p>${esc(f.a)}</p>`).join('')}${methodNote()}` }] : !VAULTS.network ? [{ title: 'XRPL lending vaults are not yet active on mainnet', path: VAULTS_PATH, html: `<p>Public amendment status for SingleAssetVault, LendingProtocol and LendingProtocolV1_1. Earliest activation times hold only if the majority holds. The live section, API, MCP tools and daily snapshots start when the amendments are enabled.</p>${STATUS_FAQ.map(f => `<h2>${esc(f.q)}</h2><p>${esc(f.a)}</p>`).join('')}` }] : []),
   ];
 }
@@ -2559,21 +2601,31 @@ app.get('/api/commodities', (_q, r) => { r.json({ updatedAt: snap?.updatedAt ?? 
 app.get('/api/commodities/:slug', (q, r) => { const c = CLASS_PAGES.find(x => x.slug === q.params.slug); c ? r.json(commodityJson(c)) : r.status(404).json({ error: 'not found' }); });
 app.get('/learn', (_q, r) => { r.send(learnIndex()); });
 app.get('/learn/clawback-freeze-trust-lines', (_q, r) => { r.send(clawbackPillar()); });
-for (const g of LEARN_GUIDES) app.get(`/learn/${g.slug}`, (_q, r) => { r.send(learnGuidePage(g)); });
-app.get('/attestations', (_q, r) => {
-  const asOf = new Date().toISOString().slice(0, 10);
+for (const g of LEARN_GUIDES) {
+  if (g.slug === LEARN_ATTESTATION_SLUG) {
+    app.get(`/learn/${g.slug}`, (_q, r) => { r.send(learnAttestationPage('en', todayUtc())); });
+    continue;
+  }
+  app.get(`/learn/${g.slug}`, (_q, r) => { r.send(learnGuidePage(g)); });
+}
+
+function todayUtc(): string { return new Date().toISOString().slice(0, 10); }
+
+function attestationsPage(locale: Locale, asOf: string): string {
   const views = presentAttestations(asOf);
+  const faqs = attestationsFaqs(asOf);
+  const copy = msg(locale);
+  const path = locale === 'en' ? '/attestations' : localizedPath(locale, '/attestations');
+  const table = attestationsOverviewHtml(views);
   const latest = correctionsNewestFirst().slice(0, 3);
-  r.send(page({
-    title: 'Commodity token attestation registry: report dates and coverage · ReserveWatch',
-    description: "Issuer report dates, engagement types, firms, next-report dates and report coverage of today's on-chain supply for tracked commodity tokens. ReserveWatch has not audited any vault.",
-    path: '/attestations',
-    jsonLd: [breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Attestations', path: '/attestations' }])],
-    body: `<div class="legal legal-wide"><h1>Commodity token attestation registry</h1>
-<p class="cite-summary">For each tracked commodity token, ReserveWatch lists the issuer's latest published report: the reserve date, the date the firm signed, the engagement type in the report's own words, the firm, and the source PDF with its SHA-256. ${esc(ATTESTATION_DISCLAIMER)}</p>
-<p class="muted">Registry checked ${esc(ATTESTATION_CHECKED)}. Dates below are computed on ${esc(asOf)}. A missing date stays "Not published / none found". Each network is a separate row and is never added to another.</p>
-${attestationsOverviewHtml(views)}
-<h2 id="method">How these dates are computed</h2>
+  const intro = locale === 'en'
+    ? `<p class="cite-summary">For each tracked commodity token, ReserveWatch lists the issuer's latest published report: the reserve date, the date the firm signed, the engagement type in the report's own words, the firm, and the source PDF with its SHA-256. ${esc(ATTESTATION_DISCLAIMER)}</p>
+<p class="muted">Registry checked ${esc(ATTESTATION_CHECKED)}. Dates below are computed on ${esc(asOf)}. A missing date stays "Not published / none found". Each network is a separate row and is never added to another.</p>`
+    : attestationsLocaleIntro(locale, asOf, ATTESTATION_CHECKED);
+  const links = locale === 'en'
+    ? `<p>See also: <a href="/compare/paxg-vs-xaut">PAXG vs XAUT attestation facts</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/reports">Monthly reports</a>.</p>`
+    : localeSectionNav(locale);
+  const method = `<h2 id="method">How these dates are computed</h2>
 <ul>
 <li><b>Reserve date (as of)</b> is the date the report measures. <b>Report signed</b> is the date the firm signed or issued it. They are separate fields.</li>
 <li><b>Engagement</b> is copied from the report: for example an examination under AICPA attestation standards, an ISAE 3000 reasonable assurance engagement, agreed-upon procedures, or a physical inspection. ReserveWatch does not rank them.</li>
@@ -2584,10 +2636,141 @@ ${attestationsOverviewHtml(views)}
 </ul>
 <h2 id="corrections">Corrections</h2>
 <ul>${latest.map(c => `<li><b>${esc(c.date)}</b> · ${esc(c.field)}: was ${esc(c.was)} Now ${esc(c.now)} <a href="${esc(c.sourceUrl)}" target="_blank" rel="noopener">Source</a></li>`).join('')}</ul>
-<p><a href="${CORRECTIONS_PATH}">Full corrections log</a> · JSON: <a href="/api/attestations">/api/attestations</a> · <a href="/api/corrections">/api/corrections</a></p>
-<p class="meter-cap">${esc(PUBLIC_RECORD_DISCLAIMER)}</p>
+<p><a href="${CORRECTIONS_PATH}">Full corrections log</a> · JSON: <a href="/api/attestations">/api/attestations</a> · <a href="/api/corrections">/api/corrections</a></p>`;
+  return page({
+    title: copy.titleAttestations,
+    description: copy.descriptionAttestations,
+    path, locale, alternates: alternatePaths('/attestations'),
+    jsonLd: [
+      breadcrumbLd([{ name: 'ReserveWatch', path: locale === 'en' ? '/' : localizedPath(locale, '/') }, { name: copy.h1Attestations, path }]),
+      faqPageLd(faqs),
+    ],
+    body: `<div class="legal legal-wide"><h1>${esc(copy.h1Attestations)}</h1>
+${intro}
+${table}
+${locale === 'en' ? method : `<p><a href="${CORRECTIONS_PATH}">Corrections log</a></p>`}
+${links}
+${faqBlockHtml(faqs, copy.shortAnswers)}
+${locale === 'en' ? `<p class="meter-cap">${esc(PUBLIC_RECORD_DISCLAIMER)}</p>` : disclaimersHtml(locale)}
 ${citeLine('/attestations', asOf)}</div>`,
-  }));
+  });
+}
+
+function comparePage(locale: Locale, asOf: string): string {
+  const copy = msg(locale);
+  const path = locale === 'en' ? COMPARE_PATH : localizedPath(locale, COMPARE_PATH);
+  const model = comparePageModel(asOf);
+  const checkedDate = ATTESTATION_CHECKED;
+  const intro = locale === 'en' ? compareArticleHtml(asOf).replace(faqBlockHtml(compareFaqs(asOf)), '') : compareLocaleIntro(locale, asOf, checkedDate) + compareTableHtml(asOf) + localeSectionNav(locale) + faqBlockHtml(compareFaqs(asOf), copy.shortAnswers) + disclaimersHtml(locale);
+  if (locale === 'en') {
+    return page({
+      title: model.title, description: model.description, path, ogType: 'article', locale: 'en',
+      alternates: alternatePaths(COMPARE_PATH),
+      jsonLd: model.jsonLd,
+      body: `<div class="legal legal-wide"><h1>${esc(COMPARE_H1)}</h1>${model.bodyInner}${citeLine(COMPARE_PATH, asOf)}</div>`,
+    });
+  }
+  return page({
+    title: copy.titleCompare, description: copy.descriptionCompare, path, ogType: 'article', locale,
+    alternates: alternatePaths(COMPARE_PATH),
+    jsonLd: [
+      breadcrumbLd([{ name: 'ReserveWatch', path: localizedPath(locale, '/') }, { name: copy.h1Compare, path }]),
+      faqPageLd(compareFaqs(asOf)),
+    ],
+    body: `<div class="legal legal-wide"><h1>${esc(copy.h1Compare)}</h1>${intro}${citeLine(COMPARE_PATH, asOf)}</div>`,
+  });
+}
+
+function learnAttestationPage(locale: Locale, asOf: string): string {
+  const copy = msg(locale);
+  const path = locale === 'en' ? LEARN_ATTESTATION_PATH : localizedPath(locale, LEARN_ATTESTATION_PATH);
+  const table = registryTableHtml(asOf);
+  if (locale === 'en') {
+    return page({
+      title: copy.titleLearn, description: copy.descriptionLearn, path, ogType: 'article', locale: 'en',
+      alternates: alternatePaths(LEARN_ATTESTATION_PATH),
+      jsonLd: learnAttestationJsonLd(asOf),
+      body: `<div class="legal legal-wide"><h1>${esc(copy.h1Learn)}</h1><p class="muted">Last updated ${esc(asOf)} · <a href="/learn">All guides</a></p>${learnAttestationBody(asOf, table)}${citeLine(LEARN_ATTESTATION_PATH, asOf)}</div>`,
+    });
+  }
+  return page({
+    title: copy.titleLearn, description: copy.descriptionLearn, path, ogType: 'article', locale,
+    alternates: alternatePaths(LEARN_ATTESTATION_PATH),
+    jsonLd: learnAttestationJsonLd(asOf),
+    body: `<div class="legal legal-wide"><h1>${esc(copy.h1Learn)}</h1>
+${localeSectionNav(locale)}
+${learnLocaleProse(locale, asOf)}
+${table}
+${faqBlockHtml(learnAttestationFaqs(asOf), copy.shortAnswers)}
+${disclaimersHtml(locale)}
+${citeLine(LEARN_ATTESTATION_PATH, asOf)}</div>`,
+  });
+}
+
+function localeHomePage(locale: Locale): string {
+  const copy = msg(locale);
+  const path = localizedPath(locale, '/');
+  let answer = '';
+  if (snap) {
+    const summary = summarizeState(stateRows(), snap.updatedAt, snap.marketActivity);
+    const phrases = volumeDepthPhrases(locale, summary.volumeUsd, summary.depthUsd);
+    answer = `<p class="answer">${esc(translatedStateAnswer(locale, { asOf: summary.asOf, tokens: summary.tokens, issuers: summary.issuers, volume: phrases.volume, depth: phrases.depth, critical: summary.critical, warn: summary.warn, ok: summary.ok }))}</p>${citeLine('/', snap.updatedAt)}`;
+  }
+  return page({
+    title: copy.titleHome, description: copy.descriptionHome, path, locale, refresh: true,
+    alternates: alternatePaths('/'),
+    jsonLd: [orgLd(CONTACT_EMAIL), websiteLd(), datasetLd(snap?.updatedAt)],
+    body: `<div class="mast"><h1>${esc(copy.h1Home)}</h1>
+<p class="lede">${esc(copy.ledeHome)}</p>
+${ledgerSwitch('xrpl', ledgerBoard('xrpl'))}
+${answer}
+<p class="muted">${esc(copy.boardNote)}</p>
+${localeSectionNav(locale)}
+${header()}
+${legendRow()}
+${labelsFold('xrpl')}</div>
+${classStrip('xrpl')}
+${activitySection('xrpl')}
+${latestNewsHtml()}
+${todayLine('xrpl')}
+${bottomLedgerTables('xrpl')}
+${vaultsChrome() ? homeTile(vaultsSnap) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR)) : ''}`,
+  });
+}
+
+function reportsIndexPage(): string {
+  return page({
+    title: REPORTS_INDEX_TITLE, description: REPORTS_INDEX_DESCRIPTION, path: REPORTS_PATH,
+    jsonLd: [breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Reports', path: REPORTS_PATH }])],
+    body: `<div class="legal"><h1>State of tokenized commodity reserves</h1>${reportsIndexHtml()}${citeLine(REPORTS_PATH)}</div>`,
+  });
+}
+
+function reportIssuePage(id: string): string | null {
+  const report = loadReport(id);
+  if (!report) return null;
+  const model = reportPageModel(report);
+  return page({
+    title: model.title, description: model.description, path: model.path, ogType: 'article',
+    jsonLd: model.jsonLd,
+    body: `<div class="legal legal-wide"><h1>${esc(model.h1)}</h1>${model.bodyInner}${citeLine(model.path, report.periodEnd)}</div>`,
+  });
+}
+
+app.get('/attestations', (_q, r) => { r.send(attestationsPage('en', todayUtc())); });
+app.get(COMPARE_PATH, (_q, r) => { r.send(comparePage('en', todayUtc())); });
+app.get(REPORTS_PATH, (_q, r) => { r.send(reportsIndexPage()); });
+app.get(`${REPORTS_PATH}/:id.json`, (q, r) => {
+  const report = loadReport(String(q.params.id));
+  if (!report) return void r.status(404).json({ error: 'not found' });
+  r.set('Access-Control-Allow-Origin', '*').json(reportJsonPayload(report));
+});
+app.get(`${REPORTS_PATH}/:id.csv`, (q, r) => {
+  const report = loadReport(String(q.params.id));
+  if (!report) return void r.status(404).type('text/plain').send('Not found');
+  r.set('Access-Control-Allow-Origin', '*').type('text/csv; charset=utf-8')
+    .set('Content-Disposition', `attachment; filename="reservewatch-${report.id}.csv"`)
+    .send(reportCsv(report));
 });
 app.get(CORRECTIONS_PATH, (_q, r) => {
   const rows = correctionsNewestFirst();
@@ -2607,6 +2790,17 @@ ${citeLine(CORRECTIONS_PATH, newest)}</div>`,
 app.get('/api/corrections', (_q, r) => {
   r.json({ canonicalUrl: `${SITE_URL}${CORRECTIONS_PATH}`, corrections: correctionsNewestFirst() });
 });
+app.get(`${REPORTS_PATH}/:id`, (q, r) => {
+  const html = reportIssuePage(String(q.params.id));
+  if (!html) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1><p>Unknown report. <a href="/reports">See all reports</a>.</p>' }));
+  r.send(html);
+});
+for (const lang of ['es', 'ja', 'ko'] as const) {
+  app.get(`/${lang}`, (_q, r) => { r.send(localeHomePage(lang)); });
+  app.get(`/${lang}/attestations`, (_q, r) => { r.send(attestationsPage(lang, todayUtc())); });
+  app.get(`/${lang}${COMPARE_PATH}`, (_q, r) => { r.send(comparePage(lang, todayUtc())); });
+  app.get(`/${lang}${LEARN_ATTESTATION_PATH}`, (_q, r) => { r.send(learnAttestationPage(lang, todayUtc())); });
+}
 app.get('/api', (_q, r) => { r.redirect(301, DEVELOPERS_PATH); });
 app.get(DEVELOPERS_PATH, (_q, r) => {
   const d = developersPage({ siteUrl: SITE_URL, vaults: VAULTS.network, daily: VAULTS.network ? listDaily(DATA_DIR, VAULTS.network) : [], rateLimitPerMin: RATE_LIMIT_PER_MIN });
