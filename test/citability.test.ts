@@ -365,6 +365,10 @@ for (const network of ['devnet', 'mainnet'] as const) {
       assert.ok(spec.paths['/api/vaults/v1/snapshots']);
       const lic = await (await get('/license')).text();
       assert.equal(lic.includes('id="vaults"'), !test);
+      assert.equal(lic.includes('id="vaults-notice"'), !test);
+      assert.equal(lic.includes('Other readings:'), !test);
+      assert.equal(/same terms|cite ReserveWatch/.test(lic), false);
+      assert.match(lic, /id="reuse-note"/);
       const ov = await (await get('/vaults')).text();
       assert.equal(ov.includes('"@type":"Dataset"'), true);
       assert.match(ov, /api\/vaults\/v1\/snapshots/);
@@ -380,7 +384,10 @@ for (const network of ['devnet', 'mainnet'] as const) {
       assert.equal(idx.snapshots[0].sha256, entry.sha256);
       const file = await get(`/vaults/snapshots/${entry.date}.json`);
       assert.equal(file.headers.get('x-content-sha256'), entry.sha256);
-      const loans = await (await get('/api/vaults/v1/loans')).json() as { loans: { collateral_asset: null }[] };
+      const loans = await (await get('/api/vaults/v1/loans')).json() as { loans: { collateral_asset: null }[]; notice: string; license: string };
+      assert.equal(loans.notice, 'https://thereservewatch.com/license#vaults-notice');
+      assert.equal(loans.license, 'CC-BY-4.0');
+      assert.equal(JSON.parse(await (await get(`/vaults/snapshots/${entry.date}.json`)).text()).license.spdx, 'CC-BY-4.0');
       assert.ok(loans.loans.length > 0 && loans.loans.every(l => l.collateral_asset === null));
       const mcp = await (await get('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_loans', arguments: {} } }) })).json() as { result: { structuredContent: { data: { testNetwork: boolean; loans: unknown[] } } } };
       assert.equal(mcp.result.structuredContent.data.testNetwork, test);

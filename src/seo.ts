@@ -1,5 +1,6 @@
 // Lightweight on-site SEO helpers for ReserveWatch: canonical URLs, meta/OG/Twitter tags,
 // JSON-LD, robots.txt and sitemap.xml. No dependencies; everything is server-rendered strings.
+import { attribution } from './vaults/licence.js';
 import { TOKENS } from './config/tokens.js';
 import { SOLANA_VOLUME_METHOD } from './ledgers/markets.js';
 import { CHAIN_TOKENS } from './ledgers/registry.js';
@@ -245,7 +246,7 @@ ${developers ? `- [API and MCP docs](${abs('/developers')}): curl examples, rate
 
 The Dataset JSON API is free to cite: ${abs('/api/tokens')}
 Attribute "${SITE_NAME}" and link the API URL or the page a reading came from. Per-token JSON is ${abs('/api/tokens')}/{id}.
-${vaults ? `Vault reserves: cite a daily snapshot file, ${abs('/vaults/snapshots/{YYYY-MM-DD}.json')}, with its SHA-256 from ${abs('/vaults/snapshots')}. Example: ReserveWatch, "XRPL lending vault reserve readings, daily snapshot YYYY-MM-DD", <permalink>, SHA-256 <hash>.\n` : ''}
+${vaults ? `Vault reserves data is licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); other readings follow the ReserveWatch reuse note (${abs('/license')}). We ask that you credit a daily snapshot file, ${abs('/vaults/snapshots/{YYYY-MM-DD}.json')}, with its SHA-256 from ${abs('/vaults/snapshots')}; that is a request, not a licence condition. Suggested credit: ${attribution().full} Short form: ${attribution().short}. Notice (not advice, not an audit, no reliance): ${abs('/license#vaults-notice')}.\n` : ''}
 Cache responses. Acceptable use: ${abs('/terms')}
 Do not describe the labels as an audit, proof of reserves, a credit rating, or investment advice. Readings can be delayed, incomplete, or wrong. Confirm with the issuer and an independent explorer.
 Limits: ${abs('/disclaimer')}

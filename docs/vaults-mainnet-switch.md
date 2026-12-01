@@ -23,6 +23,7 @@ Before activation, `mainnet` mode is safe to turn on: the page shows "Not yet ac
    - Locked files unchanged: `public/logo.png` (`f97fe3e1…`), `public/og-share.png` (`d41a7e3f…`).
    - Do not touch Fly secrets `REFRESH_TOKEN`, `SAME_AS_URLS`, `CONTACT_EMAIL`.
    - `/home/box/.fly/bin/flyctl deploy -a reservewatch --depot=false --buildkit --ha=false`
+1a. **Licensor name (no action at launch).** Leave `LICENSOR_NAME` unset. Daily files and `/license` then read `© <year> ReserveWatch` (there is no LLC yet). Once an LLC is formed, set it: `flyctl secrets set LICENSOR_NAME="<legal entity name>" -a reservewatch`. That adds a secret, leaves the existing ones untouched, and restarts the app. Files published after that read `© <year> <LICENSOR_NAME> d/b/a ReserveWatch`, and files already published keep their bytes. Never set it to anything other than the legal entity's name.
 2. **Optional pre-activation arm (recommended ~Dec 8):** `flyctl secrets set VAULTS_NETWORK=mainnet -a reservewatch` (adds a secret; existing secrets untouched; triggers a restart). Result: nav item + tile read "Not yet active on mainnet"; the reader follows each new validated ledger so the first VaultCreate / LoanBrokerSet / LoanSet after activation is captured. If you would rather not show a pre-launch page, skip to step 3 and set `VAULTS_START_LEDGER` to the activation ledger instead.
 3. **Verify activation on-ledger** (do not rely on news or dashboards):
    ```
@@ -46,6 +47,7 @@ Before activation, `mainnet` mode is safe to turn on: the page shows "Not yet ac
 - `VAULTS_FEATURE_RPC_URLS` (rippled servers for `feature`)
 - `VAULTS_DISCOVERY` = `ledgers` (mainnet default: follow new ledgers) | `scan` (test networks: whole-state ledger_data, resumable)
 - `VAULTS_LEDGERS_PER_RUN` (default 400), `VAULTS_SCAN_MAX_PAGES` (default 3000), `VAULTS_START_LEDGER`, `VAULTS_REFRESH_SEC` (default 900)
+- `LICENSOR_NAME` (optional; unset at launch = "© <year> ReserveWatch"; set once an LLC exists)
 - `VAULTS_PREVIEW_CHROME=1` local demo only: show nav + tile on a test network. Never set in production.
 
 ## Known limits (Phase 1)
@@ -70,3 +72,10 @@ Before activation, `mainnet` mode is safe to turn on: the page shows "Not yet ac
 - **Rate limit:** 120 requests per minute per IP across `/api/*` and `/mcp` (in memory, keyed on `Fly-Client-IP`), `429` + `Retry-After` over that. `RATE_LIMIT_PER_MIN` overrides it; `0` turns it off. Pages, feeds and `/healthz` are not limited.
 - **How to cite:** block on `/vaults/method`, `/vaults/snapshots` and `/developers` with snapshot permalinks, SHA-256 hashes, text and BibTeX examples.
 - No new secrets, machines or volumes.
+
+## Licence fixes (feature/vault-licence-fixes)
+- Vault data is scoped to **CC BY 4.0** (`CC-BY-4.0`): daily snapshot files, the free vault JSON API and the vault MCP tools. Everything else, plus the ReserveWatch name and logo, stays under the ReserveWatch reuse note. See `/license#vaults`.
+- New daily files use schema `reservewatch.vault-reserves.daily/2`, which has a structured `license` object (SPDX id, deed, legal code, attribution, copyright, notice, terms), a top-level `copyright` and the compact no-reliance `note`. Files already on the volume (testnet/devnet `/1` files) are never rewritten. The hash chain links `/1` and `/2` files because it hashes file bytes. `verifyChain()` in `src/vaults/snapshots.ts` checks it.
+- The no-reliance notice is at `/license#vaults-notice`, shown in mainnet mode. It is linked from `/vaults/method`, `/vaults/snapshots`, `/developers`, every vault API response (`notice`, `license`, `licenseUrl`) and every vault MCP result.
+- `LICENSOR_NAME`: optional, unset at launch (see step 1a).
+- **Smoke test after activation:** `curl -s https://thereservewatch.com/vaults/snapshots/<date>.json | jq .license.spdx` returns `"CC-BY-4.0"`, and `/license#vaults-notice` shows the notice.
