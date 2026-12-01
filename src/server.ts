@@ -30,7 +30,7 @@ import { eventsRss, historySection, readEvents, readingFromChain, readingFromXrp
 import { ATTESTATION_CHECKED, ATTESTATION_DISCLAIMER, COVERAGE_RULE, NEXT_REPORT_RULE, presentAttestation, presentAttestations, PUBLIC_RECORD_DISCLAIMER, REPORT_GRACE_DAYS, setAttestationSupplyLookup } from './content/attestations.js';
 import { CORRECTIONS_PATH, correctionsNewestFirst } from './content/corrections.js';
 import { ETH_TOKENS, ethTokenById, readEthereumLedger, ethereumEndpoints, type EthReading } from './ledgers/ethereum.js';
-import { ETHEREUM_LEDGER_PATH, ethLedgerPage, ethTokenPage, publicEth, type PageParts } from './ethereum-pages.js';
+import { ETHEREUM_LEDGER_PATH, ethereumBoardCard, ethereumVolumeMarket, ethLedgerPage, ethTokenPage, publicEth, type PageParts } from './ethereum-pages.js';
 import { attestationBlock, attestationsOverviewHtml, cardEvidenceHtml, chainExplorers, chainFlags, citeSummary, evidenceRowHtml, xrplExplorers, xrplFlags } from './evidence.js';
 import { commodityEscrowRows, escrowPayload, escrowTableHtml, readAllowTrustLineLocking, rlusdEscrowRow, RLUSD_ISSUER } from './escrow.js';
 import { handleMcpMessage, wantsEventStream, type McpContext } from './mcp.js';
@@ -510,12 +510,12 @@ const LEDGER_COPY: Record<Exclude<LedgerTab, 'xrpl'>, { h1: string; title: strin
   all: {
     h1: 'On-chain reserve health for commodity tokens on four ledgers',
     title: 'Four ledgers, listed separately · ReserveWatch',
-    description: 'XRPL, Solana, and Stellar commodity tokens on this board. Ethereum is a separate page and is not added in. Not a vault check.',
-    lede: 'Public readings for commodity tokens on XRPL, Solana, and Stellar. Ethereum gold tokens are listed separately and are not added in. Not a buy or sell list.',
+    description: 'XRPL, Solana, Stellar, and Ethereum commodity tokens, each named by ledger. Figures are not added across ledgers. Not a vault check.',
+    lede: 'Public readings for commodity tokens on XRPL, Solana, Stellar, and Ethereum. Each card names its ledger. Supplies and volumes are not added together. Not a buy or sell list.',
   },
 };
 function ledgerTabs(active: LedgerTab | 'ethereum'): string {
-  // Ethereum has its own board (PAXG, XAUT). It sits after Stellar and before All. The All board stays XRPL, Solana, and Stellar; Ethereum is not added into it.
+  // Ethereum sits after Stellar and before All. The All board includes Ethereum cards; supplies are not added across ledgers.
   const tabs: { id: LedgerTab | 'ethereum'; href: string; label: string }[] = [...LEDGER_TABS.slice(0, 3), { id: 'ethereum', href: ETHEREUM_LEDGER_PATH, label: 'Ethereum' }, ...LEDGER_TABS.slice(3)];
   return `<nav class="ledger-tabs" role="tablist" aria-label="Ledger">${tabs.map(tab => `<a class="ledger-tab" role="tab" data-ledger="${tab.id}" href="${tab.href}"${tab.id === active ? ' aria-current="page"' : ''}><span class="ledger-dot" aria-hidden="true"></span>${tab.label}</a>`).join('')}</nav>`;
 }
@@ -542,7 +542,17 @@ function switchRows() {
       countInTotal: !(token.ledger === 'stellar' && supply === 0),
     };
   });
-  return [...xrpl, ...extra];
+  const eth = ETH_TOKENS.map(token => {
+    const live = ethReadings.find(row => row.id === token.id);
+    return {
+      id: token.id, ledger: 'Ethereum', ledgerId: 'ethereum', name: token.name, code: token.displayCode,
+      metal: 'gold', grams: token.gramsPerToken, supply: live?.supply ?? null, bridged: false, unit: 'oz',
+      holders: 'Not measured', href: `/token/${token.id}`,
+      // Ethereum ounces stay off the combined gold line. They are not added to XRPL, Solana, or Stellar.
+      countInTotal: false,
+    };
+  });
+  return [...xrpl, ...extra, ...eth];
 }
 function ledgerBoard(which: LedgerTab): string {
   const gold = commodityMeta('XAU');
@@ -573,7 +583,8 @@ function ledgerBoard(which: LedgerTab): string {
       meterVoice: 'quote',
     });
   }).join('');
-  return `<div class="board">${xrpl + chain || '<p class="muted">No tokens in this reading yet.</p>'}</div>`;
+  const eth = which === 'all' ? ETH_TOKENS.map(token => ethereumBoardCard(token, ethReadings.find(row => row.id === token.id))).join('') : '';
+  return `<div class="board">${xrpl + chain + eth || '<p class="muted">No tokens in this reading yet.</p>'}</div>`;
 }
 const LEDGER_JS = `(function(){var box=document.getElementById('ledger-search');var view=document.getElementById('ledger-view');if(!box||!view)return;var cards=[].slice.call(view.querySelectorAll('.token-card'));box.addEventListener('input',function(){var q=box.value.trim().toLowerCase();cards.forEach(function(card){var hay=(card.getAttribute('data-name')||'').toLowerCase();card.hidden=q.length>0&&hay.indexOf(q)<0;});});})();`;
 function ledgerSwitch(active: LedgerTab, inner: string): string {
@@ -587,8 +598,9 @@ function ledgerSwitch(active: LedgerTab, inner: string): string {
   const metalLine = ['gold', 'silver', 'platinum', 'palladium'].filter(name => byMetal.has(name)).map(name => `${name.charAt(0).toUpperCase()}${name.slice(1)} ${fmtNum(byMetal.get(name)!)} oz`).join(' · ');
   const missing = shown.filter(row => row.holders === 'not available').length;
   const zeroNote = active === 'stellar' || active === 'all' ? ' A token with 0 issued on Stellar stays listed and is left out of this total.' : '';
+  const ethNote = active === 'all' ? ' Ethereum supply is on its own cards and is not included in this ounce line.' : '';
   const countWord = counted.length === 1 ? 'token' : 'tokens';
-  return `${ledgerTabs(active)}<label class="ledger-search">Search tokens <input id="ledger-search" type="search" autocomplete="off"></label><p class="muted" id="ledger-totals">${counted.length} ${countWord} in the total${metalLine ? `: ${metalLine}` : ''}.${missing ? ` ${missing} with holders not available.` : ''}${zeroNote} Not a vault check.</p><div id="ledger-view" data-ledger="${active}">${inner}</div><script>${LEDGER_JS}</script>`;
+  return `${ledgerTabs(active)}<label class="ledger-search">Search tokens <input id="ledger-search" type="search" autocomplete="off"></label><p class="muted" id="ledger-totals">${counted.length} ${countWord} in the total${metalLine ? `: ${metalLine}` : ''}.${missing ? ` ${missing} with holders not available.` : ''}${zeroNote}${ethNote} Not a vault check.</p><div id="ledger-view" data-ledger="${active}">${inner}</div><script>${LEDGER_JS}</script>`;
 }
 function legendRow(): string {
   return `<ul class="legend-row">
@@ -599,7 +611,9 @@ function legendRow(): string {
 </ul>`;
 }
 function labelsFold(which: LedgerTab): string {
-  const extra = which === 'xrpl' ? '' : `<p>On Solana and Stellar, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available on this ledger. That is the ledger boundary. It is not a failed check.</p>`;
+  const extra = which === 'xrpl' ? '' : which === 'all'
+    ? `<p>On Solana and Stellar, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available on this ledger. On Ethereum, AMM and DEX liquidity, peg vs spot, holders, trust lines, and 7-day volume are Not measured. That is the ledger boundary. It is not a failed check and it is not zero.</p>`
+    : `<p>On Solana and Stellar, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available on this ledger. That is the ledger boundary. It is not a failed check.</p>`;
   return `<details class="fold"><summary>What the labels mean</summary><div class="fold-body">
 <p><b>Measured</b> means the reading could be taken: pool depth at or above about $${n0(LOW_LIQ_USD)}, a reliable price within ${PEG_WARN_PCT}% of spot, or an issuer listed in its own xrp-ledger.toml. It is not proof of backing.</p>
 <p><b>Feature</b> means clawback, restricted access, a concentrated holder, or the ability to freeze a line. It says what holders are exposed to. It is not an adverse event, and it is not risk-free.</p>
@@ -617,7 +631,8 @@ function activitySection(which: LedgerTab): string {
   const xrpl = snap?.marketActivity && snap.marketActivity.usdTotal != null
     ? `<div data-ledger="xrpl" data-volume-scope="ledger"><h3>XRP Ledger</h3>${xrplVolumeInner(snap.marketActivity)}</div>`
     : `<div data-ledger="xrpl" data-volume-scope="ledger"><h3>XRP Ledger</h3><p class="volume">7-day volume not measured.</p></div>`;
-  return `<section class="activity" aria-label="Market activity"><h2>Market activity</h2><p class="volume">Each ledger is shown on its own. These figures are not added together.</p><div class="activity-ledgers">${xrpl}${chainVolumeBlock('solana', 'h3')}${chainVolumeBlock('stellar', 'h3')}</div></section>`;
+  const ethereum = `<div data-ledger="ethereum" data-volume-scope="ledger"><h3>Ethereum</h3><p class="volume">7-day volume: Not measured. It is not zero, and it is not added to the other ledgers.</p></div>`;
+  return `<section class="activity" aria-label="Market activity"><h2>Market activity</h2><p class="volume">Each ledger is shown on its own. These figures are not added together.</p><div class="activity-ledgers">${xrpl}${chainVolumeBlock('solana', 'h3')}${chainVolumeBlock('stellar', 'h3')}${ethereum}</div></section>`;
 }
 function ledgerNewsSection(which: Exclude<LedgerTab, 'xrpl'>): string {
   const items = which === 'all'
@@ -633,7 +648,7 @@ function ledgerNewsSection(which: Exclude<LedgerTab, 'xrpl'>): string {
 function todayLine(which: LedgerTab): string {
   if (which === 'xrpl') return `<p class="muted">Today: ${esc(trackedClassList())}. Other classes are explained under Commodities until a public issuer can be confirmed. JSON: <a href="/api/tokens">/api/tokens</a> (<code>status</code> and <code>checks</code> unchanged; <code>presentation</code> is model ${PRESENTATION_MODEL}).</p>`;
   const href = which === 'all' ? '/api/tokens?ledger=all' : `/api/tokens?ledger=${which}`;
-  const today = which === 'all' ? `XRPL ${trackedClassList()}; Solana and Stellar gold` : 'gold';
+  const today = which === 'all' ? `XRPL ${trackedClassList()}; Solana, Stellar, and Ethereum gold` : 'gold';
   return `<p class="muted">Today: ${esc(today)}. Other classes are explained under Commodities until a public issuer can be confirmed. JSON: <a href="${href}">${esc(href)}</a> (<code>presentation</code> is model ${PRESENTATION_MODEL}).</p>`;
 }
 function shortHost(src: string): string {
@@ -660,7 +675,9 @@ function chainAsOf(which: Exclude<LedgerTab, 'xrpl'>): string {
   if (which === 'all') {
     const xrpl = snap?.updatedAt ? `XRPL updated <b>${esc(snap.updatedAt)}</b>` : 'XRPL reading not loaded';
     const chain = clock.when ? `Solana and Stellar updated <b>${esc(clock.when)}</b>` : 'Solana and Stellar reading not loaded';
-    return `<p class="asof">${xrpl} · ${chain} · ${spotBit}</p>`;
+    const ethWhen = ethReadings.map(row => row.updatedAt).filter(Boolean).sort().at(-1);
+    const eth = ethWhen ? `Ethereum updated <b>${esc(ethWhen)}</b>` : 'Ethereum reading not loaded';
+    return `<p class="asof">${xrpl} · ${chain} · ${eth} · ${spotBit}</p>`;
   }
   const when = clock.when ? `Updated <b>${esc(clock.when)}</b>` : 'No ledger reading loaded yet';
   return `<p class="asof">${when} · ${spotBit}</p>`;
@@ -671,7 +688,7 @@ function ledgerAnswer(which: Exclude<LedgerTab, 'xrpl'>): string {
   const day = (which === 'all' ? (snap?.updatedAt || clock.when) : clock.when).slice(0, 10);
   const when = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : 'the latest reading';
   if (which === 'all') {
-    return `As of ${when}, ReserveWatch listed ${rows.length} commodity tokens on XRPL, Solana, and Stellar. Ethereum is on its own page and is not included in this count. 7-day volume is shown separately for each ledger and those figures are not added together. The legacy OK, WARN, and CRITICAL overall is on XRPL cards only. It is not a buy or sell rating and not proof of reserves.`;
+    return `As of ${when}, ReserveWatch listed ${rows.length} commodity tokens on XRPL, Solana, Stellar, and Ethereum. Each ledger is named on its own card. Supplies and 7-day volumes are not added together. The legacy OK, WARN, and CRITICAL overall is on XRPL cards only. It is not a buy or sell rating and not proof of reserves.`;
   }
   const name = which === 'solana' ? 'Solana' : 'Stellar';
   const volume = which === 'solana' ? SOLANA_VOLUME_METHOD : STELLAR_VOLUME_METHOD;
@@ -1947,8 +1964,8 @@ function ledgerFaqs(which: Exclude<LedgerTab, 'xrpl'>): { q: string; a: string }
     { q: 'Does a Stellar commodity-token reading prove gold is in a vault?', a: 'No. On-ledger supply counts tokens. It does not show that gold is in a vault. A token with 0 issued on Stellar stays listed and is left out of the ounce total. ReserveWatch has not checked any vault, reserve, or audit.' },
   ];
   return [
-    { q: 'Which commodity tokens are on this page?', a: 'The board lists tracked commodity tokens on XRPL, Solana, and Stellar. Ethereum gold tokens are on the Ethereum page and are not added into this board. Solana and Stellar entries are gold. Other classes stay on their commodity pages until a public issuer is confirmed. This is not every token on those networks.' },
-    { q: 'Is the 7-day volume a total across ledgers?', a: 'No. XRP Ledger, Solana, and Stellar each have their own labeled 7-day volume. Ethereum is not folded into those figures. The figures are not added together. A missing figure is not measured, not zero. The figure is not a buy or sell rating and not proof of reserves.' },
+    { q: 'Which commodity tokens are on this page?', a: 'The board lists tracked commodity tokens on XRPL, Solana, Stellar, and Ethereum. Each card names its ledger. Ethereum rows link to their own token pages. Supplies are not added across ledgers. Solana, Stellar, and Ethereum entries here are gold. Other classes stay on their commodity pages until a public issuer is confirmed. This is not every token on those networks.' },
+    { q: 'Is the 7-day volume a total across ledgers?', a: 'No. XRP Ledger, Solana, and Stellar each have their own labeled 7-day volume. Ethereum 7-day volume is Not measured. The figures are not added together. A missing figure is not measured, not zero. The figure is not a buy or sell rating and not proof of reserves.' },
   ];
 }
 function ledgerDataset(which: Exclude<LedgerTab, 'xrpl'>, copy: { h1: string; description: string }, path: string) {
@@ -1956,7 +1973,7 @@ function ledgerDataset(which: Exclude<LedgerTab, 'xrpl'>, copy: { h1: string; de
     ? 'Public Solana RPC reads of mint supply and mint or freeze authority, plus a public gold spot price when a quote exists. Not a vault inspection.'
     : which === 'stellar'
       ? 'Public Stellar Horizon and Soroban reads of supply and issuer controls, plus a public gold spot price when a quote exists. Not a vault inspection.'
-      : 'Public XRPL, Solana, and Stellar readings for tracked commodity tokens. Ethereum readings stay on their own page. 7-day volume is labeled separately for each ledger and is not added together. Not a vault inspection.';
+      : 'Public XRPL, Solana, Stellar, and Ethereum readings for tracked commodity tokens. Each ledger is labeled on its own. 7-day volume is not added together. Ethereum 7-day volume is not measured. Not a vault inspection.';
   const keywords = which === 'all'
     ? ['commodity tokens', 'XRPL', 'Solana', 'Stellar', 'Ethereum', 'tokenized gold']
     : ['commodity tokens', 'tokenized gold', which === 'solana' ? 'Solana' : 'Stellar'];
@@ -2890,7 +2907,6 @@ app.get('/api/tokens', (q, r) => {
     return void r.status(400).json({ error: 'unknown ledger' });
   }
   if (which === 'ethereum') {
-    // Ethereum is listed on its own. ledger=all stays XRPL, Solana and Stellar so older readers see the same shape.
     const tokens = ETH_TOKENS.map(token => publicEth(token, ethReadings.find(row => row.id === token.id)));
     r.json({ ledger: 'ethereum', updatedAt: tokens.map(t => t.updatedAt).filter(Boolean).sort().at(-1) ?? null, tokens });
     return;
@@ -2898,11 +2914,12 @@ app.get('/api/tokens', (q, r) => {
   if (which === 'solana' || which === 'stellar' || which === 'all') {
     const extra = chainReadings.filter(row => which === 'all' || row.ledger === which).map(row => publicChain(row));
     const xrpl = which === 'all' && snap ? publicSnap(snap).tokens : [];
+    const eth = which === 'all' ? ETH_TOKENS.map(token => publicEth(token, ethReadings.find(row => row.id === token.id))) : [];
     const parts = separateLedgers([ledgerMarket('xrpl'), ledgerMarket('solana'), ledgerMarket('stellar')]);
     const marketActivity = which === 'all'
-      ? Object.fromEntries(parts.map(row => [row.ledger, row]))
+      ? { ...Object.fromEntries(parts.map(row => [row.ledger, row])), ethereum: ethereumVolumeMarket() }
       : ledgerMarket(which);
-    r.json({ ledger: which, updatedAt: extra[0]?.updatedAt ?? snap?.updatedAt ?? null, marketActivity, tokens: [...xrpl, ...extra] });
+    r.json({ ledger: which, updatedAt: extra[0]?.updatedAt ?? snap?.updatedAt ?? null, marketActivity, tokens: [...xrpl, ...extra, ...eth] });
     return;
   }
   snap ? r.json(publicSnap(snap)) : r.status(503).json({ error: lastError ?? 'warming up' });

@@ -234,7 +234,7 @@ export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unkno
         get: {
           operationId: 'listTokens',
           summary: 'List commodity-token readings',
-          description: 'XRPL is the default. ledger=solana, stellar, ethereum, or all selects the other public readings. ledger=ethereum lists PAXG and XAUT on Ethereum on their own (totalSupply, contract-readable issuer controls, and the issuer report facts); ledger=all stays XRPL, Solana and Stellar. status on XRPL rows is the legacy worst raw check, not a rating. marketActivity is that ledger\'s 7-day volume, with method, source, and asOf. ledger=all returns marketActivity.xrpl, marketActivity.solana, and marketActivity.stellar. Those totals are not added together. Stellar token rows include claimableBalances (count and amount held). A missing read is not measured, not zero.',
+          description: 'XRPL is the default. ledger=solana, stellar, ethereum, or all selects the other public readings. ledger=ethereum lists PAXG and XAUT on Ethereum on their own (totalSupply, contract-readable issuer controls, and the issuer report facts). ledger=all keeps the XRPL, Solana, and Stellar rows and adds Ethereum PAXG and XAUT with ledger ethereum. status on XRPL rows is the legacy worst raw check, not a rating. marketActivity is that ledger\'s 7-day volume, with method, source, and asOf. ledger=all returns marketActivity.xrpl, marketActivity.solana, marketActivity.stellar, and marketActivity.ethereum (Not measured, not zero). Those totals are not added together. Stellar token rows include claimableBalances (count and amount held). A missing read is not measured, not zero.',
           parameters: [{
             name: 'ledger', in: 'query', required: false,
             schema: { type: 'string', enum: ['xrpl', 'solana', 'stellar', 'ethereum', 'all'] },
@@ -246,7 +246,7 @@ export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unkno
               properties: {
                 ledger: { type: 'string' },
                 marketActivity: {
-                  description: 'One ledger, or xrpl/solana/stellar when ledger=all. No combined cross-chain total.',
+                  description: 'One ledger, or xrpl/solana/stellar/ethereum when ledger=all. No combined cross-chain total. ethereum 7-day volume is Not measured.',
                   type: 'object',
                   additionalProperties: true,
                   properties: {

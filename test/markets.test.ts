@@ -313,8 +313,11 @@ test('pages, API, OpenAPI, MCP, and llms keep volume and claimable balances per 
     assert.ok(all.html.lastIndexOf('Other classes are explained under Commodities') < all.html.indexOf('id="token-escrow"'));
     assert.ok(all.html.indexOf('</main>') > all.html.indexOf('id="claimable-balances"'));
     assert.match(all.html, /These figures are not added together/);
-    assert.equal((all.html.match(/data-volume-scope="ledger"/g) ?? []).length, 3);
-    for (const ledger of ['xrpl', 'solana', 'stellar']) assert.match(all.html, new RegExp(`data-ledger="${ledger}"`));
+    assert.equal((all.html.match(/data-volume-scope="ledger"/g) ?? []).length, 4);
+    for (const ledger of ['xrpl', 'solana', 'stellar', 'ethereum']) assert.match(all.html, new RegExp(`data-ledger="${ledger}"`));
+    assert.match(all.html, /href="\/token\/ethereum-paxg"/);
+    assert.match(all.html, /href="\/token\/ethereum-xaut"/);
+    assert.match(all.html, /7-day volume: Not measured/);
     assert.equal(all.html.includes('data-ledger="combined"'), false);
 
     const pax = await get('/token/solana-paxg');
@@ -328,7 +331,10 @@ test('pages, API, OpenAPI, MCP, and llms keep volume and claimable balances per 
 
     const apiAll = JSON.parse((await get('/api/tokens?ledger=all')).html) as { usdTotal?: unknown; marketActivity: Record<string, { ledger: string; usdTotal: number | null; source: string; method: string; asOf: string | null; measured: boolean }> };
     assert.equal(apiAll.usdTotal, undefined);
-    assert.deepEqual(Object.keys(apiAll.marketActivity).sort(), ['solana', 'stellar', 'xrpl']);
+    assert.deepEqual(Object.keys(apiAll.marketActivity).sort(), ['ethereum', 'solana', 'stellar', 'xrpl']);
+    assert.equal(apiAll.marketActivity.ethereum.measured, false);
+    assert.equal(apiAll.marketActivity.ethereum.usdTotal, null);
+    assert.equal(apiAll.marketActivity.ethereum.label, 'Not measured');
     assert.equal((apiAll.marketActivity as { usdTotal?: unknown }).usdTotal, undefined);
     assert.equal(apiAll.marketActivity.solana.ledger, 'solana');
     assert.equal(apiAll.marketActivity.solana.source, 'geckoterminal');
