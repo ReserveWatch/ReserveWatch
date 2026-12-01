@@ -13,28 +13,34 @@ export function clientIp(q: Request): string {
   return (fly && fly.trim()) || q.ip || q.socket.remoteAddress || 'unknown';
 }
 
-export function rateLimiter(limit = RATE_LIMIT_PER_MIN, windowMs = WINDOW_MS, now: () => number = Date.now) {
+export interface LimitChoice { bucket: string; limit: number; onCount?: () => void }
+
+export function rateLimiter(limit = RATE_LIMIT_PER_MIN, windowMs = WINDOW_MS, now: () => number = Date.now, choose?: (q: Request) => LimitChoice | null) {
   const hits = new Map<string, { start: number; n: number }>();
   let lastSweep = now();
   return (q: Request, r: Response, next: NextFunction) => {
-    if (limit <= 0) return next();
+    const choice = choose?.(q) ?? null;
+    const cap = choice?.limit ?? limit;
+    if (cap <= 0) return next();
     const t = now();
     if (t - lastSweep > windowMs) {
       for (const [k, v] of hits) if (t - v.start >= windowMs) hits.delete(k);
       lastSweep = t;
     }
-    const key = clientIp(q);
+    const key = choice?.bucket ?? clientIp(q);
     let h = hits.get(key);
     if (!h || t - h.start >= windowMs) { h = { start: t, n: 0 }; hits.set(key, h); }
     h.n++;
     const reset = Math.max(1, Math.ceil((h.start + windowMs - t) / 1000));
-    r.set('RateLimit-Limit', String(limit));
-    r.set('RateLimit-Remaining', String(Math.max(0, limit - h.n)));
+    r.set('RateLimit-Limit', String(cap));
+    r.set('RateLimit-Remaining', String(Math.max(0, cap - h.n)));
     r.set('RateLimit-Reset', String(reset));
-    if (h.n > limit) {
+    if (h.n > cap) {
       r.set('Retry-After', String(reset));
-      return void r.status(429).json({ error: `rate limited: ${limit} requests per minute per IP. Retry after ${reset}s. Cache responses; the data refreshes every few minutes.` });
+      const scope = choice ? '' : ' per IP';
+      return void r.status(429).json({ error: `rate limited: ${cap} requests per minute${scope}. Retry after ${reset}s. Cache responses; the data refreshes every few minutes.` });
     }
+    choice?.onCount?.();
     next();
   };
 }
