@@ -35,8 +35,10 @@ import { openApiDocument } from './openapi.js';
 import { sparkSection } from './sparklines.js';
 import { isTestNetwork, vaultsConfig, type VaultsSnapshot } from './vaults/read.js';
 import { PLANNED_CHAINS, xrplAdapter } from './vaults/adapter.js';
-import { brokerDetailPage, brokerPath, chainTabs, homeTile, plannedChainPage, methodNote, overviewPage, tokenVaultLine, vaultDetailPage, vaultPath, vaultsPlain, VAULT_FAQ, VAULTS_PATH, OVERVIEW_DESCRIPTION, OVERVIEW_H1, type Rendered, type VaultsCtx } from './vaults/pages.js';
-import type { AssetRef } from './vaults/parse.js';
+import { brokerDetailPage, brokerPath, chainTabs, homeTile, plannedChainPage, methodNote, overviewPage, parseOverviewQuery, snapshotsIndexPage, vaultsMethodPage, tokenVaultLine, vaultDetailPage, vaultPath, vaultsPlain, VAULT_FAQ, VAULTS_PATH, OVERVIEW_DESCRIPTION, OVERVIEW_H1, type Rendered, type VaultsCtx } from './vaults/pages.js';
+import { paymentCalendar, rwaLoan, scheduledPayments, type AssetRef } from './vaults/parse.js';
+import { DATE_RE, listDaily, publishDaily, readDaily, readingHash } from './vaults/snapshots.js';
+import { NEUTRALITY, VAULTS_METHOD_PATH, VAULTS_METHOD_VERSION } from './vaults/method.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
@@ -70,6 +72,7 @@ let vaultsSnap: VaultsSnapshot | null = XRPL_VAULTS?.loadCached(DATA_DIR) ?? nul
 const VAULTS_SHOW_PLANNED = process.env.VAULTS_SHOW_PLANNED === '1';
 let vaultsError: string | null = null;
 let vaultsBusy = false;
+let vaultsSha: string | null = vaultsSnap ? readingHash(vaultsSnap) : null;
 /** Mainnet only: nav item, homepage tile, sitemap, llms, token-page links, and indexing. */
 const vaultsPublic = () => VAULTS.network === 'mainnet';
 /** Nav and homepage tile also show in a local test-network demo with VAULTS_PREVIEW_CHROME=1. */
@@ -77,7 +80,11 @@ const vaultsChrome = () => vaultsPublic() || (!!VAULTS.network && VAULTS.preview
 async function refreshVaults() {
   if (!VAULTS.network || vaultsBusy) return;
   vaultsBusy = true;
-  try { vaultsSnap = await XRPL_VAULTS!.read(DATA_DIR); vaultsError = null; }
+  try {
+    vaultsSnap = await XRPL_VAULTS!.read(DATA_DIR); vaultsError = null;
+    vaultsSha = readingHash(vaultsSnap);
+    try { publishDaily(DATA_DIR, vaultsSnap); } catch (e) { console.warn('[vaults] daily snapshot', (e as Error).message); }
+  }
   catch (e) { vaultsError = (e as Error).message; console.warn('[vaults]', vaultsError); }
   finally { vaultsBusy = false; }
 }
@@ -1073,7 +1080,8 @@ const METHODOLOGY = () => `
 <p>Claimable balances are Stellar's built-in way to lock tokens for a named recipient, optionally with time conditions. ReserveWatch counts open claimable balances and the amount held for each classic Stellar asset. That is not XRPL trust-line locking. Solana has no such line on these pages.</p>${vaultsChrome() ? `
 <h2 id="vaults">Vault reserves (XRPL lending vaults)</h2>
 ${methodNote()}
-<p>Readings: <a href="${VAULTS_PATH}">Vault reserves</a>.</p>` : ''}`;
+<p><b>Neutrality policy.</b> ${NEUTRALITY.slice(0, 4).map(n => esc(n.k)).join(' · ')}. Full text, corrections policy and versioned changelog (${esc(VAULTS_METHOD_VERSION)}): <a href="${VAULTS_METHOD_PATH}#neutrality">Vault reserves methodology</a>.</p>
+<p>Readings: <a href="${VAULTS_PATH}">Vault reserves</a> · <a href="${VAULTS_PATH}/snapshots">daily snapshots</a>.</p>` : ''}`;
 
 const ABOUT = () => `
 <p><b>${SITE_NAME}. ${TAGLINE}.</b> It reads public XRPL, Solana and Stellar data for tokenized commodities — on the XRP Ledger today ${trackedClassList()} — and compares issuer controls, liquidity, and public verification. The legacy OK / WARN / CRITICAL overall is still published, separately, as the worst raw check.</p>
@@ -2121,6 +2129,8 @@ function vaultsSitemapUrls(): { path: string; lastmod: string; changefreq: strin
   const day = (vaultsSnap?.updatedAt ?? new Date().toISOString()).slice(0, 10);
   return [
     { path: VAULTS_PATH, lastmod: day, changefreq: 'hourly', priority: '0.7' },
+    { path: VAULTS_METHOD_PATH, lastmod: '2026-11-30', changefreq: 'monthly', priority: '0.4' },
+    { path: `${VAULTS_PATH}/snapshots`, lastmod: day, changefreq: 'daily', priority: '0.4' },
     ...(vaultsSnap?.vaults ?? []).slice(0, 500).map(v => ({ path: vaultPath(v.id), lastmod: day, changefreq: 'daily', priority: '0.5' })),
     ...(vaultsSnap?.brokers ?? []).slice(0, 500).map(b => ({ path: brokerPath(b.id), lastmod: day, changefreq: 'daily', priority: '0.5' })),
   ];
@@ -2133,6 +2143,9 @@ function vaultsCtx(): VaultsCtx {
     snap: vaultsSnap,
     lastError: vaultsError,
     tabs: vaultsTabs('xrpl'),
+    nowIso: new Date().toISOString(),
+    readingSha: vaultsSha,
+    daily: listDaily(DATA_DIR, net),
     // Test-network assets have no market value: never priced, never linked to mainnet token pages.
     priceUsd: (a: AssetRef) => {
       if (net !== 'mainnet') return null;
@@ -2176,9 +2189,27 @@ const detailLd = (crumb: { name: string; path: string }[]) => (title: string, de
 function vaultsNotFound(q: express.Request, r: express.Response, what: string) {
   r.status(vaultsSnap ? 404 : 503).set('X-Robots-Tag', 'noindex').send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: `<h1>Not found</h1><p>${vaultsSnap ? `Unknown ${esc(what)}.` : 'Vault readings are loading.'} <a href="${VAULTS_PATH}">All vault reserves</a>.</p>` }));
 }
-app.get(VAULTS_PATH, (_q, r, next) => {
+app.get(VAULTS_PATH, (q, r, next) => {
   if (!VAULTS.network) return next();
-  sendVaults(r, overviewPage(vaultsCtx(), { crumbs: vaultsCrumbs(), dataset: vaultsDatasetLd(), faq: faqPageLd(VAULT_FAQ.map(f => ({ q: f.q, a: f.a }))) }));
+  sendVaults(r, overviewPage(vaultsCtx(), { crumbs: vaultsCrumbs(), dataset: vaultsDatasetLd(), faq: faqPageLd(VAULT_FAQ.map(f => ({ q: f.q, a: f.a }))) }, parseOverviewQuery(q.query as Record<string, unknown>)));
+});
+app.get(VAULTS_METHOD_PATH, (_q, r, next) => {
+  if (!VAULTS.network) return next();
+  sendVaults(r, { ...vaultsMethodPage(VAULTS.network), jsonLd: [vaultsCrumbs([{ name: 'Methodology', path: VAULTS_METHOD_PATH }])] });
+});
+app.get(`${VAULTS_PATH}/snapshots`, (_q, r, next) => {
+  if (!VAULTS.network) return next();
+  sendVaults(r, { ...snapshotsIndexPage(VAULTS.network, listDaily(DATA_DIR, VAULTS.network)), jsonLd: [vaultsCrumbs([{ name: 'Daily snapshots', path: `${VAULTS_PATH}/snapshots` }])] });
+});
+app.get(`${VAULTS_PATH}/snapshots/:file`, (q, r, next) => {
+  if (!VAULTS.network) return next();
+  const m = /^(\d{4}-\d{2}-\d{2})\.json$/.exec(String(q.params.file));
+  const text = m && DATE_RE.test(m[1]) ? readDaily(DATA_DIR, VAULTS.network, m[1]) : null;
+  if (text == null) return void r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'no snapshot for that date' });
+  const entry = listDaily(DATA_DIR, VAULTS.network).find(e => e.date === m![1]);
+  r.set('X-Robots-Tag', 'noindex').set('Content-Type', 'application/json; charset=utf-8').set('Cache-Control', 'public, max-age=86400, immutable');
+  if (entry) r.set('X-Content-SHA256', entry.sha256);
+  r.send(text);
 });
 app.get('/vaults/:chain', (q, r, next) => {
   if (!VAULTS.network) return next();
@@ -2208,7 +2239,20 @@ app.get('/vaults/broker/:id', (q, r, next) => {
   if (!VAULTS.network || !HEX64.test(String(q.params.id))) return next();
   r.redirect(301, brokerPath(String(q.params.id).toUpperCase()));
 });
-const vaultsApiMeta = () => ({ chain: 'xrpl', network: VAULTS.network, testNetwork: isTestNetwork(VAULTS.network), updatedAt: vaultsSnap?.updatedAt ?? null, ledgerIndex: vaultsSnap?.ledgerIndex ?? null, complete: vaultsSnap?.complete ?? false, disclaimer: 'Ledger facts, not a default prediction or a safety rating. Informational only, not investment advice. Amounts in different assets are never added together.' });
+const vaultsApiMeta = () => ({ chain: 'xrpl', methodology: VAULTS_METHOD_VERSION, readingSha256: vaultsSha, network: VAULTS.network, testNetwork: isTestNetwork(VAULTS.network), updatedAt: vaultsSnap?.updatedAt ?? null, ledgerIndex: vaultsSnap?.ledgerIndex ?? null, complete: vaultsSnap?.complete ?? false, disclaimer: 'Ledger facts, not a default prediction or a safety rating. Informational only, not investment advice. Amounts in different assets are never added together. Loans carry no on-ledger collateral; first-loss cover is held by the broker.' });
+app.get('/api/vaults/v1/loans', (q, r, next) => {
+  if (!VAULTS.network) return next();
+  const broker = typeof q.query.broker === 'string' ? q.query.broker.toUpperCase() : null;
+  const loans = (vaultsSnap?.loans ?? []).filter(l => !broker || l.brokerId === broker);
+  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), schema: 'rwa.xyz-aligned loan fields; mapping at ' + VAULTS_METHOD_PATH + '#api', loans: loans.map(l => rwaLoan(l, VAULTS.network!)) });
+});
+app.get('/api/vaults/v1/calendar', (q, r, next) => {
+  if (!VAULTS.network) return next();
+  const now = new Date().toISOString();
+  const until = new Date(Date.now() + 90 * 86400_000).toISOString();
+  const loans = vaultsSnap?.loans ?? [];
+  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), generatedAt: now, horizonDays: 90, note: 'Scheduled from NextPaymentDueDate + PaymentInterval × n while payments remain. Not a prediction that payments will be made.', buckets: paymentCalendar(loans, now), payments: loans.flatMap(l => scheduledPayments(l, until, 24, now)).sort((a, b) => (a.due < b.due ? -1 : 1)).slice(0, 5000) });
+});
 app.get('/api/vaults', (_q, r, next) => {
   if (!VAULTS.network) return next();
   r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), amendments: vaultsSnap?.amendments ?? [], vaults: vaultsSnap?.vaults ?? [], brokers: vaultsSnap?.brokers ?? [], loans: vaultsSnap?.loans ?? [], events: vaultsSnap?.events.slice(0, 200) ?? [] });
@@ -2217,14 +2261,14 @@ app.get('/api/vaults/xrpl/broker/:id', (q, r, next) => {
   if (!VAULTS.network) return next();
   const b = vaultsSnap?.brokers.find(x => x.id === String(q.params.id).toUpperCase());
   if (!b) return void r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'not found' });
-  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), broker: b, loans: vaultsSnap!.loans.filter(l => l.brokerId === b.id), events: vaultsSnap!.events.filter(e => e.brokerId === b.id) });
+  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), broker: b, loans: vaultsSnap!.loans.filter(l => l.brokerId === b.id), loansRwa: vaultsSnap!.loans.filter(l => l.brokerId === b.id).map(l => rwaLoan(l, VAULTS.network!)), events: vaultsSnap!.events.filter(e => e.brokerId === b.id) });
 });
 app.get('/api/vaults/xrpl/:id', (q, r, next) => {
   if (!VAULTS.network) return next();
   const v = vaultsSnap?.vaults.find(x => x.id === String(q.params.id).toUpperCase());
   if (!v) return void r.status(404).set('X-Robots-Tag', 'noindex').json({ error: 'not found' });
   const brokers = vaultsSnap!.brokers.filter(b => b.vaultId === v.id);
-  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), vault: v, brokers, loans: vaultsSnap!.loans.filter(l => brokers.some(b => b.id === l.brokerId)) });
+  r.set('X-Robots-Tag', 'noindex').json({ ...vaultsApiMeta(), vault: v, brokers, loans: vaultsSnap!.loans.filter(l => brokers.some(b => b.id === l.brokerId)), loansRwa: vaultsSnap!.loans.filter(l => brokers.some(b => b.id === l.brokerId)).map(l => rwaLoan(l, VAULTS.network!)) });
 });
 app.get('/alerts/feed.xml', (q, r) => {
   const ledger = typeof q.query.ledger === 'string' ? q.query.ledger : '';
@@ -2536,7 +2580,8 @@ if (entry === fileURLToPath(import.meta.url)) {
     void attachVolume(true);
     refresh();
     setInterval(refresh, POLL_SEC * 1000);
-    if (VAULTS.network) {
+    // VAULTS_REFRESH_SEC=0 serves the cached reading only (previews, demos); nothing is read.
+    if (VAULTS.network && VAULTS.refreshSec > 0) {
       void refreshVaults();
       setInterval(() => void refreshVaults(), VAULTS.refreshSec * 1000);
     }

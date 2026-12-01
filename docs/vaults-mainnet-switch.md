@@ -52,3 +52,10 @@ Before activation, `mainnet` mode is safe to turn on: the page shows "Not yet ac
 - MPT amounts are raw units (no AssetScale lookup yet).
 - LendingProtocolV1_2 (draft) will change fields (e.g. AssetsDeployed); parser needs an update then.
 - `VAULTS_SHOW_PLANNED=1` shows planned chain tabs (Stellar, Hedera, Plume, Canton) as "Not measured yet" (noindex). Default hidden.
+
+## Foundation additions (feature/vault-reserves-foundation)
+- **New routes (all off while `VAULTS_NETWORK` is unset):** `/vaults/method` (method lending-v1.0, neutrality policy, corrections policy, changelog), `/vaults/snapshots`, `/vaults/snapshots/YYYY-MM-DD.json`, `/api/vaults/v1/loans` (rwa.xyz-aligned fields), `/api/vaults/v1/calendar`. Filtered overview views (`/vaults?asset=&status=&limit=&blimit=`) are noindex.
+- **Daily snapshots** are written to the existing Fly volume at `DATA_DIR/vaults-daily-mainnet/` (one canonical JSON per UTC day, from complete readings only, newest 120 kept). No new machines, volumes or secrets. Mainnet files are small at launch; check the volume size (`fly volumes list`) after the first month.
+- **Smoke-test after activation:** `/vaults/snapshots` shows the first file the day after a complete reading; `curl -s https://thereservewatch.com/vaults/snapshots/<date>.json | sha256sum` matches the hash on the page; `/api/vaults/v1/loans` returns `collateral_asset: null`.
+- `VAULTS_REFRESH_SEC=0` serves the cached reading only (previews and demos). Leave it unset in production.
+- Before launch, Josh confirms the "No positions held" covenant on `/vaults/method#neutrality` is true for him and the business.

@@ -3,8 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  assetRef, eventsFromTx, isoToRipple, parseBroker, parseLoan, parseVault, seriesFromTxs,
-  type AssetRef, type BrokerReading, type CreditEvent, type LoanReading, type SeriesPoint, type VaultReading, type VaultsNetwork,
+  assetRef, eventsFromTx, isoToRipple, parseBroker, parseLoan, parseVault, seriesFromTxs, settingsChangesFromTxs,
+  type AssetRef, type BrokerReading, type CreditEvent, type LoanReading, type SeriesPoint, type SettingsChange, type VaultReading, type VaultsNetwork,
 } from './parse.js';
 
 export const LENDING_AMENDMENTS = ['SingleAssetVault', 'LendingProtocol', 'LendingProtocolV1_1'] as const;
@@ -292,7 +292,7 @@ export async function readVaults(cfg: VaultsConfig, dir: string, now = new Date(
 
 // ---------- Per-object history for detail pages (cached) ----------
 
-export interface ObjectHistory { series: SeriesPoint[]; events: CreditEvent[]; fetchedAt: string; truncated: boolean; error?: string }
+export interface ObjectHistory { series: SeriesPoint[]; events: CreditEvent[]; changes: SettingsChange[]; fetchedAt: string; truncated: boolean; error?: string }
 const historyCache = new Map<string, { at: number; h: ObjectHistory }>();
 const HISTORY_TTL_MS = 10 * 60 * 1000;
 
@@ -314,11 +314,12 @@ export async function objectHistory(cfg: VaultsConfig, type: 'Vault' | 'LoanBrok
     h = {
       series: seriesFromTxs(txs, id, type, asset),
       events: txs.flatMap(t => eventsFromTx(t)).filter(e => type === 'Vault' ? true : (e.brokerId === id || e.brokerId == null)),
+      changes: settingsChangesFromTxs(txs, id, type, asset),
       fetchedAt: new Date().toISOString(),
       truncated: !!marker,
     };
   } catch (e) {
-    h = { series: [], events: [], fetchedAt: new Date().toISOString(), truncated: false, error: (e as Error).message };
+    h = { series: [], events: [], changes: [], fetchedAt: new Date().toISOString(), truncated: false, error: (e as Error).message };
   }
   historyCache.set(key, { at: Date.now(), h });
   return h;
