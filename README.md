@@ -48,6 +48,12 @@ Token ids: `meld-gld`, `meld-slv`, `unlisted-gold-rmeld` ("Unverified listing" â
 
 - `/disclaimer`, `/terms`, `/contact` â€” public-launch info pages (linked in every page footer). Contact address set by `CONTACT_EMAIL` (default josh@thereservewatch.com).
 
+## Vault reserves (XRPL lending vaults, XLS-65 / XLS-66)
+Off unless `VAULTS_NETWORK` is set (`devnet` / `testnet` = noindex preview with a "Test network preview" banner; `mainnet` = public).
+Routes: `/vaults`, `/vaults/{vaultId}`, `/vaults/broker/{brokerId}`, JSON `/api/vaults`, `/api/vaults/{vaultId}`, `/api/vaults/broker/{brokerId}`.
+Code: `src/vaults/` (parse, read, pages). Read-only JSON-RPC; never signs or holds funds. One-off reader: `VAULTS_NETWORK=devnet DATA_DIR=data npx tsx scripts/vaults-read.ts`.
+Mainnet switch: [docs/vaults-mainnet-switch.md](docs/vaults-mainnet-switch.md).
+
 ## What is measured (per token)
 
 | Metric | XRPL method |
