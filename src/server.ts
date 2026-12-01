@@ -45,6 +45,10 @@ import { NEUTRALITY, VAULTS_METHOD_PATH, VAULTS_METHOD_VERSION } from './vaults/
 import { licencePageVaultsHtml, scopeLineHtml, CC_BY_URL } from './vaults/licence.js';
 import { brokerPayload, calendarPayload, loansPayload, overviewPayload, snapshotsListPayload, vaultPayload, type VaultsDataCtx } from './vaults/tools.js';
 import { rateLimiter, RATE_LIMIT_PER_MIN } from './ratelimit.js';
+import { paidLimitChoice } from './paid/access.js';
+import { paidSurfacePath, paidTierEnabled } from './paid/config.js';
+import { deliverChangeAlerts, deliverVaultStatuses } from './paid/dispatch.js';
+import { mountPaidRoutes, paidTermsBlock } from './paid/routes.js';
 import { developersPage, DEVELOPERS_PATH } from './developers.js';
 import { amendmentsForPage, refreshAmendments, cachedAmendments } from './vaults/amendments.js';
 import { statusHomeTile, vaultsStatusPage, STATUS_FAQ, LEARN_LOANS_PATH } from './vaults/status.js';
@@ -119,6 +123,10 @@ async function refreshVaults() {
     vaultsSnap = await XRPL_VAULTS!.read(DATA_DIR); vaultsError = null;
     vaultsSha = readingHash(vaultsSnap);
     try { publishDaily(DATA_DIR, vaultsSnap); } catch (e) { console.warn('[vaults] daily snapshot', (e as Error).message); }
+    if (paidTierEnabled()) {
+      const rows = vaultsSnap.loans.map(loan => ({ id: loan.id, status: loan.status }));
+      void deliverVaultStatuses(rows, DATA_DIR).catch(err => console.warn('[paid]', (err as Error).message));
+    }
   }
   catch (e) { vaultsError = (e as Error).message; console.warn('[vaults]', vaultsError); }
   finally { vaultsBusy = false; }
@@ -158,7 +166,10 @@ async function refresh() {
   catch { rlusdLock = { value: null, error: 'RPC unavailable' }; }
   try {
     const readings = [...freshXrpl.map(readingFromXrpl), ...(freshChain ?? []).map(readingFromChain)];
-    if (readings.length) recordHistory(readings, { dir: DATA_DIR });
+    if (readings.length) {
+      const events = recordHistory(readings, { dir: DATA_DIR });
+      if (paidTierEnabled()) void deliverChangeAlerts(events, DATA_DIR).catch(err => console.warn('[paid]', (err as Error).message));
+    }
   } catch (e) { console.error('[history] record failed', e); }
 }
 
@@ -400,9 +411,9 @@ ${o.refresh ? '<script>setTimeout(function(){location.reload()},60000)</script>'
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">${PLAUSIBLE_DOMAIN ? `<script defer data-domain="${esc(PLAUSIBLE_DOMAIN)}" src="https://plausible.io/js/script.js"></script>` : ''}<style>${CSS}</style></head><body>
 <a class="skip" href="#content">${esc(copy.skip)}</a>
-<header><div class="wrap"><a href="${home}" class="brand"><img src="/logo.png" alt="ReserveWatch: On-chain reserve health for tokenized assets" width="441" height="96"></a><nav aria-label="Primary"><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Snapshots</a><a href="/news">News</a><a href="${att}">${esc(attLabel)}</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/faq">FAQ</a><a href="/about">About</a></nav>${switcher}</div></header>
+<header><div class="wrap"><a href="${home}" class="brand"><img src="/logo.png" alt="ReserveWatch: On-chain reserve health for tokenized assets" width="441" height="96"></a><nav aria-label="Primary"><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Snapshots</a><a href="/news">News</a><a href="${att}">${esc(attLabel)}</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/faq">FAQ</a><a href="/about">About</a>${paidNav()}</nav>${switcher}</div></header>
 <main id="content">${o.body}</main>
-<footer><div class="wrap"><nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="${att}">${esc(attLabel)}</a><a href="/compare/paxg-vs-xaut">PAXG vs XAUT</a><a href="/reports">Reports</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/developers">API and MCP</a><a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">ReserveWatch on Glama</a></nav>
+<footer><div class="wrap"><nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="${att}">${esc(attLabel)}</a><a href="/compare/paxg-vs-xaut">PAXG vs XAUT</a><a href="/reports">Reports</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/developers">API and MCP</a><a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">ReserveWatch on Glama</a>${paidNav()}</nav>
 <p>${esc(footerDisclaimer)} <a href="/disclaimer">Disclaimer</a>.</p>
 <p>© ${new Date().getFullYear()} ${SITE_NAME}. <a href="/independent">Independent</a>; not affiliated with Ripple, the XRPL Foundation, or any token issuer listed. Endpoints: XRPL ${esc(endpointList()[0])}; Solana ${esc(SOLANA_ENDPOINT())}; Horizon ${esc(HORIZON_ENDPOINT())}; Soroban ${esc(SOROBAN_ENDPOINT())}; Ethereum ${esc(ethereumEndpoints()[0])}.</p></div></footer></body></html>`;
 };
@@ -414,6 +425,7 @@ function header(): string {
   return `<p class="asof">Updated <b>${esc(snap.updatedAt)}</b> · XRP/USD ${usd(snap.xrpUsd, 4)} · <span title="${esc(src)}">${esc(shortSrc)}</span>${lastError ? ` · <strong class="fail">refresh failed: ${esc(lastError)}</strong>` : ''}</p>`;
 }
 
+const paidNav = () => paidTierEnabled() ? '<a href="/pricing">Pricing</a><a href="/account">Account</a>' : '';
 const labelPill = (t: { label?: string }) => t.label ? `<span class="pill" title="Shown for transparency; not an endorsement or an allegation">${esc(t.label)}</span>` : '';
 
 const KICKER: Record<PresentTone, string> = {
@@ -2160,8 +2172,13 @@ app.use((q, r, next) => {
     && q.path !== '/healthz' && !q.path.startsWith('/api/')) return void r.redirect(301, SITE_URL + q.originalUrl);
   next();
 });
+// Paid surfaces 404 before the free limiter so a disabled route cannot spend the anonymous quota.
+app.use((q, r, next) => {
+  if (!paidTierEnabled() && paidSurfacePath(q.path)) return void r.status(404).type('text/plain').send('Not found');
+  next();
+});
 // Free API fair-use limit: per IP, /api/* and /mcp only. Pages, feeds and /healthz are not limited.
-const apiLimit = rateLimiter();
+const apiLimit = rateLimiter(RATE_LIMIT_PER_MIN, 60_000, Date.now, q => paidLimitChoice(q, DATA_DIR));
 app.use((q, r, next) => (q.path.startsWith('/api/') || q.path === '/mcp' ? apiLimit(q, r, next) : next()));
 app.get('/robots.txt', (_q, r) => { r.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(robotsTxt()); });
 app.get('/llms.txt', (_q, r) => {
@@ -2213,6 +2230,7 @@ app.get('/sitemap.xml', (_q, r) => {
     ...(isTestNetwork(VAULTS.network) ? [] : [{ path: '/developers', lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.5' }]),
     ...(!VAULTS.network ? [{ path: VAULTS_PATH, lastmod: new Date().toISOString().slice(0, 10), changefreq: 'hourly', priority: '0.7' }] : []),
     ...(vaultsPublic() ? vaultsSitemapUrls() : []),
+    ...(paidTierEnabled() ? [{ path: '/pricing', lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.4' }, { path: '/account', lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.3' }] : []),
   ]);
   r.set('Content-Type', 'text/xml; charset=utf-8');
   r.set('Cache-Control', 'public, max-age=3600');
@@ -2456,7 +2474,8 @@ app.get('/independent', (_q, r) => { r.send(page({
   }],
   body: `<div class="legal"><h1>Independent by design</h1><p class="muted">Last updated ${COMPARE_UPDATED}</p>${INDEPENDENT()}</div>` })); });
 app.get('/disclaimer', (_q, r) => { r.send(legalPage('Disclaimer', '/disclaimer', 'ReserveWatch publishes public ledger readings. Not investment advice, and not a vault or audit check.', DISCLAIMER, COMPARE_UPDATED)); });
-app.get('/terms', (_q, r) => { r.send(legalPage('Terms of use', '/terms', 'Terms for the ReserveWatch site and JSON API. Informational service, no warranty, credit when you reuse a reading.', TERMS)); });
+app.get('/terms', (_q, r) => { r.send(legalPage('Terms of use', '/terms', 'Terms for the ReserveWatch site and JSON API. Informational service, no warranty, credit when you reuse a reading.', TERMS + (paidTierEnabled() ? paidTermsBlock() : ''))); });
+mountPaidRoutes(app, { dataDir: DATA_DIR, siteUrl: SITE_URL, page: o => page({ title: o.title, description: o.description, path: o.path, body: o.body }) });
 app.get('/contact', (_q, r) => { r.send(legalPage('Contact', '/contact', 'Contact ReserveWatch about a correction, a data question, or a press inquiry.', CONTACT)); });
 app.get('/privacy', (_q, r) => { r.send(legalPage('Privacy', '/privacy', 'ReserveWatch has no accounts or login cookies. The host keeps ordinary server logs. Analytics are off.', PRIVACY())); });
 app.get('/license', (_q, r) => { r.send(legalPage('Data license', '/license', 'Cite and reuse ReserveWatch readings with credit and a link back. No warranty. Not investment advice.', `${vaultsPublic() ? scopeLineHtml() : ''}
