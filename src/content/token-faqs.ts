@@ -7,6 +7,7 @@ import { ATTESTATION_DISCLAIMER } from './attestations.js';
 import {
   allProductAttestations,
   dateOr,
+  endSentence,
   livePorLabel,
   productAttestation,
   statedOr,
@@ -54,7 +55,7 @@ export function xautLastAttestedFaq(asOf: string): FaqItem {
   }
   const reserve = dateOr(row.reserveDate, 'not stated on file');
   const report = row.reportDate ? ` The report or letter date on file is ${row.reportDate}.` : '';
-  const firm = row.firm ? ` The independent firm named on that report is ${row.firm}.` : ' No independent firm is named on file.';
+  const firm = row.firm ? ` The independent firm named on that report is ${endSentence(row.firm)}` : ' No independent firm is named on file.';
   const engagement = row.engagement ? ` The engagement type on file is ${row.engagement}.` : '';
   return {
     q: 'When was XAUT last attested?',
