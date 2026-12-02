@@ -1,12 +1,12 @@
 import { ATTESTATION_DISCLAIMER, PUBLIC_RECORD_DISCLAIMER } from '../content/attestations.js';
-import { localizedPath, LOCALE_META, type Locale, type TranslatedPath } from './locales.js';
+import { localizedHref, localizedPath, LOCALE_META, type Locale, type TranslatedPath } from './locales.js';
 import { msg } from './messages.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-export function languageSwitcher(locale: Locale, path: TranslatedPath): string {
+export function languageSwitcher(locale: Locale, path: string): string {
   const links = (['en', 'es', 'ja', 'ko'] as const).map(code => {
-    const href = localizedPath(code, path);
+    const href = localizedHref(code, path);
     const label = LOCALE_META[code].native;
     const current = code === locale ? ' aria-current="page"' : '';
     return `<a href="${esc(href)}" lang="${code}" hreflang="${code}"${current}>${esc(label)}</a>`;

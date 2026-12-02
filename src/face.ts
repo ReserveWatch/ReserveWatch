@@ -9,6 +9,7 @@ import { commodityMeta } from './config/tokens.js';
 import { cardEvidenceHtml, lockingLine } from './evidence.js';
 import { activityPlain } from './volume.js';
 import type { Locale } from './i18n/locales.js';
+import { localizedHref } from './i18n/locales.js';
 import { fill, formatPct, formatUsd, legacyStatusWord, ui } from './i18n/ui.js';
 import {
   itemsOf, presentFromReport, DEFAULT_THRESHOLDS,
@@ -234,8 +235,26 @@ function volumeHtml(t: TokenReport, locale: Locale = 'en'): string {
   return `<p class="volume">${esc(activityPlain(t.activity, locale))}</p>`;
 }
 
+function marketFiguresLocale(items: PresentItem[], facts: FaceFacts, locale: Locale): string {
+  const u = ui(locale);
+  if (items.some(i => i.code === 'not-read')) return u.figNotRead;
+  const via = facts.quoteAssets.length ? fill(u.figVia, { quotes: facts.quoteAssets.join(' + ') }) : '';
+  const liq = facts.hasPool ? fill(u.figTvl, { amount: formatUsd(facts.liquidityUsd, locale, 0), via }) : u.figNoPool;
+  const stables = facts.quoteAssets.filter(q => q === 'RLUSD' || q === 'USDV');
+  const join = locale === 'ja' ? 'と' : locale === 'ko' ? ', ' : ' y ';
+  const caveat = stables.length ? ' ' + fill(u.figNominal, { names: stables.join(join) }) : '';
+  let peg: string;
+  if (items.some(i => i.code === 'price-not-measured')) peg = u.figNoSpot;
+  else if (facts.pegReliable && facts.deviationPct != null) peg = fill(u.figPegOk, { pct: formatPct(facts.deviationPct, locale, 2) });
+  else if (facts.deviationPct != null) peg = fill(u.figPegRaw, { pct: formatPct(facts.deviationPct, locale, 2) });
+  else if (!facts.hasPool) peg = u.figNoPrice;
+  else peg = fill(u.figUnderGate, { gate: formatUsd(facts.lowLiqUsd, locale, 0) });
+  return `${liq}${caveat} ${peg}`;
+}
+
 function readings(items: PresentItem[], facts: FaceFacts, figures: string, locale: Locale = 'en'): string {
-  const body = items.map(i => `<p><b>${esc(visibleLabel(i, facts, locale))}.</b> ${esc(locale === 'en' ? i.detail : detailLocale(i, facts, locale))}</p>`).join('') + `<p>${esc(figures)}</p>`;
+  const shown = locale === 'en' ? figures : marketFiguresLocale(items, facts, locale);
+  const body = items.map(i => `<p><b>${esc(visibleLabel(i, facts, locale))}.</b> ${esc(locale === 'en' ? i.detail : detailLocale(i, facts, locale))}</p>`).join('') + `<p>${esc(shown)}</p>`;
   const summary = locale === 'en' ? 'Readings' : ui(locale).readings;
   return `<details class="fold"><summary>${esc(summary)}</summary><div class="fold-body">${body}</div></details>`;
 }
@@ -290,7 +309,8 @@ export function renderCardShell(card: CardShell): string {
   const items = itemsOf(view);
   const edge = items.some(i => i.tone === 'critical') ? ' edge-critical' : items.some(i => i.tone === 'warn') ? ' edge-warn' : '';
   const badge = card.ledgerBadge ? `<span class="pill ledger-badge">${esc(card.ledgerBadge)}</span>` : '';
-  const pill = card.pill ? `<span class="pill">${esc(card.pill)}</span>` : '';
+  const pillText = !card.pill ? '' : locale === 'en' ? card.pill : card.pill === 'Unverified listing' ? u!.pillUnverified : card.pill === 'Issuer link unconfirmed' ? u!.pillUnconfirmed : card.pill;
+  const pill = pillText ? `<span class="pill">${esc(pillText)}</span>` : '';
   const controls = view.categories.controls.items;
   const identity = view.categories.identity.items;
   const none = u ? u.noneRead : 'None read';
@@ -319,7 +339,7 @@ export function renderLeadShell(card: Pick<CardShell, 'presentation' | 'facts' |
 ${block(locale === 'en' ? 'Market' : ui(locale).market, `<p class="readout">${esc(marketHeadline(view.categories.market.items, facts, locale))}</p>${card.volumeHtml ?? ''}${meters(facts, voice, locale)}`, view.categories.market.items)}
 ${block(locale === 'en' ? 'Controls' : ui(locale).controls, `<div class="facts">${view.categories.controls.items.map(i => chip(i, facts, locale)).join('')}</div>${concentrationMeter(view.categories.controls.items, facts, locale)}${card.controlsNote ?? ''}`, view.categories.controls.items)}
 ${block(locale === 'en' ? 'Identity' : ui(locale).identity, `<div class="facts">${view.categories.identity.items.map(i => chip(i, facts, locale)).join('')}</div>`, view.categories.identity.items)}
-</div><p class="meter-cap">${esc(view.marketFigures)}</p>`;
+</div><p class="meter-cap">${esc(locale === 'en' ? view.marketFigures : marketFiguresLocale(items, facts, locale))}</p>`;
 }
 
 /** Homepage and commodity card. The alert banner is before any details element. */
@@ -329,11 +349,11 @@ export function renderHomeCard(t: TokenReport, nav: CardNav, thresholds: Thresho
   const metal = commodityMeta(t.metal).name;
   const supply = t.supply.circulating == null ? '—' : (locale === 'en' ? Math.round(t.supply.circulating).toLocaleString('en-US') : new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(t.supply.circulating)));
   return renderCardShell({
-    tokenHref: `/token/${t.id}`,
-    name: t.name,
+    tokenHref: localizedHref(locale, `/token/${t.id}`),
+    name: locale === 'en' ? t.name : t.name === 'Unverified "GOLD" (issuer rMELD…)' ? ui(locale).unverifiedGoldName : t.name,
     pill: t.label,
     ledgerBadge,
-    project: t.project,
+    project: locale === 'en' ? t.project : t.project === 'Unverified issuer — not on Meld Gold\'s published token list' ? ui(locale).projectUnverifiedMeld : t.project.endsWith('— represented asset') ? t.project.replace('— represented asset', ui(locale).representedSuffix) : t.project.endsWith('— DISCONTINUED') ? t.project.replace('— DISCONTINUED', ui(locale).discontinuedSuffix) : t.project,
     subHref: nav.href,
     subName: locale === 'en' ? nav.name : (nav.name === 'Gold' ? ui(locale).gold : nav.name),
     supplyPrimary: supply,
@@ -350,12 +370,13 @@ export function renderHomeCard(t: TokenReport, nav: CardNav, thresholds: Thresho
 }
 
 /** Token page lead: banner, then the three groups. Explanations sit in details; the banner does not. */
-export function renderDetailLead(t: TokenReport, thresholds: Thresholds = DEFAULT_THRESHOLDS): string {
+export function renderDetailLead(t: TokenReport, thresholds: Thresholds = DEFAULT_THRESHOLDS, locale: Locale = 'en'): string {
   return renderLeadShell({
     presentation: presentFromReport(t, thresholds),
     facts: faceFacts(t, thresholds),
-    volumeHtml: volumeHtml(t),
-    controlsNote: lockingLine(t.flags?.allowTrustLineLocking),
+    volumeHtml: volumeHtml(t, locale),
+    controlsNote: lockingLine(t.flags?.allowTrustLineLocking, locale),
     meterVoice: 'pool',
+    locale,
   });
 }

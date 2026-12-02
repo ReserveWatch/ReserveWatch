@@ -39,7 +39,7 @@ export interface TopMessages {
   compareIntro: (asOf: string, checked: string) => string;
 }
 
-const DISCLAIMER_EN = 'Public XRPL, Solana and Stellar readings, plus a spot price for gold, silver, platinum, and palladium. Not investment advice and not proof of reserves. RLUSD and USDV are valued at a nominal $1. Measured is not a safety rating.';
+const DISCLAIMER_EN = 'Public XRPL, Solana, Stellar and Ethereum readings, plus a spot price for gold, silver, platinum, and palladium. Not investment advice and not proof of reserves. RLUSD and USDV are valued at a nominal $1. Measured is not a safety rating.';
 
 export const MESSAGES: Record<Locale, TopMessages> = {
   en: {
@@ -71,7 +71,7 @@ export const MESSAGES: Record<Locale, TopMessages> = {
     navAttestations: 'Attestations',
     navCompare: 'PAXG vs XAUT',
     navLearn: 'Attestation vs audit',
-    restInEnglish: 'These pages are in English, Spanish, Japanese and Korean. The rest of the site is in English.',
+    restInEnglish: 'The disclaimer, terms, privacy notice, data license, contact page, and independence page stay in English. That English text governs.',
     learnBody: () => '',
     compareIntro: () => '',
   },
@@ -81,7 +81,7 @@ export const MESSAGES: Record<Locale, TopMessages> = {
     h1Home: 'Salud de reservas en cadena para activos tokenizados',
     ledeHome: 'Lecturas públicas de activos tokenizados. XRPL es la vista predeterminada. Solana, Stellar y Ethereum son las otras pestañas. Los suministros no se suman entre libros. No es una lista de compra o venta.',
     boardNote: 'El tablero de tokens usa las mismas lecturas en vivo que la página en inglés. Los nombres, fechas y cifras no están congelados en la traducción.',
-    footerDisclaimer: 'Lecturas públicas de XRPL, Solana y Stellar, más un precio de referencia para oro, plata, platino y paladio. No es asesoramiento de inversión ni prueba de reservas. RLUSD y USDV se valoran a un valor nominal de 1 USD. «Measured» no es una calificación de seguridad.',
+    footerDisclaimer: 'Lecturas públicas de XRPL, Solana, Stellar y Ethereum, más un precio de referencia para oro, plata, platino y paladio. No es asesoramiento de inversión ni prueba de reservas. RLUSD y USDV se valoran a un valor nominal de 1 USD. Una lectura tomada no es una calificación de seguridad.',
     citeAs: 'Citar como',
     langNav: 'Idiomas',
     skip: 'Saltar al contenido',
@@ -104,7 +104,7 @@ export const MESSAGES: Record<Locale, TopMessages> = {
     navAttestations: 'Atestaciones',
     navCompare: 'PAXG y XAUT',
     navLearn: 'Atestación y auditoría',
-    restInEnglish: 'Estas páginas están en inglés, español, japonés y coreano. El resto del sitio está en inglés.',
+    restInEnglish: 'El aviso, los términos, la privacidad, la licencia de datos, el contacto y la independencia siguen en inglés. Ese texto en inglés es el que rige.',
     learnBody: asOf => `<!--asOf:${asOf}-->`,
     compareIntro: (asOf, checked) => `<!--${asOf}|${checked}-->`,
   },
@@ -114,7 +114,7 @@ export const MESSAGES: Record<Locale, TopMessages> = {
     h1Home: 'トークン化資産のオンチェーン準備金の状況',
     ledeHome: 'トークン化資産の公開読取りです。既定の表示はXRPLです。Solana、Stellar、Ethereumは他のタブです。供給は台帳をまたいで足しません。売買リストではありません。',
     boardNote: '下のトークン掲示板は英語ページと同じライブ読取りです。名称・日付・数値は翻訳文に固定していません。',
-    footerDisclaimer: 'XRPL、Solana、Stellarの公開読取りと、金・銀・プラチナ・パラジウムのスポット価格です。投資助言ではなく、準備金の証明でもありません。RLUSDとUSDVは額面1ドルで評価します。「Measured」は安全性の格付けではありません。',
+    footerDisclaimer: 'XRPL、Solana、Stellar、Ethereumの公開読取りと、金・銀・プラチナ・パラジウムのスポット価格です。投資助言ではなく、準備金の証明でもありません。RLUSDとUSDVは額面1ドルで評価します。測定できたという表示は安全性の格付けではありません。',
     citeAs: '引用',
     langNav: '言語',
     skip: '本文へスキップ',
@@ -137,7 +137,7 @@ export const MESSAGES: Record<Locale, TopMessages> = {
     navAttestations: '証明の鮮度',
     navCompare: 'PAXGとXAUT',
     navLearn: '証明と監査',
-    restInEnglish: 'これらのページは英語、スペイン語、日本語、韓国語です。サイトの他の部分は英語です。',
+    restInEnglish: '免責、利用条件、プライバシー、データライセンス、連絡先、独立性のページは英語のままです。その英語の文面が優先します。',
     learnBody: asOf => `<!--asOf:${asOf}-->`,
     compareIntro: (asOf, checked) => `<!--${asOf}|${checked}-->`,
   },
@@ -147,7 +147,7 @@ export const MESSAGES: Record<Locale, TopMessages> = {
     h1Home: '토큰화 자산의 온체인 준비금 현황',
     ledeHome: '토큰화 자산의 공개 판독입니다. 기본 보기는 XRPL입니다. Solana, Stellar, Ethereum은 다른 탭입니다. 공급은 원장끼리 더하지 않습니다. 매수·매도 목록이 아닙니다.',
     boardNote: '아래 토큰 보드는 영어 페이지와 같은 실시간 판독을 사용합니다. 이름, 날짜, 수치는 번역문에 고정되어 있지 않습니다.',
-    footerDisclaimer: 'XRPL, Solana, Stellar의 공개 판독과 금, 은, 백금, 팔라듐의 현물 가격입니다. 투자 자문이 아니며 준비금 증명도 아닙니다. RLUSD와 USDV는 액면 1달러로 평가합니다. Measured는 안전 등급이 아닙니다.',
+    footerDisclaimer: 'XRPL, Solana, Stellar, Ethereum의 공개 판독과 금, 은, 백금, 팔라듐의 현물 가격입니다. 투자 자문이 아니며 준비금 증명도 아닙니다. RLUSD와 USDV는 액면 1달러로 평가합니다. 측정됐다는 표시는 안전 등급이 아닙니다.',
     citeAs: '인용',
     langNav: '언어',
     skip: '본문으로 건너뛰기',
@@ -170,7 +170,7 @@ export const MESSAGES: Record<Locale, TopMessages> = {
     navAttestations: '증명 신선도',
     navCompare: 'PAXG와 XAUT',
     navLearn: '증명과 감사',
-    restInEnglish: '이 페이지들은 영어, 스페인어, 일본어, 한국어입니다. 사이트의 나머지 부분은 영어입니다.',
+    restInEnglish: '고지, 약관, 개인정보, 데이터 라이선스, 연락처, 독립성 페이지는 영어로 둡니다. 그 영어 문안이 기준입니다.',
     learnBody: asOf => `<!--asOf:${asOf}-->`,
     compareIntro: (asOf, checked) => `<!--${asOf}|${checked}-->`,
   },

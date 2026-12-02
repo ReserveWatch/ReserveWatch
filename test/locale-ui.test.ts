@@ -84,6 +84,10 @@ test('card disclaimer, ounce line, and status word stay out of English on es, ja
   assert.notEqual(ounces, metalOunce('en', 'gold', 1663.08));
   assert.match(metalOunce('ja', 'silver', 55032.14), /銀/);
   assert.match(metalOunce('ko', 'platinum', 1923), /백금/);
+  assert.match(ounces, /onzas/);
+  assert.match(metalOunce('ja', 'gold', 1), /オンス/);
+  assert.match(metalOunce('ko', 'gold', 1), /온스/);
+  assert.equal(metalOunce('en', 'gold', 1).endsWith(' oz'), true);
 
   const server = http.createServer(app);
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
@@ -98,6 +102,20 @@ test('card disclaimer, ounce line, and status word stay out of English on es, ja
     'Solana y Stellar son las otras',
     'SolanaとStellarは他のタブ',
     'Solana와 Stellar는 다른 탭',
+    'No AMM pool. No on-ledger price, so the peg was not read.',
+    'Unverified issuer — not on Meld Gold\'s published token list',
+    'Unverified GOLD',
+    'Peg not measurable; raw reading',
+    'is not graded.',
+    'rolling 7-day volume',
+    'Weekly snapshots saved before this volume reading',
+    '7-day volume counts XRPL DEX fills',
+    'This token is a SEP-41 contract',
+    'Measured zero. Horizon returned no open claimable balances.',
+    'Endpoints:',
+    'El resto del sitio está en inglés',
+    'サイトの他の部分は英語です',
+    '사이트의 나머지 부분은 영어입니다',
   ];
   try {
     for (const locale of ['es', 'ja', 'ko'] as const) {
@@ -108,6 +126,8 @@ test('card disclaimer, ounce line, and status word stay out of English on es, ja
       assert.match(html, /allowTrustLineLocking/);
       assert.match(html, /TokenEscrow/);
       assert.match(html, /Ethereum/);
+      assert.equal(/\bMeasured\b/.test(html), false, `${locale} still has Measured`);
+      assert.match(html, new RegExp(`${ui(locale).endpoints}:`));
       for (const phrase of english) assert.equal(html.includes(phrase), false, `${locale} still has ${phrase}`);
     }
   } finally {
@@ -130,6 +150,25 @@ test('the Spanish home page renders board chrome from the dictionary', async () 
     assert.equal(html.includes('>Commodities<'), false);
     assert.equal(html.includes('>Latest news<'), false);
     assert.equal(html.includes('<h3>Market</h3>'), false);
+    const banned = [
+      'No AMM pool. No on-ledger price, so the peg was not read.',
+      'Unverified issuer — not on Meld Gold\'s published token list',
+      'Unverified GOLD',
+      'Peg not measurable; raw reading',
+      'is not graded.',
+      'rolling 7-day volume',
+      'Weekly snapshots saved before this volume reading',
+      '7-day volume counts XRPL DEX fills',
+      'This token is a SEP-41 contract',
+      'Measured zero. Horizon returned no open claimable balances.',
+      'Endpoints:',
+      'El resto del sitio está en inglés',
+      '«Measured»',
+    ];
+    for (const phrase of banned) assert.equal(html.includes(phrase), false, `es still has ${phrase}`);
+    assert.equal(/\bMeasured\b/.test(html), false);
+    assert.match(html, /Ethereum/);
+    assert.match(html, /Servidores:/);
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
