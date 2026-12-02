@@ -17,7 +17,9 @@ test('new evergreen guides are dated, issuer-neutral, and inside the title limit
   for (const slug of ['how-diamond-tokenization-works', 'commodity-token-redemption']) {
     const g = LEARN_GUIDES.find(x => x.slug === slug);
     assert.ok(g, slug);
-    assert.match(g!.title, /Commodity/);
+    assert.match(g!.title, /commodity/i);
+    const head = g!.title.replace(/ · ReserveWatch$/, '');
+    assert.equal(head.includes('Commodity'), head.startsWith('Commodity'), head);
     assert.ok(g!.title.length <= 60, `${slug} title ${g!.title.length}: ${g!.title}`);
     assert.ok(g!.description.length > 0 && g!.description.length <= 155, `${slug} description ${g!.description.length}`);
     assert.equal(g!.datePublished, LEARN_REVIEWED_ISO);
@@ -72,7 +74,9 @@ test('new learn routes and the refreshed clawback page render canonical JSON-LD'
       const page = await get(path);
       assert.equal(page.status, 200, path);
       const title = page.html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '';
-      assert.match(title, /Commodity/, title);
+      assert.match(title, /commodity/i, title);
+      const head = title.replace(/ · ReserveWatch$/, '');
+      assert.equal(head.includes('Commodity'), head.startsWith('Commodity'), title);
       assert.match(page.html, new RegExp(`<link rel="canonical" href="https://thereservewatch\\.com${path}">`));
       assert.match(page.html, /property="og:image" content="https:\/\/thereservewatch\.com\/og-share\.png"/);
       assert.match(page.html, /name="twitter:card" content="summary_large_image"/);

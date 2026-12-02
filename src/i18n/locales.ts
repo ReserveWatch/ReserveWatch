@@ -61,7 +61,7 @@ export function alternatePathsFor(path: string): { lang: string; path: string }[
 /** Indexable inner pages that have es/ja/ko copies. News filters stay out. */
 export function isLocaleInnerPath(path: string): boolean {
   if (path === '/methodology' || path === '/faq' || path === '/about' || path === '/developers') return true;
-  if (path === '/reports' || /^\/reports\/[^/]+$/.test(path)) return true;
+  if (path === '/reports' || /^\/reports\/\d{4}-\d{2}$/.test(path)) return true;
   if (path === '/news' || path === '/news/archive') return true;
   if (/^\/news\/\d{4}-\d{2}-\d{2}$/.test(path)) return true;
   if (/^\/news\/week\/\d{4}-W\d{2}$/.test(path)) return true;

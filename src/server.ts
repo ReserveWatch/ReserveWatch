@@ -63,6 +63,7 @@ import { msg } from './i18n/messages.js';
 import { languageSwitcher, localeSectionNav, attestationsLocaleIntro, compareLocaleIntro, learnLocaleProse, disclaimersHtml, translatedStateAnswer, volumeDepthPhrases } from './i18n/pages.js';
 import { fill, formatCount, formatPct, formatUsd, formatWhen, legacyStatusWord, metalOunce, ui } from './i18n/ui.js';
 import { aboutHtml, applyLabels, faqItems, methodologyHtml, pageNotice, type ProseLocale } from './i18n/reference.js';
+import { localeBriefCopy, localeCommodityCopy, localeLearnCopy, localeLedgerCopy, localeNewsLedgerCopy, localeNewsTagCopy, localeNewsWeekCopy, localeSnapshotCopy } from './i18n/page-titles.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
@@ -1816,8 +1817,9 @@ function commodityPage(c: ClassPage, locale: Locale = 'en') {
     'Remember: none of the ledger data proves the physical goods exist. On-ledger supply is not proof of reserves.',
   ];
   if (locale !== 'en') {
-    const noun = c.slug === 'gold' ? ui(locale).gold : c.slug === 'silver' ? ui(locale).metalSilver : c.slug === 'platinum' ? ui(locale).metalPlatinum : c.slug === 'palladium' ? ui(locale).metalPalladium : c.slug;
-    const title = `${noun} · ReserveWatch`.slice(0, 60);
+    const copy = localeCommodityCopy(locale, c.slug);
+    const noun = copy.noun;
+    const title = copy.title;
     const description = `${noun}. ${pageNotice(locale, 'commodity')}`.slice(0, 155);
     const localPath = localizedHref(locale, path);
     const spot = ['gold', 'silver', 'platinum', 'palladium'].includes(c.slug);
@@ -1849,7 +1851,7 @@ function commodityPage(c: ClassPage, locale: Locale = 'en') {
     return page({
       title, description, path: localPath, locale, refresh: defs.length > 0,
       alternates: alternatePathsFor(path), ogType: 'article',
-      body: `<div class="legal legal-wide"><h1>${esc(noun)}</h1>
+      body: `<div class="legal legal-wide"><h1>${esc(copy.h1)}</h1>
 <p class="notice">${esc(pageNotice(locale, 'commodity'))}</p>
 <p>${esc(what)}</p>
 ${goldNote}
@@ -2987,18 +2989,8 @@ function reportIssuePage(id: string): string | null {
 app.get('/attestations', (_q, r) => { r.send(attestationsPage('en', todayUtc())); });
 app.get(COMPARE_PATH, (_q, r) => { r.send(comparePage('en', todayUtc())); });
 app.get(REPORTS_PATH, (_q, r) => { r.send(reportsIndexPage()); });
-app.get(`${REPORTS_PATH}/:id.json`, (q, r) => {
-  const report = loadReport(String(q.params.id));
-  if (!report) return void r.status(404).json({ error: 'not found' });
-  r.set('Access-Control-Allow-Origin', '*').json(reportJsonPayload(report));
-});
-app.get(`${REPORTS_PATH}/:id.csv`, (q, r) => {
-  const report = loadReport(String(q.params.id));
-  if (!report) return void r.status(404).type('text/plain').send('Not found');
-  r.set('Access-Control-Allow-Origin', '*').type('text/csv; charset=utf-8')
-    .set('Content-Disposition', `attachment; filename="reservewatch-${report.id}.csv"`)
-    .send(reportCsv(report));
-});
+app.get(`${REPORTS_PATH}/:id.json`, (q, r) => { sendReportDownload(String(q.params.id), 'json', r); });
+app.get(`${REPORTS_PATH}/:id.csv`, (q, r) => { sendReportDownload(String(q.params.id), 'csv', r); });
 app.get(CORRECTIONS_PATH, (_q, r) => {
   const rows = correctionsNewestFirst();
   const newest = rows[0]?.date ?? ATTESTATION_CHECKED;
@@ -3024,11 +3016,28 @@ app.get(`${REPORTS_PATH}/:id`, (q, r) => {
 });
 function rewriteHrefs(html: string, locale: Locale): string {
   return html.replace(/href="(\/[^"#?]*)([^"]*)"/g, (full, path: string, rest: string) => {
+    // CSV, JSON, and other files stay on the unprefixed English URL. The bytes are the same report.
+    if (/\.[a-z0-9]{2,5}$/i.test(path)) return full;
     if (path === '/' || isTranslatedPath(path) || isLocaleInnerPath(path) || path.startsWith('/news/ledger/') || path.startsWith('/news/tag/')) {
       return `href="${localizedHref(locale, path)}${rest}"`;
     }
     return full;
   });
+}
+function sendReportDownload(id: string, ext: 'csv' | 'json', r: express.Response): void {
+  const report = loadReport(id);
+  if (!report) {
+    if (ext === 'json') r.status(404).json({ error: 'not found' });
+    else r.status(404).type('text/plain').send('Not found');
+    return;
+  }
+  if (ext === 'json') {
+    r.set('Access-Control-Allow-Origin', '*').json(reportJsonPayload(report));
+    return;
+  }
+  r.set('Access-Control-Allow-Origin', '*').type('text/csv; charset=utf-8')
+    .set('Content-Disposition', `attachment; filename="reservewatch-${report.id}.csv"`)
+    .send(reportCsv(report));
 }
 function localeShell(locale: Locale, path: string, title: string, description: string, h1: string, lead: string, body: string, noindex = false, jsonLd?: object[]): string {
   return page({
@@ -3139,6 +3148,8 @@ for (const lang of ['es', 'ja', 'ko'] as const) {
     const u = ui(lang);
     r.send(localeShell(lang, '/reports', u.reportsTitle, u.reportsDesc, u.reportsH1, u.reportsLead, applyLabels(reportsIndexHtml(), lang)));
   });
+  app.get(`/${lang}/reports/:id.json`, (q, r) => { sendReportDownload(String(q.params.id), 'json', r); });
+  app.get(`/${lang}/reports/:id.csv`, (q, r) => { sendReportDownload(String(q.params.id), 'csv', r); });
   app.get(`/${lang}/reports/:id`, (q, r) => {
     const report = loadReport(String(q.params.id));
     if (!report) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1>' }));
@@ -3191,24 +3202,28 @@ for (const lang of ['es', 'ja', 'ko'] as const) {
     const id = String(q.params.ledger);
     if (!NEWS_LEDGERS.includes(id as NewsLedger)) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1>' }));
     const u = ui(lang);
+    const titled = localeNewsLedgerCopy(lang, id);
     const items = newsByLedger(id as NewsLedger);
-    r.send(page({ title: u.newsTitle, description: u.newsDesc, path: q.path, locale: lang, noindex: true, canonical: true, body: `<div class="legal"><h1>${esc(u.newsH1)}</h1><p class="answer">${esc(u.newsLine)}</p>${items.map(item => newsCard(item, 'h3', lang)).join('')}</div>` }));
+    r.send(page({ title: titled.title, description: u.newsDesc, path: q.path, locale: lang, noindex: true, canonical: true, body: `<div class="legal"><h1>${esc(titled.h1)}</h1><p class="answer">${esc(u.newsLine)}</p>${items.map(item => newsCard(item, 'h3', lang)).join('')}</div>` }));
   });
   app.get(`/${lang}/news/tag/:tag`, (q, r) => {
     r.set('X-Robots-Tag', 'noindex');
     const tag = String(q.params.tag);
     if (!(NEWS_TAGS as readonly string[]).includes(tag)) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1>' }));
     const u = ui(lang);
-    r.send(page({ title: u.newsTitle, description: u.newsDesc, path: q.path, locale: lang, noindex: true, canonical: true, body: `<div class="legal"><h1>${esc(u.newsH1)}</h1>${newsByTag(tag as NewsTag).map(item => newsCard(item, 'h3', lang)).join('')}</div>` }));
+    const titled = localeNewsTagCopy(lang, tag);
+    r.send(page({ title: titled.title, description: u.newsDesc, path: q.path, locale: lang, noindex: true, canonical: true, body: `<div class="legal"><h1>${esc(titled.h1)}</h1>${newsByTag(tag as NewsTag).map(item => newsCard(item, 'h3', lang)).join('')}</div>` }));
   });
   app.get(`/${lang}/news/archive`, (_q, r) => { r.send(localeNewsArchive(lang)); });
   app.get(`/${lang}/news/week/:week`, (q, r) => {
-    const html = newsWeekPage(loadNews(), String(q.params.week));
-    if (!html) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1>' }));
+    const id = String(q.params.week);
+    const doc = loadNews();
+    const week = newsWeek(id, doc);
+    if (!week) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1>' }));
     const u = ui(lang);
-    const week = newsWeek(String(q.params.week), loadNews());
-    const items = week ? weekItems(week, loadNews()) : [];
-    r.send(page({ title: u.newsTitle, description: u.newsDesc, path: localizedHref(lang, `/news/week/${q.params.week}`), locale: lang, alternates: alternatePathsFor(`/news/week/${q.params.week}`), body: `<div class="legal"><h1>${esc(u.newsH1)}</h1>${items.map(item => newsCard(item, 'h2', lang)).join('')}</div>` }));
+    const titled = localeNewsWeekCopy(lang, id);
+    const items = weekItems(week, doc);
+    r.send(page({ title: titled.title, description: u.newsDesc, path: localizedHref(lang, `/news/week/${id}`), locale: lang, alternates: alternatePathsFor(`/news/week/${id}`), body: `<div class="legal"><h1>${esc(titled.h1)}</h1>${items.map(item => newsCard(item, 'h2', lang)).join('')}</div>` }));
   });
   app.get(`/${lang}/news/:date`, (q, r, next) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(q.params.date))) return next();
@@ -3434,7 +3449,7 @@ function localeCommodities(locale: ProseLocale): string {
   const items = CLASS_PAGES.map(c => {
     const href = localizedHref(locale, classHref(c.slug));
     const n = classTokens(c).length;
-    const name = c.slug === 'gold' ? u.gold : c.slug === 'silver' ? u.metalSilver : c.slug === 'platinum' ? u.metalPlatinum : c.slug === 'palladium' ? u.metalPalladium : c.slug;
+    const name = localeCommodityCopy(locale, c.slug).h1;
     const note = n
       ? (locale === 'es' ? `${n} en XRPL` : locale === 'ja' ? `XRPLで${n}` : `XRPL ${n}`)
       : (locale === 'es' ? 'sin emisor público en XRPL todavía' : locale === 'ja' ? '公開のXRPL発行者はまだなし' : '공개 XRPL 발행자는 아직 없음');
@@ -3450,9 +3465,11 @@ function localeCommodities(locale: ProseLocale): string {
 function localeLedger(id: string, locale: ProseLocale): string | null {
   if (id !== 'solana' && id !== 'stellar' && id !== 'ethereum' && id !== 'all') return null;
   const which = id as LedgerTab;
-  const title = id === 'all'
-    ? (locale === 'es' ? 'Tokens commodity, cuatro libros, aparte · ReserveWatch' : locale === 'ja' ? '4台帳のコモディティ、別々に表示 · ReserveWatch' : '네 원장의 커머디티 토큰, 따로 · ReserveWatch')
-    : `${id} · ReserveWatch`;
+  const named = id === 'all' ? null : localeLedgerCopy(locale, id);
+  const title = named
+    ? named.title
+    : (locale === 'es' ? 'Tokens commodity, cuatro libros, aparte · ReserveWatch' : locale === 'ja' ? '4台帳のコモディティ、別々に表示 · ReserveWatch' : '네 원장의 커머디티 토큰, 따로 · ReserveWatch');
+  const h1 = named ? named.h1 : title.replace(' · ReserveWatch', '');
   const path = `/ledger/${id}`;
   const board = id === 'ethereum'
     ? `<div class="board">${ETH_TOKENS.map(t => `<article class="token-card"><h2><a href="${esc(localizedHref(locale, `/token/${t.id}`))}">${esc(t.name)}</a></h2><p class="muted">${esc(t.project)} · Ethereum</p><p>${esc(pageNotice(locale, 'ledger'))}</p></article>`).join('')}</div>`
@@ -3460,7 +3477,7 @@ function localeLedger(id: string, locale: ProseLocale): string | null {
   return page({
     title, description: pageNotice(locale, 'ledger').slice(0, 155), path: localizedHref(locale, path), locale,
     alternates: alternatePathsFor(path),
-    body: `<div class="mast"><h1>${esc(title)}</h1><p class="lede">${esc(pageNotice(locale, 'ledger'))}</p>${ledgerTabs(id === 'ethereum' ? 'ethereum' : which, locale)}${board}${legendRow(locale)}${labelsFold(id === 'all' || id === 'ethereum' ? 'all' : which, locale)}${classStrip(id === 'ethereum' || id === 'all' ? 'all' : which, locale)}${bottomLedgerTables(id === 'solana' || id === 'stellar' ? id : 'all', locale)}</div>`,
+    body: `<div class="mast"><h1>${esc(h1)}</h1><p class="lede">${esc(pageNotice(locale, 'ledger'))}</p>${ledgerTabs(id === 'ethereum' ? 'ethereum' : which, locale)}${board}${legendRow(locale)}${labelsFold(id === 'all' || id === 'ethereum' ? 'all' : which, locale)}${classStrip(id === 'ethereum' || id === 'all' ? 'all' : which, locale)}${bottomLedgerTables(id === 'solana' || id === 'stellar' ? id : 'all', locale)}</div>`,
   });
 }
 function localeSnapshots(locale: ProseLocale): string {
@@ -3475,13 +3492,13 @@ function localeSnapshots(locale: ProseLocale): string {
 function localeSnapshot(week: string, locale: ProseLocale): string | null {
   const s = SNAPSHOTS.find(x => x.week === week);
   if (!s) return null;
-  const title = `${week} · ReserveWatch`;
+  const titled = localeSnapshotCopy(locale, week);
   const rows = s.tokens.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(legacyStatusWord(t.status, locale))}</td><td>${t.circulating == null ? esc(ui(locale).notMeasured) : esc(new Intl.NumberFormat(locale).format(t.circulating))}</td></tr>`).join('');
   const head = locale === 'es' ? '<th>Token</th><th>Etiqueta legada</th><th>Circulante</th>' : locale === 'ja' ? '<th>トークン</th><th>従来のラベル</th><th>流通</th>' : '<th>토큰</th><th>이전 라벨</th><th>유통</th>';
   return page({
-    title, description: pageNotice(locale, 'snapshot').slice(0, 155), path: localizedHref(locale, `/snapshots/${week}`), locale,
+    title: titled.title, description: pageNotice(locale, 'snapshot').slice(0, 155), path: localizedHref(locale, `/snapshots/${week}`), locale,
     alternates: alternatePathsFor(`/snapshots/${week}`),
-    body: `<div class="legal"><h1>${esc(week)}</h1><p class="notice">${esc(pageNotice(locale, 'snapshot'))}</p><table><tr>${head}</tr>${rows}</table></div>`,
+    body: `<div class="legal"><h1>${esc(titled.h1)}</h1><p class="notice">${esc(pageNotice(locale, 'snapshot'))}</p><table><tr>${head}</tr>${rows}</table></div>`,
   });
 }
 function localeBriefs(locale: ProseLocale): string {
@@ -3496,11 +3513,11 @@ function localeBriefs(locale: ProseLocale): string {
 function localeBrief(slug: string, locale: ProseLocale): string | null {
   const b = BRIEFS.find(x => x.slug === slug);
   if (!b) return null;
-  const title = `${b.date} · ReserveWatch`;
+  const titled = localeBriefCopy(locale, b);
   return page({
-    title, description: pageNotice(locale, 'brief').slice(0, 155), path: localizedHref(locale, `/briefs/${slug}`), locale,
+    title: titled.title, description: pageNotice(locale, 'brief').slice(0, 155), path: localizedHref(locale, `/briefs/${slug}`), locale,
     alternates: alternatePathsFor(`/briefs/${slug}`),
-    body: `<div class="legal"><h1>${esc(b.title)}</h1><p class="notice">${esc(pageNotice(locale, 'brief'))}</p>${b.bodyHtml}</div>`,
+    body: `<div class="legal"><h1>${esc(titled.h1)}</h1><p class="notice">${esc(pageNotice(locale, 'brief'))}</p>${b.bodyHtml}</div>`,
   });
 }
 function localeAlerts(locale: ProseLocale): string {
@@ -3515,15 +3532,13 @@ function localeAlerts(locale: ProseLocale): string {
 }
 function localeLearnIndex(locale: ProseLocale): string {
   const title = locale === 'es' ? 'Guías · ReserveWatch' : locale === 'ja' ? '案内 · ReserveWatch' : '안내 · ReserveWatch';
+  const attestation = ['/learn/attestation-vs-audit-vs-proof-of-reserves', locale === 'es' ? 'Atestación, auditoría y prueba de reservas' : locale === 'ja' ? '証明、監査、準備金の証明' : '증명, 감사, 준비금 증명'] as const;
+  const before = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral'];
+  const after = ['how-diamond-tokenization-works', 'commodity-token-redemption'];
   const guides = [
-    ['/learn/peg-vs-spot', locale === 'es' ? 'Paridad y spot' : locale === 'ja' ? 'ペッグとスポット' : '페그와 현물'],
-    ['/learn/unverified-listings', locale === 'es' ? 'Listados no confirmados' : locale === 'ja' ? '未確認の上場' : '확인되지 않은 상장'],
-    ['/learn/glossary', locale === 'es' ? 'Glosario' : locale === 'ja' ? '用語' : '용어'],
-    ['/learn/clawback-freeze-trust-lines', locale === 'es' ? 'Clawback, congelación y líneas' : locale === 'ja' ? 'Clawback、凍結、トラストライン' : 'Clawback, 동결, 트러스트 라인'],
-    ['/learn/xrpl-lending-loans-collateral', locale === 'es' ? 'Préstamos sin garantía en el libro' : locale === 'ja' ? '台帳上は無担保のローン' : '원장 위 무담보 대출'],
-    ['/learn/attestation-vs-audit-vs-proof-of-reserves', locale === 'es' ? 'Atestación, auditoría y prueba de reservas' : locale === 'ja' ? '証明、監査、準備金の証明' : '증명, 감사, 준비금 증명'],
-    ['/learn/how-diamond-tokenization-works', locale === 'es' ? 'Tokenización de diamantes' : locale === 'ja' ? 'ダイヤモンドのトークン化' : '다이아몬드 토큰화'],
-    ['/learn/commodity-token-redemption', locale === 'es' ? 'Reembolso de tokens de materias primas' : locale === 'ja' ? 'コモディティトークンの償還' : '원자재 토큰 상환'],
+    ...before.map(slug => [`/learn/${slug}`, localeLearnCopy(locale, slug).h1] as const),
+    attestation,
+    ...after.map(slug => [`/learn/${slug}`, localeLearnCopy(locale, slug).h1] as const),
   ];
   return page({
     title: title.slice(0, 60), description: pageNotice(locale, 'learn').slice(0, 155), path: localizedHref(locale, '/learn'), locale,
@@ -3534,7 +3549,7 @@ function localeLearnIndex(locale: ProseLocale): string {
 function localeLearn(slug: string, locale: ProseLocale): string | null {
   const known = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption'];
   if (!known.includes(slug)) return null;
-  const title = `${slug} · ReserveWatch`.slice(0, 60);
+  const titled = localeLearnCopy(locale, slug);
   const body = slug === 'xrpl-lending-loans-collateral'
     ? (locale === 'es'
       ? '<p>En el XRP Ledger, un préstamo del protocolo de crédito es un préstamo a plazo fijo sin garantía en el libro. No hay un campo de activo de garantía en la entrada Loan. Si se publican registros, <code>collateral_asset</code> es <code>null</code>. Un campo ausente no es un cero de garantía. La cobertura de primera pérdida (CoverAvailable, CoverRateMinimum, CoverRateLiquidation) es capital opcional del broker, no colateral del préstamo. LendingProtocolV1_1 permite crear un broker nuevo solo contra una bóveda cerrada. No es asesoramiento, no es una auditoría y no afirma que una bóveda haya sido verificada.</p>'
@@ -3577,9 +3592,9 @@ function localeLearn(slug: string, locale: ProseLocale): string | null {
               ? '<p>XRP Ledgerでは、発行者のトークンを持つ前にトラストラインを開きます。発行者は一本のラインを凍結できます。ディープフリーズは2025-05-04にメインネットで有効になり、受け取りも止めます。Global Freezeは保有者間の移動を止めます。NoFreezeは個別凍結とディープフリーズの放棄であり、Global Freezeは止めません。allowTrustLineClawbackがオンなら、発行者はトークンを引き戻せます。Solanaにはミント権限と凍結権限があり、Token-2022には永続デリゲートがあります。StellarはAUTH_REQUIRED、AUTH_REVOCABLE、AUTH_CLAWBACK_ENABLED、AUTH_IMMUTABLEを使います。EIP-20は一時停止を定義しません。これらの印は金属が保管庫にあるかは言いません。助言ではありません。</p>'
               : '<p>XRP Ledger에서는 발행자의 토큰을 보유하기 전에 트러스트 라인을 엽니다. 발행자는 라인 하나를 동결할 수 있습니다. 딥 프리즈는 2025-05-04에 메인넷에서 켜졌고 받기도 막습니다. Global Freeze는 보유자 사이의 이동을 멈춥니다. NoFreeze는 개별 동결과 딥 프리즈의 포기이며 Global Freeze를 막지 않습니다. allowTrustLineClawback이 켜져 있으면 발행자가 토큰을 거둬 갈 수 있습니다. Solana에는 발행 권한과 동결 권한이 있고 Token-2022에는 영구 위임자가 있습니다. Stellar는 AUTH_REQUIRED, AUTH_REVOCABLE, AUTH_CLAWBACK_ENABLED, AUTH_IMMUTABLE을 씁니다. EIP-20은 일시 중지를 정의하지 않습니다. 이 표시는 금속이 금고에 있는지를 말하지 않습니다. 자문이 아닙니다.</p>');
   return page({
-    title, description: pageNotice(locale, 'learn').slice(0, 155), path: localizedHref(locale, `/learn/${slug}`), locale,
+    title: titled.title, description: pageNotice(locale, 'learn').slice(0, 155), path: localizedHref(locale, `/learn/${slug}`), locale,
     alternates: alternatePathsFor(`/learn/${slug}`),
-    body: `<div class="legal"><h1>${esc(slug)}</h1><p class="notice">${esc(pageNotice(locale, 'learn'))}</p>${body}</div>`,
+    body: `<div class="legal"><h1>${esc(titled.h1)}</h1><p class="notice">${esc(pageNotice(locale, 'learn'))}</p>${body}</div>`,
   });
 }
 
