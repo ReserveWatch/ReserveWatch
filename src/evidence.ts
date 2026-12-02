@@ -118,8 +118,9 @@ export function cardEvidenceHtml(tokenId: string, asOf?: string, locale: Locale 
   const date = view.reserveDate ? esc(view.reserveDate) : '';
   const att = locale === 'en' ? 'Public attestation' : ui(locale).publicAttestation;
   const por = locale === 'en' ? 'Live PoR' : ui(locale).livePor;
+  const disclaimer = locale === 'en' ? ATTESTATION_DISCLAIMER : ui(locale).issuerReportDisclaimer;
   return `<p class="flag-row"><span class="pill">${esc(freshnessText(view.label, locale))}</span> ${date} ${link} <span class="pill">${esc(att)}: ${esc(attestationPhrase(view, locale))}</span> <span class="pill">${esc(por)}: ${esc(porPhrase(view, locale))}</span></p>
-<p class="meter-cap">${esc(ATTESTATION_DISCLAIMER)}</p>`;
+<p class="meter-cap">${esc(disclaimer)}</p>`;
 }
 
 export interface FlagFacts {

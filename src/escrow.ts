@@ -3,6 +3,8 @@
 
 import { RLUSD, TOKENS } from './config/tokens.js';
 import { PUBLIC_RECORD_DISCLAIMER } from './content/attestations.js';
+import type { Locale } from './i18n/locales.js';
+import { ui } from './i18n/ui.js';
 import { SITE_URL } from './seo.js';
 
 /** AccountRoot flag from the TokenEscrow amendment. */
@@ -114,14 +116,24 @@ export async function readAllowTrustLineLocking(account: string, timeoutMs = 150
   return { value: null, error: last };
 }
 
-export function escrowTableHtml(rows: EscrowRow[]): string {
+export function escrowTableHtml(rows: EscrowRow[], locale: Locale = 'en'): string {
+  const u = locale === 'en' ? null : ui(locale);
   const body = rows.map(row => {
-    const flag = row.allowTrustLineLocking == null ? (row.readNote || 'Not read this run') : lockingText(row.allowTrustLineLocking);
+    const flag = row.allowTrustLineLocking == null
+      ? (u ? u.notRead : (row.readNote || 'Not read this run'))
+      : (u ? (row.allowTrustLineLocking ? u.enabled : u.notEnabled) : lockingText(row.allowTrustLineLocking));
     const name = row.role === 'reference-settlement' ? esc(row.name) : `<a href="/token/${esc(row.id)}">${esc(row.name)}</a>`;
-    return `<tr><td>${name}</td><td><code>${esc(row.issuer)}</code></td><td>${esc(flag)}</td><td>${esc(row.note)}</td></tr>`;
+    const note = u ? (row.role === 'reference-settlement' ? u.referenceAssetNote : u.trackedTokenNote) : row.note;
+    return `<tr><td>${name}</td><td><code>${esc(row.issuer)}</code></td><td>${esc(flag)}</td><td>${esc(note)}</td></tr>`;
   }).join('');
-  return `<section id="token-escrow" aria-label="XRPL TokenEscrow"><h2>XRPL TokenEscrow (allowTrustLineLocking)</h2>
+  if (!u) {
+    return `<section id="token-escrow" aria-label="XRPL TokenEscrow"><h2>XRPL TokenEscrow (allowTrustLineLocking)</h2>
 <p class="answer">Each row is the issuer account flag <code>allowTrustLineLocking</code> (XLS-85). Enabled means the account flag is set. Not enabled means the flag was read and is off. RLUSD is a reference settlement asset, not a commodity token.</p>
 <div class="table-wrap"><table><tr><th>Token</th><th>Issuer account</th><th>Trust line locking (XLS-85)</th><th>Role</th></tr>${body}</table></div>
 <p class="meter-cap">${esc(PUBLIC_RECORD_DISCLAIMER)}</p></section>`;
+  }
+  return `<section id="token-escrow" aria-label="XRPL TokenEscrow"><h2>${esc(u.escrowHeading)}</h2>
+<p class="answer">${esc(u.escrowIntro)}</p>
+<div class="table-wrap"><table><tr><th>${esc(u.thToken)}</th><th>${esc(u.thIssuerAccount)}</th><th>${esc(u.trustLineLocking)}</th><th>${esc(u.thRole)}</th></tr>${body}</table></div>
+<p class="meter-cap">${esc(u.issuerReportDisclaimer)}</p></section>`;
 }

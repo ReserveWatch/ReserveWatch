@@ -197,6 +197,30 @@ export interface Ui {
   mcpKeyless: string;
   supplyUnit: string;
   bridged: string;
+  issuerReportDisclaimer: string;
+  tabAll: string;
+  ledgerAria: string;
+  escrowHeading: string;
+  escrowIntro: string;
+  thIssuerAccount: string;
+  thRole: string;
+  thNote: string;
+  thOpenClaimable: string;
+  claimableHeading: string;
+  claimableIntro: string;
+  metalGold: string;
+  metalSilver: string;
+  metalPlatinum: string;
+  metalPalladium: string;
+  ounce: string;
+  statusOk: string;
+  statusWarn: string;
+  statusCritical: string;
+  trackedTokenNote: string;
+  referenceAssetNote: string;
+  claimableAmount: string;
+  clawOn: string;
+  clawOff: string;
 }
 
 const en: Ui = {
@@ -394,6 +418,30 @@ const en: Ui = {
   mcpKeyless: 'No key, no login. Every tool is read only.',
   supplyUnit: 'circulating',
   bridged: 'bridged',
+  issuerReportDisclaimer: "Issuer's published report; ReserveWatch has not audited any vault.",
+  tabAll: 'All',
+  ledgerAria: 'Ledger',
+  escrowHeading: 'XRPL TokenEscrow (allowTrustLineLocking)',
+  escrowIntro: 'Each row is the issuer account flag allowTrustLineLocking (XLS-85). Enabled means the account flag is set. Not enabled means the flag was read and is off. RLUSD is a reference settlement asset, not a commodity token.',
+  thIssuerAccount: 'Issuer account',
+  thRole: 'Role',
+  thNote: 'Note',
+  thOpenClaimable: 'Open claimable balances',
+  claimableHeading: 'Claimable balances (Stellar)',
+  claimableIntro: "Claimable balances are Stellar's built-in way to lock tokens for a named recipient, optionally with time conditions.",
+  metalGold: 'Gold',
+  metalSilver: 'Silver',
+  metalPlatinum: 'Platinum',
+  metalPalladium: 'Palladium',
+  ounce: 'oz',
+  statusOk: 'OK',
+  statusWarn: 'WARN',
+  statusCritical: 'CRITICAL',
+  trackedTokenNote: 'Tracked XRPL commodity token.',
+  referenceAssetNote: 'Reference settlement asset (not a commodity token).',
+  claimableAmount: '{count} open · {amount} {code} held',
+  clawOn: 'Issuer flag auth_clawback_enabled was enabled in this reading.',
+  clawOff: 'Issuer flag auth_clawback_enabled was not enabled in this reading.',
 };
 
 const es: Ui = {
@@ -592,6 +640,30 @@ const es: Ui = {
   mcpKeyless: 'Sin clave y sin inicio de sesión. Cada herramienta es de solo lectura.',
   supplyUnit: 'en circulación',
   bridged: 'puente',
+  issuerReportDisclaimer: 'Informe publicado por el emisor; ReserveWatch no ha auditado ninguna bóveda.',
+  tabAll: 'Todos',
+  ledgerAria: 'Libro',
+  escrowHeading: 'TokenEscrow de XRPL (allowTrustLineLocking)',
+  escrowIntro: 'Cada fila es la marca de cuenta del emisor allowTrustLineLocking (XLS-85). Activado significa que la marca está puesta. No activado significa que la marca se leyó y está apagada. RLUSD es un activo de liquidación de referencia, no un token de materia prima.',
+  thIssuerAccount: 'Cuenta del emisor',
+  thRole: 'Papel',
+  thNote: 'Nota',
+  thOpenClaimable: 'Saldos reclamables abiertos',
+  claimableHeading: 'Saldos reclamables (Stellar)',
+  claimableIntro: 'Los saldos reclamables son la forma integrada de Stellar de bloquear tokens para un destinatario nombrado, a veces con condiciones de tiempo.',
+  metalGold: 'Oro',
+  metalSilver: 'Plata',
+  metalPlatinum: 'Platino',
+  metalPalladium: 'Paladio',
+  ounce: 'oz',
+  statusOk: 'OK',
+  statusWarn: 'AVISO',
+  statusCritical: 'CRÍTICO',
+  trackedTokenNote: 'Token de materia prima en XRPL seguido.',
+  referenceAssetNote: 'Activo de liquidación de referencia (no es un token de materia prima).',
+  claimableAmount: '{count} abiertos · {amount} {code} retenidos',
+  clawOn: 'La marca del emisor auth_clawback_enabled estaba activada en esta lectura.',
+  clawOff: 'La marca del emisor auth_clawback_enabled no estaba activada en esta lectura.',
 };
 
 const ja: Ui = {
@@ -790,6 +862,30 @@ const ja: Ui = {
   mcpKeyless: '鍵もログインも不要です。すべてのツールは読み取り専用です。',
   supplyUnit: '流通',
   bridged: 'ブリッジ',
+  issuerReportDisclaimer: '発行者が公表した報告です。ReserveWatchは保管庫を監査していません。',
+  tabAll: 'すべて',
+  ledgerAria: '台帳',
+  escrowHeading: 'XRPL TokenEscrow（allowTrustLineLocking）',
+  escrowIntro: '各行は発行者アカウントのフラグ allowTrustLineLocking（XLS-85）です。有効はフラグが立っていること、無効はフラグを読んでオフだったことです。RLUSDは参照用の決済資産であり、コモディティ・トークンではありません。',
+  thIssuerAccount: '発行者アカウント',
+  thRole: '役割',
+  thNote: '注記',
+  thOpenClaimable: '未請求の請求可能残高',
+  claimableHeading: '請求可能残高（Stellar）',
+  claimableIntro: '請求可能残高は、指名した受取人のためにトークンをロックするStellarの組み込み機能で、時間条件を付けられます。',
+  metalGold: '金',
+  metalSilver: '銀',
+  metalPlatinum: 'プラチナ',
+  metalPalladium: 'パラジウム',
+  ounce: 'oz',
+  statusOk: 'OK',
+  statusWarn: '注意',
+  statusCritical: '重大',
+  trackedTokenNote: '追跡中のXRPLコモディティ・トークン。',
+  referenceAssetNote: '参照用の決済資産（コモディティ・トークンではない）。',
+  claimableAmount: '{count} 件が未請求 · {amount} {code} を保有',
+  clawOn: 'この読取りでは発行者フラグ auth_clawback_enabled が有効でした。',
+  clawOff: 'この読取りでは発行者フラグ auth_clawback_enabled は有効ではありませんでした。',
 };
 
 const ko: Ui = {
@@ -988,6 +1084,30 @@ const ko: Ui = {
   mcpKeyless: '키도 로그인도 없습니다. 모든 도구는 읽기 전용입니다.',
   supplyUnit: '유통',
   bridged: '브리지',
+  issuerReportDisclaimer: '발행자가 공표한 보고입니다. ReserveWatch는 어떤 금고도 감사하지 않았습니다.',
+  tabAll: '전체',
+  ledgerAria: '원장',
+  escrowHeading: 'XRPL의 TokenEscrow (allowTrustLineLocking)',
+  escrowIntro: '각 행은 발행자 계정의 플래그 allowTrustLineLocking(XLS-85)입니다. 사용은 플래그가 켜진 것이고, 사용 안 함은 플래그를 읽어 꺼져 있던 것입니다. RLUSD는 참조용 결제 자산이며 원자재 토큰이 아닙니다.',
+  thIssuerAccount: '발행자 계정',
+  thRole: '역할',
+  thNote: '주석',
+  thOpenClaimable: '열린 청구 가능 잔액',
+  claimableHeading: '청구 가능 잔액 (Stellar)',
+  claimableIntro: '청구 가능 잔액은 지정한 수신자를 위해 토큰을 잠그는 Stellar의 기본 기능이며, 시간 조건을 둘 수 있습니다.',
+  metalGold: '금',
+  metalSilver: '은',
+  metalPlatinum: '백금',
+  metalPalladium: '팔라듐',
+  ounce: 'oz',
+  statusOk: 'OK',
+  statusWarn: '주의',
+  statusCritical: '중대',
+  trackedTokenNote: '추적 중인 XRPL 원자재 토큰.',
+  referenceAssetNote: '참조용 결제 자산(원자재 토큰이 아님).',
+  claimableAmount: '{count}건 열림 · {amount} {code} 보유',
+  clawOn: '이 판독에서 발행자 플래그 auth_clawback_enabled가 켜져 있었습니다.',
+  clawOff: '이 판독에서 발행자 플래그 auth_clawback_enabled는 켜져 있지 않았습니다.',
 };
 
 export const UI: Record<Locale, Ui> = { en, es, ja, ko };
@@ -1031,6 +1151,23 @@ const FRESHNESS: Record<string, keyof Ui> = {
   'Dated report on file; issuer states no cadence': 'datedNoCadence',
   'Not measured': 'notMeasured',
 };
+
+export function metalOunce(locale: Locale, name: 'gold' | 'silver' | 'platinum' | 'palladium', n: number): string {
+  const u = ui(locale);
+  const label = name === 'gold' ? u.metalGold : name === 'silver' ? u.metalSilver : name === 'platinum' ? u.metalPlatinum : u.metalPalladium;
+  const figure = new Intl.NumberFormat(locale === 'en' ? 'en-US' : locale, { maximumFractionDigits: 2 }).format(n);
+  return `${label} ${figure} ${u.ounce}`;
+}
+
+export function legacyStatusWord(status: string, locale: Locale): string {
+  if (locale === 'en') return status.toUpperCase();
+  const u = ui(locale);
+  const raw = status.toLowerCase();
+  if (raw === 'ok') return u.statusOk;
+  if (raw === 'warn') return u.statusWarn;
+  if (raw === 'critical') return u.statusCritical;
+  return status.toUpperCase();
+}
 
 export function freshnessText(label: string, locale: Locale): string {
   if (locale === 'en') return label;

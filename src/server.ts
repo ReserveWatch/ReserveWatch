@@ -61,7 +61,7 @@ import { listReports, loadReport, reportPageModel, reportsIndexHtml, reportCsv, 
 import { alternatePaths, localizedPath, isLocale, type Locale, type TranslatedPath } from './i18n/locales.js';
 import { msg } from './i18n/messages.js';
 import { languageSwitcher, localeSectionNav, attestationsLocaleIntro, compareLocaleIntro, learnLocaleProse, disclaimersHtml, translatedStateAnswer, volumeDepthPhrases } from './i18n/pages.js';
-import { fill, formatCount, formatWhen, ui } from './i18n/ui.js';
+import { fill, formatCount, formatWhen, metalOunce, ui } from './i18n/ui.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
@@ -542,10 +542,12 @@ const LEDGER_COPY: Record<Exclude<LedgerTab, 'xrpl'>, { h1: string; title: strin
     lede: 'Public readings for commodity tokens on XRPL, Solana, Stellar, and Ethereum. Each card names its ledger. Supplies and volumes are not added together. Not a buy or sell list.',
   },
 };
-function ledgerTabs(active: LedgerTab | 'ethereum'): string {
+function ledgerTabs(active: LedgerTab | 'ethereum', locale: Locale = 'en'): string {
   // Ethereum sits after Stellar and before All. The All board includes Ethereum cards; supplies are not added across ledgers.
+  const allLabel = locale === 'en' ? 'All' : ui(locale).tabAll;
   const tabs: { id: LedgerTab | 'ethereum'; href: string; label: string }[] = [...LEDGER_TABS.slice(0, 3), { id: 'ethereum', href: ETHEREUM_LEDGER_PATH, label: 'Ethereum' }, ...LEDGER_TABS.slice(3)];
-  return `<nav class="ledger-tabs" role="tablist" aria-label="Ledger">${tabs.map(tab => `<a class="ledger-tab" role="tab" data-ledger="${tab.id}" href="${tab.href}"${tab.id === active ? ' aria-current="page"' : ''}><span class="ledger-dot" aria-hidden="true"></span>${tab.label}</a>`).join('')}</nav>`;
+  const aria = locale === 'en' ? 'Ledger' : ui(locale).ledgerAria;
+  return `<nav class="ledger-tabs" role="tablist" aria-label="${esc(aria)}">${tabs.map(tab => `<a class="ledger-tab" role="tab" data-ledger="${tab.id}" href="${tab.href}"${tab.id === active ? ' aria-current="page"' : ''}><span class="ledger-dot" aria-hidden="true"></span>${esc(tab.id === 'all' ? allLabel : tab.label)}</a>`).join('')}</nav>`;
 }
 const NEWS_TAB_LABEL: Record<NewsLedger | 'all', string> = { all: 'All', xrpl: 'XRPL', solana: 'Solana', stellar: 'Stellar', other: 'Other' };
 function newsLedgerTabs(active: NewsLedger | 'all' = 'all'): string {
@@ -627,7 +629,7 @@ function ledgerSwitch(active: LedgerTab, inner: string, locale: Locale = 'en'): 
   for (const row of counted) {
     if (typeof row.supply === 'number' && row.grams > 0) byMetal.set(row.metal, (byMetal.get(row.metal) ?? 0) + troyOz(row.supply, row.grams));
   }
-  const metalLine = ['gold', 'silver', 'platinum', 'palladium'].filter(name => byMetal.has(name)).map(name => `${name.charAt(0).toUpperCase()}${name.slice(1)} ${fmtNum(byMetal.get(name)!)} oz`).join(' · ');
+  const metalLine = (['gold', 'silver', 'platinum', 'palladium'] as const).filter(name => byMetal.has(name)).map(name => metalOunce(locale, name, byMetal.get(name)!)).join(' · ');
   const missing = shown.filter(row => row.holders === 'not available').length;
   const zeroNote = active === 'stellar' || active === 'all' ? ' A token with 0 issued on Stellar stays listed and is left out of this total.' : '';
   const ethNote = active === 'all' ? ' Ethereum supply is on its own cards and is not included in this ounce line.' : '';
@@ -640,7 +642,7 @@ function ledgerSwitch(active: LedgerTab, inner: string, locale: Locale = 'en'): 
   const ethLine = u ? (active === 'all' ? u.ethSupplySeparate : '') : ethNote;
   const vaultNote = u ? u.notVaultCheck : 'Not a vault check.';
   const search = u ? u.searchTokens : 'Search tokens';
-  return `${ledgerTabs(active)}<label class="ledger-search">${esc(search)} <input id="ledger-search" type="search" autocomplete="off"></label><p class="muted" id="ledger-totals">${esc(countLine)}${metalLine ? `: ${metalLine}` : ''}.${missingLine}${zero}${ethLine} ${esc(vaultNote)}</p><div id="ledger-view" data-ledger="${active}">${inner}</div><script>${LEDGER_JS}</script>`;
+  return `${ledgerTabs(active, locale)}<label class="ledger-search">${esc(search)} <input id="ledger-search" type="search" autocomplete="off"></label><p class="muted" id="ledger-totals">${esc(countLine)}${metalLine ? `: ${metalLine}` : ''}.${missingLine}${zero}${ethLine} ${esc(vaultNote)}</p><div id="ledger-view" data-ledger="${active}">${inner}</div><script>${LEDGER_JS}</script>`;
 }
 function legendRow(locale: Locale = 'en'): string {
   if (locale === 'en') return `<ul class="legend-row">
@@ -756,7 +758,7 @@ function ledgerAnswer(which: Exclude<LedgerTab, 'xrpl'>): string {
   const volume = which === 'solana' ? SOLANA_VOLUME_METHOD : STELLAR_VOLUME_METHOD;
   return `As of ${when}, ReserveWatch listed ${rows.length} commodity tokens on ${name}. ${volume} The legacy OK, WARN, and CRITICAL overall is not available on this ledger. This is not a buy or sell rating and not proof of reserves.`;
 }
-function escrowSection(): string {
+function escrowSection(locale: Locale = 'en'): string {
   const flags = (snap?.tokens ?? []).map(token => ({
     id: token.id,
     name: token.name,
@@ -764,27 +766,36 @@ function escrowSection(): string {
     allowTrustLineLocking: typeof token.flags?.allowTrustLineLocking === 'boolean' ? token.flags.allowTrustLineLocking : null,
   }));
   const rlusd = rlusdEscrowRow(rlusdLock?.value ?? null, rlusdLock?.error || 'Not read this run');
-  return escrowTableHtml([...commodityEscrowRows(flags), rlusd]);
+  return escrowTableHtml([...commodityEscrowRows(flags), rlusd], locale);
 }
-function claimableAmount(row: ClaimableReading, code: string): string {
-  if (!row.measured || row.count == null || row.amount == null) return 'Not measured';
-  if (row.label === 'Measured zero' || (row.count === 0 && row.amount === 0)) return 'Measured zero';
-  const amount = row.amount.toLocaleString('en-US', { maximumFractionDigits: 7 });
-  return `${row.count.toLocaleString('en-US')} open · ${amount} ${code} held`;
+function claimableAmount(row: ClaimableReading, code: string, locale: Locale = 'en'): string {
+  const u = locale === 'en' ? null : ui(locale);
+  if (!row.measured || row.count == null || row.amount == null) return u ? u.notMeasured : 'Not measured';
+  if (row.label === 'Measured zero' || (row.count === 0 && row.amount === 0)) return u ? u.measuredZero : 'Measured zero';
+  const amount = locale === 'en' ? row.amount.toLocaleString('en-US', { maximumFractionDigits: 7 }) : new Intl.NumberFormat(locale, { maximumFractionDigits: 7 }).format(row.amount);
+  const count = locale === 'en' ? row.count.toLocaleString('en-US') : new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(row.count);
+  if (!u) return `${count} open · ${amount} ${code} held`;
+  return fill(u.claimableAmount, { count, amount, code });
 }
-function claimableSection(): string {
+function claimableSection(locale: Locale = 'en'): string {
+  const u = locale === 'en' ? null : ui(locale);
   const rows = CHAIN_TOKENS.filter(token => token.ledger === 'stellar').map(token => {
     const reading = claimableFor(token.id);
     const claw = reading.authClawbackEnabled === true
-      ? ' Issuer flag auth_clawback_enabled was enabled in this reading.'
+      ? (u ? ` ${u.clawOn}` : ' Issuer flag auth_clawback_enabled was enabled in this reading.')
       : reading.authClawbackEnabled === false
-        ? ' Issuer flag auth_clawback_enabled was not enabled in this reading.'
+        ? (u ? ` ${u.clawOff}` : ' Issuer flag auth_clawback_enabled was not enabled in this reading.')
         : '';
-    return `<tr><td><a href="/token/${esc(token.id)}">${esc(token.name)}</a></td><td>${esc(claimableAmount(reading, token.displayCode))}</td><td>${esc(reading.note)}${esc(claw)}</td></tr>`;
+    return `<tr><td><a href="/token/${esc(token.id)}">${esc(token.name)}</a></td><td>${esc(claimableAmount(reading, token.displayCode, locale))}</td><td>${esc(reading.note)}${esc(claw)}</td></tr>`;
   }).join('');
-  return `<section id="claimable-balances" aria-label="Claimable balances (Stellar)"><h2>Claimable balances (Stellar)</h2>
-<p class="answer">${esc(CLAIMABLE_EXPLANATION)}</p>
-<div class="table-wrap"><table><tr><th>Token</th><th>Open claimable balances</th><th>Note</th></tr>${rows}</table></div></section>`;
+  const heading = u ? u.claimableHeading : 'Claimable balances (Stellar)';
+  const intro = u ? u.claimableIntro : CLAIMABLE_EXPLANATION;
+  const tokenHead = u ? u.thToken : 'Token';
+  const openHead = u ? u.thOpenClaimable : 'Open claimable balances';
+  const noteHead = u ? u.thNote : 'Note';
+  return `<section id="claimable-balances" aria-label="${esc(heading)}"><h2>${esc(heading)}</h2>
+<p class="answer">${esc(intro)}</p>
+<div class="table-wrap"><table><tr><th>${esc(tokenHead)}</th><th>${esc(openHead)}</th><th>${esc(noteHead)}</th></tr>${rows}</table></div></section>`;
 }
 function claimableTokenSection(tokenId: string, code: string, clawback: boolean | null): string {
   const reading = claimableFor(tokenId);
@@ -801,11 +812,11 @@ ${claw}
 <p class="meter-cap">${esc(reading.note)}</p></section>`;
 }
 /** Full tables after the board and the rest of the page. Solana has neither reading. */
-function bottomLedgerTables(which: LedgerTab): string {
+function bottomLedgerTables(which: LedgerTab, locale: Locale = 'en'): string {
   if (which === 'solana') return '';
-  const claimable = claimableSection();
+  const claimable = claimableSection(locale);
   if (which === 'stellar') return claimable;
-  return `${escrowSection()}${claimable}`;
+  return `${escrowSection(locale)}${claimable}`;
 }
 function xrplCite(t: TokenReport): [string, string] {
   const day = (t.updatedAt || new Date().toISOString()).slice(0, 10);
@@ -2830,7 +2841,7 @@ ${classStrip('xrpl', locale)}
 ${activitySection('xrpl', locale)}
 ${latestNewsHtml(locale)}
 ${todayLine('xrpl', locale)}
-${bottomLedgerTables('xrpl')}
+${bottomLedgerTables('xrpl', locale)}
 ${vaultsChrome() ? homeTile(vaultsSnap, locale) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR), locale) : ''}`,
   });
 }
