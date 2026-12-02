@@ -14,10 +14,13 @@ The pre-launch page reads mainnet amendment status from public rippled `feature`
 
 Before activation, `mainnet` mode is also safe to turn on: the live page shows "Not yet active on mainnet" (from the `feature` RPC), never $0, and the reader only moves its ledger cursor forward so nothing created at activation is missed. Setting `VAULTS_NETWORK=mainnet` is what replaces the status page with the live section. The watch routine still uses that step.
 
-## Earliest dates (not guaranteed)
-- SingleAssetVault (XLS-65): no earlier than **Wed Dec 9, 2026 ~2:38 PM ET**.
-- LendingProtocol (XLS-66) + LendingProtocolV1_1: no earlier than **Fri Dec 11, 2026 ~9:22 AM ET**.
-- Each sits at 30/35 votes (29 needed). One lost vote resets its 14-day clock.
+## Activation is on-ledger only
+On Dec 1, 2026, validators withdrew their votes on SingleAssetVault, LendingProtocol, and LendingProtocolV1_1. The on-ledger Majorities list is empty. Those earlier activation dates are void, and no new date is set.
+
+Do not switch, and do not arm the pre-activation reader, from a calendar date or from a withdrawn majority. Both steps wait on the ledger:
+
+- A new majority is `Majority.CloseTime` plus 14 days, and only while that majority is still held. One lost vote clears it. There is no date until a majority is detected again.
+- The switch itself waits until `feature` reports `"enabled": true` for SingleAssetVault, LendingProtocol, and LendingProtocolV1_1.
 
 ## Checklist
 1. **Merge** the PR (Josh). Deploy as usual; nothing changes on the live site because `VAULTS_NETWORK` is unset.
@@ -26,7 +29,7 @@ Before activation, `mainnet` mode is also safe to turn on: the live page shows "
    - Do not touch Fly secrets `REFRESH_TOKEN`, `SAME_AS_URLS`, `CONTACT_EMAIL`.
    - `/home/box/.fly/bin/flyctl deploy -a reservewatch --depot=false --buildkit --ha=false`
 1a. **Licensor name (no action at launch).** Leave `LICENSOR_NAME` unset. Daily files and `/license` then read `© <year> ReserveWatch` (there is no LLC yet). Once an LLC is formed, set it: `flyctl secrets set LICENSOR_NAME="<legal entity name>" -a reservewatch`. That adds a secret, leaves the existing ones untouched, and restarts the app. Files published after that read `© <year> <LICENSOR_NAME> d/b/a ReserveWatch`, and files already published keep their bytes. Never set it to anything other than the legal entity's name.
-2. **Optional pre-activation arm (recommended ~Dec 8):** `flyctl secrets set VAULTS_NETWORK=mainnet -a reservewatch` (adds a secret; existing secrets untouched; triggers a restart). Result: nav item + tile read "Not yet active on mainnet"; the reader follows each new validated ledger so the first VaultCreate / LoanBrokerSet / LoanSet after activation is captured. If you would rather not show a pre-launch page, skip to step 3 and set `VAULTS_START_LEDGER` to the activation ledger instead.
+2. **Optional pre-activation arm (only after a majority is detected on-ledger):** once `feature` shows a majority, earliest activation is that majority's `CloseTime` plus 14 days, and only if the majority is still held. Then `flyctl secrets set VAULTS_NETWORK=mainnet -a reservewatch` (adds a secret; existing secrets untouched; triggers a restart). Result: nav item + tile read "Not yet active on mainnet"; the reader follows each new validated ledger so the first VaultCreate / LoanBrokerSet / LoanSet after activation is captured. If you would rather not show a pre-launch page, skip to step 3 and set `VAULTS_START_LEDGER` to the activation ledger instead. Do not arm this while the Majorities list is empty.
 3. **Verify activation on-ledger** (do not rely on news or dashboards):
    ```
    curl -s https://xrplcluster.com -H 'content-type: application/json' \
@@ -44,7 +47,7 @@ Before activation, `mainnet` mode is also safe to turn on: the live page shows "
 `flyctl secrets unset VAULTS_NETWORK -a reservewatch` — the live section, API, MCP vault tools, method page and daily snapshots go away; `/vaults` returns to the public pre-launch status page (indexable, in the sitemap and nav). No other state changes. This is no longer a 404.
 
 ## Pre-launch status page (this change)
-- `/vaults` is public and indexable while `VAULTS_NETWORK` is unset. It is the page people should find before Dec 9–11.
+- `/vaults` is public and indexable while `VAULTS_NETWORK` is unset. It stays the status page until `feature` reports the amendments enabled.
 - `/learn/xrpl-lending-loans-collateral` explains, from XLS-66 and XLS-66.4.2, that XRPL lending loans have no on-ledger collateral and that LendingProtocolV1_1 requires a closed-ended vault for new brokers.
 - The watch routine is unchanged: after the amendments are enabled on-ledger, set `VAULTS_NETWORK=mainnet`, deploy (preserving `src/content/snapshots.ts`), smoke-test, and submit `/vaults` to IndexNow and the sitemap. The live section then replaces the status page at the same URL.
 - Do not set `VAULTS_NETWORK=mainnet` before activation unless you intend to show the live "Not yet active on mainnet" overview (optional pre-activation arm, step 2) instead of the status page.

@@ -342,6 +342,21 @@ ${block(locale === 'en' ? 'Identity' : ui(locale).identity, `<div class="facts">
 </div><p class="meter-cap">${esc(locale === 'en' ? view.marketFigures : marketFiguresLocale(items, facts, locale))}</p>`;
 }
 
+function cardName(name: string, locale: Locale): string {
+  if (locale === 'en') return name;
+  if (name.includes('Unverified "GOLD"')) return ui(locale).unverifiedGoldName;
+  return name;
+}
+
+function cardProject(project: string, locale: Locale): string {
+  if (locale === 'en') return project;
+  const u = ui(locale);
+  if (project.startsWith('Unverified issuer')) return u.projectUnverifiedMeld;
+  if (project.endsWith('— represented asset')) return project.replace('— represented asset', u.representedSuffix);
+  if (project.endsWith('— DISCONTINUED')) return project.replace('— DISCONTINUED', u.discontinuedSuffix);
+  return project;
+}
+
 /** Homepage and commodity card. The alert banner is before any details element. */
 export function renderHomeCard(t: TokenReport, nav: CardNav, thresholds: Thresholds = DEFAULT_THRESHOLDS, ledgerBadge?: string, locale: Locale = 'en'): string {
   const view = presentFromReport(t, thresholds);
@@ -350,15 +365,15 @@ export function renderHomeCard(t: TokenReport, nav: CardNav, thresholds: Thresho
   const supply = t.supply.circulating == null ? '—' : (locale === 'en' ? Math.round(t.supply.circulating).toLocaleString('en-US') : new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(t.supply.circulating)));
   return renderCardShell({
     tokenHref: localizedHref(locale, `/token/${t.id}`),
-    name: locale === 'en' ? t.name : t.name === 'Unverified "GOLD" (issuer rMELD…)' ? ui(locale).unverifiedGoldName : t.name,
+    name: cardName(t.name, locale),
     pill: t.label,
     ledgerBadge,
-    project: locale === 'en' ? t.project : t.project === 'Unverified issuer — not on Meld Gold\'s published token list' ? ui(locale).projectUnverifiedMeld : t.project.endsWith('— represented asset') ? t.project.replace('— represented asset', ui(locale).representedSuffix) : t.project.endsWith('— DISCONTINUED') ? t.project.replace('— DISCONTINUED', ui(locale).discontinuedSuffix) : t.project,
+    project: cardProject(t.project, locale),
     subHref: nav.href,
     subName: locale === 'en' ? nav.name : (nav.name === 'Gold' ? ui(locale).gold : nav.name),
     supplyPrimary: supply,
     supplyUnit: t.displayCode,
-    search: `${t.name} ${t.displayCode} ${metal} ${t.project} xrpl`,
+    search: `${cardName(t.name, locale)} ${t.displayCode} ${metal} ${cardProject(t.project, locale)} xrpl`,
     presentation: view,
     facts,
     volumeHtml: volumeHtml(t, locale),
