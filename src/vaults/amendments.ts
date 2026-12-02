@@ -29,15 +29,14 @@ export interface AmendmentReading {
 }
 
 /**
- * Last-known majority times from a public `feature` reading, used only when live RPC and
- * the on-disk cache are both unavailable. Earliest activations: SingleAssetVault
- * Wed Dec 9, 2026 ~2:38 PM ET; LendingProtocol and LendingProtocolV1_1 Fri Dec 11, 2026 ~9:22 AM ET.
- * These hold only if the majority still holds.
+ * No-majority fallback, used only when live RPC and the on-disk cache are both unavailable.
+ * On Dec 1, 2026 validators withdrew their votes. The on-ledger Majorities list is empty,
+ * so there is no CloseTime and no activation date. This row must not restore a withdrawn date.
  */
 export const FALLBACK_AMENDMENTS: Omit<MainnetAmendment, 'asOf' | 'origin' | 'source'>[] = [
-  { name: 'SingleAssetVault', enabled: false, majorityAt: '2026-11-25T19:38:51.000Z', earliestActivationAt: '2026-12-09T19:38:51.000Z' },
-  { name: 'LendingProtocol', enabled: false, majorityAt: '2026-11-27T14:22:02.000Z', earliestActivationAt: '2026-12-11T14:22:02.000Z' },
-  { name: 'LendingProtocolV1_1', enabled: false, majorityAt: '2026-11-27T14:22:02.000Z', earliestActivationAt: '2026-12-11T14:22:02.000Z' },
+  { name: 'SingleAssetVault', enabled: false, majorityAt: null, earliestActivationAt: null },
+  { name: 'LendingProtocol', enabled: false, majorityAt: null, earliestActivationAt: null },
+  { name: 'LendingProtocolV1_1', enabled: false, majorityAt: null, earliestActivationAt: null },
 ];
 export const FALLBACK_AS_OF = '2026-12-01T15:50:00.000Z';
 

@@ -28,7 +28,7 @@ function stateWords(a: MainnetAmendment): { label: string; cls: string } {
 function originNote(r: AmendmentReading): string {
   if (r.origin === 'live') return `Live reading from the public rippled feature method${r.source ? ` (${esc(r.source)})` : ''}.`;
   if (r.origin === 'cache') return 'Cached reading of the public rippled feature method. A fresh reading is being attempted.';
-  return 'Live rippled feature status was not available, so this row uses the last-known majority times. It is a fallback, not a live reading.';
+  return 'Live rippled feature status was not available. This fallback shows no majority and no activation date. It is not a live reading, and it does not restore a withdrawn majority.';
 }
 
 export const STATUS_FAQ: { q: string; a: string }[] = [

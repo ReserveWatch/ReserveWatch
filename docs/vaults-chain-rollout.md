@@ -13,7 +13,7 @@ Prepared Mon Nov 30, 2026 (ET). Planning only. Nothing beyond the XRPL adapter i
 - **Sources:** public rippled/Clio JSON-RPC: `feature` (amendment status), `ledger` with expanded transactions (discovery on mainnet), `ledger_data` (full scan on test networks), `ledger_entry`, and `account_tx` (history and events).
 - **Readable:** AssetsTotal/Available, LossUnrealized, AssetsMaximum, vault kind and phase dates, private flag; DebtTotal/Maximum, CoverAvailable, CoverRateMinimum/Liquidation, management fee; every Loan's principal, rate, due dates, grace, and Late/Impaired/Defaulted flags; LoanManage/LoanSet/LoanPay/LoanDelete events.
 - **Effort:** done (Phase 1 PR). The mainnet switch is configuration only.
-- **Timing:** SingleAssetVault no earlier than **Wed Dec 9, 2026 ~2:38 PM ET**; LendingProtocol + V1_1 no earlier than **Fri Dec 11, 2026 ~9:22 AM ET**. Verify with `feature` before switching.
+- **Timing:** no fixed date. On Dec 1, 2026 the validator votes were withdrawn and the Majorities list is empty. Switch only when a majority is detected on-ledger (`Majority.CloseTime` + 14 days, and only while that majority is held) and `feature` reports `enabled: true`.
 
 ## 2. Stellar (next: Blend pools, Alula pools, institutional repo where readable)
 - **Sources:** Soroban RPC (`getLedgerEntries` for contract storage, `getEvents`), Horizon (classic assets, accounts, transactions), and the open-source Blend SDK (`@blend-capital/blend-sdk`), which already decodes pool, reserve, backstop, and auction state. Stellar Expert API as a cross-check.
@@ -21,7 +21,7 @@ Prepared Mon Nov 30, 2026 (ET). Planning only. Nothing beyond the XRPL adapter i
 - **Alula** (permissioned institutional pools): readable only if its contracts are public and documented. Needs a contract and schema review. **Ascend repo** (under a SIFMA MRA) is likely permissioned; read only what is on-chain and public.
 - **Readable metrics:** per-reserve supply and borrow, utilization, backstop size vs threshold, pool status (active / on-ice / frozen), and auction events. Treat collateral and liquidation data as a "collateralized" variant, separate from XRPL's uncollateralized loans.
 - **Effort:** about 2–3 weeks for Blend (adapter, decoding, tests, chain tab). Plus 1–2 weeks for Alula after the contract review. Repo is TBD (feasibility first).
-- **Rough timing:** start no earlier than **late Dec 2026** (after XRPL has 2 weeks live). Blend tab around **mid-to-late Jan 2027**. Alula and repo in **Feb 2027** if readable.
+- **Rough timing:** start only after XRPL has been live on mainnet for at least 2 weeks. That clock starts when the amendments are enabled, not from a withdrawn majority. Blend, Alula, and repo stay after that, and only if their contracts are readable.
 
 ## 3. Hedera (Kea, cSigma, Isle)
 - **Sources:** the public Hedera mirror node REST API (`/api/v1/accounts`, `/tokens`, `/contracts/{id}/results`, `/contracts/{id}/results/logs`, `/contracts/call` for read-only view calls such as ERC-4626 `totalAssets`). HashScan for explorer links.
@@ -36,7 +36,7 @@ Prepared Mon Nov 30, 2026 (ET). Planning only. Nothing beyond the XRPL adapter i
 ## Summary timing
 | Order | Chain | Status | Earliest public tab |
 |---|---|---|---|
-| 1 | XRPL | Implemented (Phase 1) | Dec 9 / Dec 11, 2026 (amendment activation) |
+| 1 | XRPL | Implemented (Phase 1) | When `feature` reports `enabled: true` (no date while Majorities is empty) |
 | 2 | Stellar (Blend → Alula → repo) | Planned | mid/late Jan 2027 (Blend) |
 | 3 | Hedera (Kea, cSigma, Isle) | Planned | Q1 2027 |
 | 4a | Plume | Watch | Q2 2027 if volume grows |

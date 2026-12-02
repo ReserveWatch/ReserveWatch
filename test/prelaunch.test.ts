@@ -71,8 +71,31 @@ test('earliest activation is majority plus 14 days, and is omitted once enabled'
   );
   assert.equal(live.origin, 'live');
   assert.equal(live.amendments[0].earliestActivationAt, '2026-12-09T19:38:51.000Z');
-  assert.equal(FALLBACK_AMENDMENTS[0].earliestActivationAt, '2026-12-09T19:38:51.000Z');
-  assert.equal(FALLBACK_AMENDMENTS[1].earliestActivationAt, '2026-12-11T14:22:02.000Z');
+  for (const row of FALLBACK_AMENDMENTS) {
+    assert.equal(row.enabled, false);
+    assert.equal(row.majorityAt, null);
+    assert.equal(row.earliestActivationAt, null);
+  }
+});
+
+test('the no-majority fallback shows No majority and no activation date', () => {
+  resetAmendmentCache();
+  const reading = cachedAmendments(null);
+  assert.equal(reading.origin, 'fallback');
+  assert.equal(reading.amendments.length, 3);
+  for (const row of reading.amendments) {
+    assert.equal(row.enabled, false);
+    assert.equal(row.majorityAt, null);
+    assert.equal(row.earliestActivationAt, null);
+  }
+  const page = vaultsStatusPage(reading, '2026-12-02T15:00:00.000Z');
+  const text = page.body.replace(/<[^>]+>/g, ' ');
+  assert.match(text, /No majority/);
+  assert.equal(text.includes('Dec 9'), false);
+  assert.equal(text.includes('Dec 11'), false);
+  assert.equal(text.includes('2026-12-09'), false);
+  assert.equal(text.includes('2026-12-11'), false);
+  assert.equal(/December 9|December 11/.test(text), false);
 });
 
 test('learn explainer is dated, sourced, and does not treat loans as collateralized', () => {

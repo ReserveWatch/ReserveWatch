@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
-import { renderCardShell, type FaceFacts } from '../src/face.ts';
+import { renderCardShell, renderHomeCard, type FaceFacts } from '../src/face.ts';
+import type { TokenReport } from '../src/monitor.ts';
 import { PRESENTATION_MODEL, type Presentation } from '../src/presentation.ts';
 import { LOCALES } from '../src/i18n/locales.ts';
 import { metalOunce, UI, ui } from '../src/i18n/ui.ts';
@@ -171,5 +172,37 @@ test('the Spanish home page renders board chrome from the dictionary', async () 
     assert.match(html, /Servidores:/);
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+test('locale home cards translate the unverified GOLD label and keep the names', () => {
+  const token = {
+    id: 'unlisted-gold-rmeld',
+    name: 'Unverified "GOLD" (issuer rMELD…)',
+    project: 'Unverified issuer — not on Meld Gold\'s published token list',
+    displayCode: 'GOLD',
+    metal: 'XAU',
+    label: 'Unverified listing',
+    status: 'critical',
+    knownStatus: 'unverified',
+    domainVerified: false,
+    flags: {},
+    peg: { referenceUsd: null, deviationPct: null, reliable: false },
+    liquidity: { totalUsd: 0, quoteAssets: [], pools: 0 },
+    pools: [],
+    spot: { unsupported: false },
+    holders: { frozenLines: 0, frozenBalance: 0, trustlines: 1, nonZero: 1, deepFrozenLines: 0, topHolders: [] },
+    supply: { circulating: 1, rawObligations: 1, treasury: 0 },
+    transferFeePct: 0,
+    checks: [],
+  } as unknown as TokenReport;
+  for (const locale of ['es', 'ja', 'ko'] as const) {
+    const html = renderHomeCard(token, { href: '/gold', name: 'Gold' }, undefined, undefined, locale);
+    assert.equal(html.includes('Unverified "GOLD"'), false, locale);
+    assert.equal(html.includes('Unverified issuer — not on Meld Gold\'s published token list'), false, locale);
+    assert.match(html, /GOLD/);
+    assert.match(html, /Meld Gold/);
+    assert.match(html, /rMELD/);
+    assert.match(html, new RegExp(ui(locale).unverifiedGoldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
 });
