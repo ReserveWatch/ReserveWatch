@@ -25,12 +25,18 @@ export interface LearnGuide {
   blurb: string;
   datePublished: string;
   dateModified: string;
+  /** Visible date line. Defaults to "Last updated {long date}". */
+  dateline?: string;
   body: (c: LearnCtx) => string;
   /** Extra JSON-LD beyond Breadcrumb + Article (e.g. DefinedTermSet). */
   extraLd?: (url: string) => object[];
   /** FAQPage entries: questions this page already answers. Plain text; same facts as `body`. */
   faq?: (c: LearnCtx) => { q: string; a: string }[];
 }
+
+/** Shared review date for the 2 December 2026 learn pages. */
+export const LEARN_REVIEWED_ISO = '2026-12-02';
+export const LEARN_REVIEWED_LINE = 'Last reviewed: Dec 2, 2026';
 
 const n0 = (n: number) => n.toLocaleString('en-US');
 const pill = (t: string) => `<span class="pill">${t}</span>`;
@@ -79,7 +85,7 @@ const PEG_VS_SPOT: LearnGuide = {
 
 ${c.liveTable ? `<h2>6. Live readings${c.asOf ? ` <span class="muted" style="font-size:14px;font-weight:400">(as of ${c.asOf})</span>` : ''}</h2>${c.liveTable}<p class="muted">Live values update about every five minutes on each token page and in the free <a href="/api/tokens">JSON API</a> (<code>peg</code> and <code>liquidity</code> fields).</p>` : ''}
 
-<p class="muted">Related: <a href="/methodology#peg">Methodology: peg</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/unverified-listings">Unverified listings explained</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+<p class="muted">Related: <a href="/methodology#peg">Methodology: peg</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/unverified-listings">Unverified listings explained</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
   faq: c => [
     { q: 'What is peg deviation?', a: `For gold, silver, platinum and palladium tokens, ReserveWatch compares the spot price of the metal a token says it represents with the price the token trades at on the XRP Ledger. The gap is the peg deviation: (on-ledger price − spot price per token) ÷ spot price per token, shown as a percentage. A positive number means the token traded above spot; a negative number means below. A peg reading describes trading prices only. It is not proof that metal exists in a vault, and it is not a signal to buy or sell.` },
     { q: 'When is a peg reading graded?', a: `ReserveWatch grades the gap only when the token's AMM pools hold at least about $${n0(c.lowLiqUsd)} in total value locked. Under ${c.pegWarnPct}% the comparison says price near spot (measured, not a safety rating) and the raw check is OK. From ${c.pegWarnPct}% up to ${c.pegCritPct}% is a caution, and the raw check is WARN. ${c.pegCritPct}% or more is critical on both the comparison and the raw check. Pools below that gate, or no pool at all, are not measurable: the comparison shows a gap, not a broken peg, and the raw check stays WARN. If there is no pool, the middle of the best bid and ask on the DEX order book may be shown when the spread is ${c.maxSpreadPct}% or less, but an order-book price is never graded as reliable.` },
@@ -152,8 +158,8 @@ export const GLOSSARY: GlossaryTerm[] = [
   { id: 'circulating-vs-treasury', term: 'Circulating vs treasury supply', def: () => `<b>Raw obligations</b> are every token the issuer has outstanding on trust lines. <b>Treasury</b> is the part held by wallets the issuer says it controls (pre-issued or not yet sold). <b>Circulating supply</b> is raw obligations minus treasury. On-ledger supply counts tokens; it does not prove any physical asset exists.` },
   { id: 'trust-line', term: 'Trust line', def: () => `The link an account must open to an issuer before it can hold that issuer's token. Each trust line ties one holder to one issuer for one currency code. <a href="/learn/clawback-freeze-trust-lines">More on trust lines</a>.` },
   { id: 'clawback', term: 'Clawback', def: c => `An issuer setting (<code>allowTrustLineClawback</code>) that lets the issuer pull tokens back out of a holder's account. It can only be turned on before the issuer has any trust lines, and it cannot be turned off. The comparison shows it as a <b>Feature</b>: some regulated issuers choose it, holders do not have final control of their balance, and the label does not say a clawback has happened or that the power is risk-free. The raw check is still ${c.badge('warn')}, so the legacy overall can be WARN for this feature alone.` },
-  { id: 'freeze-nofreeze', term: 'Freeze / NoFreeze', def: () => `By default an issuer can <b>freeze</b> an individual trust line, which stops that holder sending the token to anyone except the issuer. Setting <b>NoFreeze</b> gives up that power permanently. "Can freeze" is shown as normal context, not as a problem.` },
-  { id: 'global-freeze', term: 'Global Freeze', def: c => `An issuer setting that freezes <b>every</b> trust line at once, so the token cannot move between holders. ReserveWatch marks it ${c.badge('critical')}. An issuer that has set NoFreeze cannot turn Global Freeze on.` },
+  { id: 'freeze-nofreeze', term: 'Freeze / NoFreeze', def: () => `By default an issuer can <b>freeze</b> an individual trust line, which stops that holder sending the token to anyone except the issuer. Setting <b>NoFreeze</b> gives up individual freeze and deep freeze permanently. It does not stop the issuer from turning Global Freeze on. "Can freeze" is shown as normal context, not as a problem. <a href="/learn/clawback-freeze-trust-lines">More on freeze</a>.` },
+  { id: 'global-freeze', term: 'Global Freeze', def: c => `An issuer setting that freezes <b>every</b> trust line at once, so the token cannot move between holders. ReserveWatch marks it ${c.badge('critical')}. NoFreeze does not block turning Global Freeze on. Once it is on, an issuer that has set NoFreeze cannot turn it off. <a href="/learn/clawback-freeze-trust-lines">More on Global Freeze</a>.` },
   { id: 'requireauth', term: 'RequireAuth', def: () => `An issuer setting that requires the issuer to approve each trust line before it can hold tokens. Common for regulated or institution-only tokens. Shown as context, not as a problem.` },
   { id: 'domain-toml', term: 'Domain / xrp-ledger.toml', def: () => `The <b>Domain</b> is a website name an issuer account can set on the ledger. The <b>xrp-ledger.toml</b> file is published by that website at <code>/.well-known/xrp-ledger.toml</code> and can list the issuer's accounts. When both point at each other, the issuer is verified two ways. <a href="/learn/unverified-listings">More on verification</a>.` },
   { id: 'health-labels', term: 'OK / WARN / CRITICAL', def: c => `The <b>legacy overall</b>. Each raw check is ${c.badge('ok')}, ${c.badge('warn')} or ${c.badge('critical')}, and a token's legacy overall is its worst check. A feature such as clawback, or a gap such as "no pool", still makes that overall WARN. The live comparison (measured, feature, not confirmed / not measurable, caution) is separate and does not rewrite these checks. Neither model is a rating, an audit, an opinion on solvency, or advice. <a href="/methodology">How classification works</a>.` },
@@ -249,12 +255,170 @@ const XRPL_LENDING_LOANS: LearnGuide = {
   ],
 };
 
-export const LEARN_GUIDES: LearnGuide[] = [PEG_VS_SPOT, UNVERIFIED, GLOSSARY_GUIDE, XRPL_LENDING_LOANS, ATTESTATION_EXPLAINER];
+// ---------- 5. How diamond tokenization works ----------
+const DIAMOND_TOKENIZATION: LearnGuide = {
+  slug: 'how-diamond-tokenization-works',
+  title: 'How diamond Commodity tokens work · ReserveWatch',
+  h1: 'How diamond tokenization works',
+  crumb: 'Diamond tokenization',
+  description: 'A diamond commodity token is a ledger claim, not the stone. What the chain can show, and what a grading report cannot. Not advice.',
+  blurb: 'What a diamond-backed commodity token can show on a ledger, and what it cannot show about the stone.',
+  datePublished: LEARN_REVIEWED_ISO, dateModified: LEARN_REVIEWED_ISO, dateline: LEARN_REVIEWED_LINE,
+  body: () => `<p class="notice"><b>Short version:</b> A diamond token is a ledger record of a claim. The claim may point to one stone, or to a parcel, held by a custodian. The token is not the stone. The ledger can show who issued the token, how many exist, and which controls the issuer kept. It cannot show that a stone exists, sits in a vault, matches a grading report, or is priced correctly. This page is education, not investment advice, and ReserveWatch has not checked any vault.</p>
+<p class="muted">Sources read 2 December 2026: <a href="https://www.gia.edu/gem-lab">GIA analysis and grading</a>, <a href="https://4cs.gia.edu/">GIA 4Cs</a>, <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/trust-line-tokens">XRPL trust-line tokens</a>, <a href="https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/crypto-asset-securities">SEC investor alert on crypto asset securities (23 March 2023)</a>, and the FTC Jewelry Guides as published in <a href="https://www.ecfr.gov/current/title-16/chapter-I/subchapter-B/part-23">16 CFR Part 23</a>.</p>
+
+<h2>1. What gets tokenized</h2>
+<p>Two setups are common. In the first, the token points to one named stone, or one named parcel, that a custodian says it holds. In the second, many holders share a pooled claim on a collection of stones. Either way, the token is an entry on a ledger. It records a claim against an issuer. It does not put the stone on the ledger.</p>
+<p>On the XRP Ledger, that claim is a trust-line token: an IOU from one issuing account, for one currency code. Two tokens with the same code from different issuers are different tokens. <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/trust-line-tokens">XRPL's trust-line token docs</a> describe that structure. Other ledgers use their own token accounts. The idea is the same: the chain records the claim, not the diamond.</p>
+
+<h2>2. How a stone is identified off the chain</h2>
+<p>Diamonds are not interchangeable the way standard gold bars are. Each stone differs. There is no single public spot price that maps onto "one diamond," which is why ReserveWatch shows <b>price vs spot not measured</b> for this class. See <a href="/diamonds">tokenized diamonds</a> and <a href="/learn/peg-vs-spot">peg vs spot</a>.</p>
+<p>Off the chain, a stone is usually identified by a grading report. <a href="https://4cs.gia.edu/">GIA's 4Cs</a> are carat weight, color, clarity, and cut. GIA defines a metric carat as 200 milligrams. The report has a number. <a href="https://www.gia.edu/gem-lab">GIA's lab</a> says it tests whether a submitted stone is natural and discloses treatments it finds, and that laboratory-grown diamonds can carry a laser inscription for that disclosure. Other laboratories issue their own numbered reports. A laser inscription, when one exists, is a mark on the stone. It is not a field on the token.</p>
+<p>A report number can be looked up on the laboratory's own site. A match there shows that the laboratory published a report with that number. It does not show that the token's custodian holds that stone, or that the stone in a vault is the one described.</p>
+
+<h2>3. What the ledger can show</h2>
+<p>On a public ledger such as the XRP Ledger, a reader can see:</p>
+<ul>
+<li>The <b>issuer account</b> and the currency code.</li>
+<li><b>Supply</b>, from the balances on trust lines, and how those balances are spread across holders.</li>
+<li><b>Issuer flags</b>, including whether the issuer can freeze a line or claw tokens back. <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze, and trust lines</a>.</li>
+<li><b>Payments</b> of that token, which a public explorer can list. ReserveWatch reads supply, holders, and flags. This page does not replay every payment.</li>
+</ul>
+<p>The same limits apply on <a href="/">XRPL</a>, <a href="/ledger/all">the combined ledger list</a>, and any other chain: the record is the token. <a href="/learn/unverified-listings">A token name does not prove which project issued it</a> until the issuer's own site lists the account.</p>
+
+<h2>4. What the ledger cannot show</h2>
+<ul>
+<li>That the stone, or the parcel, exists.</li>
+<li>That it is in the vault named in a document.</li>
+<li>That it matches the grading report.</li>
+<li>That the price someone states for it is a price a later holder could actually receive. This page does not tell anyone to acquire or dispose of a token.</li>
+</ul>
+<p>The SEC's Office of Investor Education and Advocacy, in its <a href="https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/crypto-asset-securities">23 March 2023 investor alert on crypto asset securities</a>, says people should be cautious about treating a proof-of-reserves publication as proof that liabilities are covered. A diamond token's supply is a token count. It is not that proof. ReserveWatch does not audit vaults. <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation, audit, and proof of reserves</a> are different documents.</p>
+
+<h2>5. Valuation questions</h2>
+<p>Gold has a public spot price per troy ounce. A diamond does not. Questions to ask, before relying on a number attached to a diamond token:</p>
+<ul>
+<li>Who set the price, and on what date?</li>
+<li>Was it an appraisal of named stones, a model, or a figure the issuer chose?</li>
+<li>What is the gap between a stated value and a price someone can actually receive, including any resale spread?</li>
+<li>Is there a public benchmark, or only the issuer's number?</li>
+</ul>
+<p>The <a href="https://www.ecfr.gov/current/title-16/chapter-I/subchapter-B/part-23">FTC Jewelry Guides (16 CFR Part 23)</a> say it is deceptive to misrepresent the quality, treatment, origin, price, or value of a diamond, and they define what the word "diamond" may describe. They are marketing guides. They are not a custody rule and not a token rule.</p>
+
+<h2>6. Redemption and custody questions</h2>
+<ul>
+<li>Can a holder redeem the token for the physical stone, or only transfer the token?</li>
+<li>Is redemption limited to a whole stone, a minimum parcel, or customers the issuer has already checked?</li>
+<li>What fees, timelines, and delivery places do the terms state?</li>
+<li>Which jurisdiction's rules does the issuer name?</li>
+<li>Who is the custodian, and do the terms say the stones are insured, and by whom?</li>
+</ul>
+<p>A redemption promise is a term in a document. It is not, by itself, a delivery. <a href="/learn/commodity-token-redemption">How commodity token redemption works</a> walks through that difference for metal tokens. The same questions apply here.</p>
+
+<h2>7. Documents to look for</h2>
+<p>These are questions, not a shopping list and not a recommendation:</p>
+<ol>
+<li>Do the issuer's terms say whether the token is a claim on one stone, a parcel, or a pool?</li>
+<li>Is there a custody agreement that names the custodian and the location?</li>
+<li>Is there a grading-report number, and does the laboratory's own site still show that report?</li>
+<li>Is there an independent attestation, and what date, firm, and engagement type does it state? <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">How those words differ</a>. <a href="/methodology">How ReserveWatch labels a reading</a>.</li>
+</ol>
+
+<h2>8. Questions and answers</h2>
+<h3>Can a diamond be tokenized?</h3>
+<p>A ledger can record a claim that points at a diamond or a parcel. The token is that record. The stone stays off the chain, with whoever holds it.</p>
+<h3>Is a diamond token fungible like a gold bar?</h3>
+<p>No. Standard gold bars of the same good-delivery type are treated as interchangeable, and gold has a public spot price. Each diamond differs in the 4Cs. There is no single diamond spot price for ReserveWatch to compare.</p>
+<h3>Does a GIA report number on a website prove the token is backed?</h3>
+<p>No. It can show that GIA published a report with that number. It does not show that the stone is in a vault or that the token maps to it.</p>
+<h3>What can ReserveWatch read about a diamond token?</h3>
+<p>On ledgers it tracks, ReserveWatch reads supply, holders, and issuer controls when the public data returns them. It does not check the stone, the vault, or the appraisal. Tracked diamond tokens, when any are on the list, are on <a href="/diamonds">/diamonds</a>. The class also sits in the <a href="/commodities">commodities index</a>. The path <code>/commodities/diamonds</code> redirects to <a href="/diamonds">/diamonds</a>.</p>
+<h3>Does an issuer flag prove the diamond is real?</h3>
+<p>No. Freeze, clawback, and trust-line settings describe what the issuer can do to the token. They say nothing about the stone. <a href="/learn/glossary">Glossary</a>.</p>
+<p class="muted">Related: <a href="/diamonds">Tokenized diamonds</a> · <a href="/commodities">All commodities</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze and trust lines</a> · <a href="/learn/glossary">Glossary</a> · <a href="/methodology">Methodology</a> · <a href="/">XRPL</a> · <a href="/ledger/all">All ledgers</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+  faq: () => [
+    { q: 'Can a diamond be tokenized?', a: 'A ledger can record a claim that points at a diamond or a parcel. The token is that record. The stone stays off the chain, with whoever holds it. The ledger cannot show that the stone exists, is in a vault, matches a grading report, or is priced correctly.' },
+    { q: 'Is a diamond token fungible like a gold bar?', a: 'No. Standard gold bars of the same good-delivery type are treated as interchangeable, and gold has a public spot price. Each diamond differs in carat, color, clarity, and cut. There is no single diamond spot price for ReserveWatch to compare. Diamond pages show price vs spot not measured.' },
+    { q: 'Does a GIA report number prove the token is backed by that stone?', a: 'No. A report number can show that GIA published a report with that number. It does not show that a custodian holds that stone, or that the stone in a vault is the one the report describes. A laser inscription, when one exists, is a mark on the stone, not a field on the token.' },
+    { q: 'What can a ledger show about a diamond token?', a: 'It can show the issuer account, the supply, the holders or trust lines, the issuer flags such as freeze and clawback, and the payments of that token. It cannot show that the stone exists, is in the vault, matches the grading report, or is valued correctly. ReserveWatch reads supply, holders, and flags. It does not audit vaults.' },
+    { q: 'What should a reader look for in the documents?', a: 'Questions, not a recommendation: do the issuer terms say the token is a claim on one stone, a parcel, or a pool; is there a custody agreement that names the custodian; does a laboratory site still show the grading-report number; and is there an independent attestation with a date, a firm, and an engagement type. A redemption promise is not proof the stone can be delivered.' },
+  ],
+};
+
+// ---------- 6. Commodity token redemption ----------
+const COMMODITY_REDEMPTION: LearnGuide = {
+  slug: 'commodity-token-redemption',
+  title: 'How Commodity token redemption works · ReserveWatch',
+  h1: 'How commodity token redemption works',
+  crumb: 'Commodity token redemption',
+  description: 'Redeeming a commodity token for metal or cash is an issuer process, not a market trade. A promise is not a reserve check. Not advice.',
+  blurb: 'Physical delivery, cash redemption, and a secondary-market trade are different. Read the issuer terms.',
+  datePublished: LEARN_REVIEWED_ISO, dateModified: LEARN_REVIEWED_ISO, dateline: LEARN_REVIEWED_LINE,
+  body: () => `<p class="notice"><b>Short version:</b> Redemption means asking the issuer to take tokens back and deliver metal, or cash, under that issuer's terms. A trade on a secondary market is not redemption. Often only a customer the issuer has already checked can redeem, and physical metal may require a whole bar. A redemption clause is a promise in a document. It is not proof that metal is in a vault. This page is education, not investment advice. ReserveWatch has not checked any vault, reserve, or redemption.</p>
+<p class="muted">Sources read 2 December 2026: <a href="https://www.paxos.com/terms-and-conditions/pax-gold-terms-conditions">PAX Gold Terms and Conditions</a> (last modified 12 December 2025), <a href="https://support.paxos.com/articles/5590384005-pax-gold-paxg-overview">Paxos help center, PAX Gold overview</a>, <a href="https://www.paxos.com/paxg/">Paxos PAXG product page</a>, <a href="https://gold.tether.to/faq">Tether Gold FAQ</a>, <a href="https://gold.tether.to/legal/termsofservice">Tether Gold Terms of Service</a> (last updated 9 September 2025), <a href="https://xrpl.org/docs/concepts/accounts/account-types">XRPL account types</a>, <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/trust-line-tokens">XRPL trust-line tokens</a>, and <a href="https://www.dfs.ny.gov/industry_guidance/industry_letters/il20220608_issuance_stablecoins">NYDFS industry letter of 8 June 2022</a> on U.S. dollar-backed stablecoins.</p>
+
+<h2>1. Three paths that get mixed up</h2>
+<ul>
+<li><b>Physical delivery.</b> The issuer's process for turning tokens into metal the holder can take, usually a whole bar, under the issuer's rules.</li>
+<li><b>Cash redemption.</b> The issuer's process for turning tokens into money, or into a gold claim the issuer then converts, again under its rules.</li>
+<li><b>A secondary-market trade.</b> One holder transfers the token to another. The issuer is not delivering metal or cash. That is not redemption.</li>
+</ul>
+<p>Who may use the first two paths is a term in the issuer's documents. For the two gold tokens below, the issuer's own text limits redemption to customers it has checked. A wallet that only holds the token on a public chain is not, by that fact alone, a customer who can redeem.</p>
+
+<h2>2. Terms to read</h2>
+<p>Before treating a token as redeemable, read the issuer's current terms for the minimum size, the fees, where metal can be delivered, how long the issuer says it may take, and whether the metal is allocated (a named bar) or unallocated (a claim for a quantity of metal). When this page quotes a figure, it cites the document and the retrieval date. Terms change. The issuer's page is the source.</p>
+
+<h3>PAXG, as stated by Paxos</h3>
+<p>As stated in the <a href="https://www.paxos.com/terms-and-conditions/pax-gold-terms-conditions">PAX Gold Terms and Conditions</a>, retrieved Dec 2026, only a verified Paxos customer may convert or redeem PAXG with Paxos (section 4.11). The same terms define allocated gold as a specific London Good Delivery bar identified by serial number, weight, and purity (section 1.1), and unallocated gold as a claim on an LBMA-approved institution for an equivalent balance (section 1.5).</p>
+<p>As stated in those terms, a funded account can convert PAXG into dollars (section 11.2), into unallocated gold sent to a Loco London account the customer names (section 11.3), or into allocated gold (section 11.4). Allocated redemption requires a minimum of 430 PAXG plus the fee in the Paxos user guide, per London Good Delivery bar. Tokens above the actual fine weight of the bars chosen are credited back, net of fees. The customer arranges delivery. Paxos says it will try to complete a conversion or redemption quickly, and that it may take several business days (section 11.5).</p>
+<p>As stated in the <a href="https://support.paxos.com/articles/5590384005-pax-gold-paxg-overview">Paxos help center overview</a>, retrieved Dec 2026, a 0.05% fee applies to in-kind conversion from PAXG into unallocated or allocated gold, effective 1 September 2026, and redemption fees step up with the account's rolling 30-day net redemption. The product page is <a href="https://www.paxos.com/paxg/">paxos.com/paxg</a>. Pages that show the on-chain supply ReserveWatch can read: <a href="/token/ethereum-paxg">Ethereum PAXG</a> and <a href="/token/solana-paxg">Solana PAXG</a>.</p>
+
+<h3>XAUT, as stated by Tether Gold</h3>
+<p>As stated in the <a href="https://gold.tether.to/legal/termsofservice">Tether Gold Terms of Service</a>, retrieved Dec 2026, only a verified customer may redeem gold tokens through the site (sections 4.6 and 5.1). The terms say a holder can receive a London Good Delivery bar when redeeming a number of tokens equal to the fine troy ounces in that bar, and that Tether Gold may ask for a deposit of 430 tokens because bars vary and generally contain fewer than 430 fine troy ounces (section 5.4). The terms also say redemption may take several business days, and that Tether Gold may delay it if the gold reserves are illiquid, unavailable, or lost, or if law requires a delay (section 5.3).</p>
+<p>As stated in the <a href="https://gold.tether.to/faq">Tether Gold FAQ</a>, retrieved Dec 2026, redemption is in whole bars. The FAQ says the issuer normally suggests depositing 430 XAU₮ so the balance can cover a bar of up to 430 fine troy ounces. Physical delivery, if requested, goes to an address in Switzerland that the customer specifies. The FAQ states a charge of 25 basis points on the Swiss gold price at redemption, plus the cost of delivery. The customer may instead ask TG Commodities to attempt a sale of the bar on the Swiss gold market and wire the dollar proceeds, less a 25 basis point fee. The FAQ also says U.S. persons are prohibited from redeeming XAU₮. The product site is <a href="https://gold.tether.to/">gold.tether.to</a>. The Ethereum supply ReserveWatch can read is on <a href="/token/ethereum-xaut">Ethereum XAUT</a>.</p>
+<p>The two issuers are described here from their own documents, side by side. Neither description is a preference. Neither is a check that the issuer will redeem, or that the gold is in a vault.</p>
+
+<h2>3. What can change on the chain</h2>
+<p>A redemption starts as an instruction to the issuer. What the public ledger then shows depends on the chain and on the issuer's process.</p>
+<p>On the XRP Ledger, sending issued tokens back to the issuing account destroys them. <a href="https://xrpl.org/docs/concepts/accounts/account-types">XRPL's account-types page</a> says that when someone sends tokens back to the issuer, those tokens are destroyed and the issuer's obligations on the ledger fall. If the token is meant to be redeemed for something off the ledger, that payment is the on-ledger step. <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/trust-line-tokens">The trust-line token page</a> says the same thing in short: you can burn tokens by sending them back to the issuer. Destroyed tokens are no longer supply.</p>
+<p>On Ethereum, Solana, or Stellar, a lower supply appears only if the issuer's process burns tokens or otherwise removes them from the supply the ledger reports. A transfer into a treasury the issuer still counts may not look like a burn. ReserveWatch shows the supply it could read. It does not show that metal or cash was delivered.</p>
+<p>To watch a supply figure, open the token page and the JSON at <code>/api/tokens/{id}</code>. Ledger indexes: <a href="/ledger/ethereum">Ethereum</a>, <a href="/ledger/solana">Solana</a>, <a href="/ledger/stellar">Stellar</a>, <a href="/ledger/all">all ledgers</a>, and <a href="/">XRPL</a>. A change in the number is a token count.</p>
+
+<h2>4. Peg and redemption are different</h2>
+<p>A token can trade above or below the spot price of the metal it names when redemption is slow, limited to checked customers, or sized to a whole bar. The trading price is what <a href="/learn/peg-vs-spot">peg vs spot</a> measures, and only where a public spot price exists and the pool is deep enough to grade. That reading is not the issuer's redemption quote, and it is not a promise that redemption is open.</p>
+
+<h2>5. What a redemption term does not prove</h2>
+<p>A sentence that says tokens can be redeemed is not an attestation, not an audit, and not proof of reserves. <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Those are different reports</a>. The dated rows ReserveWatch stores are on <a href="/attestations">/attestations</a>. ReserveWatch has not audited any vault.</p>
+<p>One regulator's writing on redemption policy is a useful comparison, and only that. The <a href="https://www.dfs.ny.gov/industry_guidance/industry_letters/il20220608_issuance_stablecoins">NYDFS industry letter of 8 June 2022</a> covers U.S. dollar-backed stablecoins issued under DFS supervision. It says those issuers are generally expected to publish a clear redemption policy: a lawful holder may redeem at par for dollars, in a stated time (the letter's default is two business days after a compliant order), net of ordinary disclosed fees. The letter says it applies to dollar-backed stablecoins, not to gold tokens. It is cited here as an example of how one supervisor describes a clear redemption policy. It is not a finding about PAXG, XAUT, or any commodity token.</p>
+
+<h2>6. Questions and answers</h2>
+<h3>Is trading a gold token the same as redeeming it?</h3>
+<p>No. A trade moves the token from one holder to another. Redemption is a request to the issuer, under the issuer's terms, for metal or cash.</p>
+<h3>Can every holder redeem?</h3>
+<p>Not from the documents quoted above. Paxos says only a verified customer may redeem PAXG with Paxos. Tether Gold says only a verified customer may redeem, and its FAQ says U.S. persons may not redeem. A token in a wallet is not, by itself, a redemption right.</p>
+<h3>Why do both gold issuers mention about 430 tokens for a bar?</h3>
+<p>As stated in both documents, retrieved Dec 2026, a London Good Delivery bar varies in fine weight and can be as large as about 430 fine troy ounces. Paxos requires a minimum of 430 PAXG plus the stated fee per bar. Tether Gold's FAQ suggests depositing 430 XAU₮ so the balance can cover a full bar. Extra tokens above the bar's actual weight are handled as each document describes. That minimum is not the smallest amount of the token that can exist.</p>
+<h3>Does a falling supply prove the issuer paid out metal?</h3>
+<p>No. On XRPL, tokens sent to the issuing account are destroyed, so that supply falls. On other chains, supply falls only if the process removes tokens from the reported supply. A lower number is a token count. It does not show that metal or cash moved.</p>
+<h3>Does a redemption policy prove the reserve?</h3>
+<p>No. It is a term. It is not an attestation and not a vault check. The NYDFS letter cited above is about dollar stablecoins under DFS supervision. It does not verify any commodity token.</p>
+<p class="muted">Related: <a href="/gold">Gold</a> · <a href="/silver">Silver</a> · <a href="/platinum">Platinum</a> · <a href="/compare/paxg-vs-xaut">PAXG vs XAUT attestation facts</a> · <a href="/token/ethereum-paxg">Ethereum PAXG</a> · <a href="/token/ethereum-xaut">Ethereum XAUT</a> · <a href="/token/solana-paxg">Solana PAXG</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/attestations">Attestations</a> · <a href="/ledger/all">All ledgers</a> · <a href="/ledger/ethereum">Ethereum</a> · <a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/learn/how-diamond-tokenization-works">Diamond tokenization</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+  faq: () => [
+    { q: 'Is trading a commodity token the same as redeeming it?', a: 'No. A secondary-market trade moves the token from one holder to another. The issuer is not delivering metal or cash. Redemption is a request to the issuer, under the issuer\'s terms, for metal or for cash.' },
+    { q: 'Can every holder of PAXG or XAUT redeem with the issuer?', a: 'Not from the documents quoted on this page. As stated in the PAX Gold Terms and Conditions, retrieved Dec 2026, only a verified Paxos customer may redeem PAXG with Paxos. As stated in the Tether Gold terms and FAQ, retrieved Dec 2026, only a verified customer may redeem, and U.S. persons are prohibited from redeeming XAU₮. Holding the token in a wallet is not, by itself, a redemption right.' },
+    { q: 'Why do the PAXG and XAUT documents mention about 430 tokens for physical gold?', a: 'As stated in both issuers\' documents, retrieved Dec 2026, a London Good Delivery bar varies in fine weight and can be as large as about 430 fine troy ounces. Paxos requires a minimum of 430 PAXG plus the fee in its user guide, per bar. Tether Gold\'s FAQ says it normally suggests depositing 430 XAU₮ so the balance can cover a full bar. That figure is not the smallest amount of the token that can exist.' },
+    { q: 'What happens on the XRP Ledger when tokens are sent back to the issuer?', a: 'Sending issued tokens to the issuing account destroys them. XRPL\'s account-types page says that payment reduces the issuer\'s on-ledger obligations, and calls it the on-ledger step of redeeming tokens for off-ledger assets. The trust-line token page says the same: tokens are burned by sending them back to the issuer. A lower supply is a token count. It does not show that metal or cash was delivered.' },
+    { q: 'Does a redemption promise prove reserves?', a: 'No. A redemption clause is a term in the issuer\'s document. It is not an attestation, not an audit, and not proof that metal is in a vault. ReserveWatch has not checked any vault. The NYDFS letter of 8 June 2022, cited as a comparison, covers U.S. dollar-backed stablecoins under DFS supervision. It does not apply to gold tokens and it does not verify any commodity token.' },
+  ],
+};
+
+export const LEARN_GUIDES: LearnGuide[] = [PEG_VS_SPOT, UNVERIFIED, GLOSSARY_GUIDE, XRPL_LENDING_LOANS, ATTESTATION_EXPLAINER, DIAMOND_TOKENIZATION, COMMODITY_REDEMPTION];
 
 /** FAQ for the clawback pillar (body lives in server.ts). Wording matches that page; no live token lists. */
 export const CLAWBACK_FAQ: { q: string; a: string }[] = [
   { q: 'What is a trust line?', a: 'On the XRP Ledger, a gold, silver, platinum or other commodity token is an IOU from an issuer, and you hold it through a trust line. Before you can hold one, your account must open a trust line to that issuer. Each trust line ties one holder to one issuer for one currency code. Two tokens with the same code from different issuers are different tokens.' },
-  { q: 'What do freeze, Global Freeze and NoFreeze mean?', a: 'By default an XRPL issuer can freeze one holder\'s trust line: that holder can still send the tokens back to the issuer, but generally cannot send them to anyone else. Global Freeze freezes all of the issuer\'s trust lines at once, so the token stops moving between holders. ReserveWatch marks Global Freeze CRITICAL. NoFreeze gives up freeze power forever; once set, it cannot be undone, and the issuer can no longer freeze lines or turn on Global Freeze. ReserveWatch treats "can freeze" as normal (OK) and shows it for context.' },
-  { q: 'What is clawback?', a: 'Clawback lets an issuer pull tokens out of a holder\'s trust line and back to itself. The issuer switches this on with the allowTrustLineClawback account setting, and the ledger only allows that before the issuer has any trust lines or offers. After it is on, it cannot be switched off, and it cannot be combined with NoFreeze. The comparison shows clawback as a Feature, not as Caution or Critical: some regulated issuers choose it, and holders do not have final control of their balance. The label does not say a clawback has happened, and it does not say the power is risk-free. The raw check is still WARN, so the legacy overall can be WARN for this feature alone.' },
-  { q: 'Do freeze and clawback settings prove metal is in a vault?', a: 'No. These settings say nothing about whether metal sits in a vault. On-ledger data is not proof of reserves. The page is education, not investment advice.' },
+  { q: 'What do freeze, Global Freeze, deep freeze, and NoFreeze mean?', a: 'By default an XRPL issuer can freeze one holder\'s trust line: that holder can still send the tokens back to the issuer, but generally cannot send them to anyone else, and can still receive them. Deep freeze is stricter. It was enabled on mainnet on 2025-05-04. A deep-frozen holder cannot send those tokens to others or receive them from others. Direct payments with the issuer can still occur. Global Freeze stops counterparties from moving the token among themselves. ReserveWatch marks Global Freeze CRITICAL. NoFreeze permanently gives up individual freeze and deep freeze. It does not stop the issuer from turning Global Freeze on. Once Global Freeze is on, an issuer that has set NoFreeze cannot turn it off. ReserveWatch treats "can freeze" as normal (OK) and shows it for context.' },
+  { q: 'What is clawback?', a: 'Clawback lets an issuer pull tokens out of a holder\'s trust line and back to itself. The issuer switches this on with the allowTrustLineClawback account setting, and only while its owner directory is empty, before trust lines, offers, escrows, payment channels, checks, or signer lists. After it is on, it cannot be switched off, and it cannot be combined with NoFreeze. The Clawback amendment was enabled on mainnet on 2024-02-08. The comparison shows clawback as a Feature, not as Caution or Critical: some regulated issuers choose it, and holders do not have final control of their balance. The label does not say a clawback has happened, and it does not say the power is risk-free. The raw check is still WARN, so the legacy overall can be WARN for this feature alone.' },
+  { q: 'Do Solana, Stellar, and Ethereum have the same issuer controls?', a: 'No. They are different systems. A Solana mint can have a mint authority and a freeze authority, and a Token-2022 mint can add a permanent delegate that can transfer or burn any holder\'s tokens. Stellar uses issuer flags: AUTH_REQUIRED, AUTH_REVOCABLE, AUTH_CLAWBACK_ENABLED, and AUTH_IMMUTABLE. An Ethereum ERC-20 contract, as specified in EIP-20, does not define a pause or a block list. Some contracts add those functions. A control on one ledger is not a control on another, and none of them shows that a commodity is in a vault.' },
+  { q: 'Do freeze and clawback settings prove metal is in a vault?', a: 'No. These settings say nothing about whether metal sits in a vault. On-ledger data is not proof of reserves. A redemption promise is a separate document, and it is not a reserve check either. The page is education, not investment advice.' },
 ];

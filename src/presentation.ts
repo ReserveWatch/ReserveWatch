@@ -376,7 +376,7 @@ function controlItems(input: PresentInput, th: Thresholds): PresentItem[] {
       code: 'nofreeze',
       tone: 'measured',
       label: 'NoFreeze set',
-      detail: 'The issuer has permanently given up the power to freeze trust lines, so Global Freeze cannot be turned on. This is an account setting only. It is not a backing guarantee.',
+      detail: 'NoFreeze is set. The issuer cannot freeze or deep-freeze individual trust lines. The issuer can still turn Global Freeze on, and then cannot turn it off. This is an account setting only. It is not a backing guarantee.',
     });
   } else if (!input.flags.globalFreeze) {
     items.push({
