@@ -9,7 +9,7 @@ import { commodityMeta } from './config/tokens.js';
 import { cardEvidenceHtml, lockingLine } from './evidence.js';
 import { activityPlain } from './volume.js';
 import type { Locale } from './i18n/locales.js';
-import { fill, formatPct, formatUsd, ui } from './i18n/ui.js';
+import { fill, formatPct, formatUsd, legacyStatusWord, ui } from './i18n/ui.js';
 import {
   itemsOf, presentFromReport, DEFAULT_THRESHOLDS,
   type PresentItem, type PresentTone, type Thresholds,
@@ -245,7 +245,8 @@ function legacyMark(view: { legacyOverall: string | null; legacyNote: string }, 
     const text = locale === 'en' ? 'Legacy overall not available on this ledger' : ui(locale).legacyMissing;
     return `<span class="legacy-mark" title="${esc(view.legacyNote)}">${esc(text)}</span>`;
   }
-  const text = locale === 'en' ? `Legacy ${view.legacyOverall.toUpperCase()}` : fill(ui(locale).legacyMark, { status: view.legacyOverall.toUpperCase() });
+  const status = legacyStatusWord(view.legacyOverall, locale);
+  const text = locale === 'en' ? `Legacy ${status}` : fill(ui(locale).legacyMark, { status });
   return `<span class="legacy-mark legacy-${view.legacyOverall}" title="${esc(view.legacyNote)}">${esc(text)}</span>`;
 }
 
