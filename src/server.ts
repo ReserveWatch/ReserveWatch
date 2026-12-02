@@ -893,7 +893,8 @@ ${activitySection('xrpl')}
 ${latestNewsHtml()}
 ${todayLine('xrpl')}
 ${bottomLedgerTables('xrpl')}
-${vaultsChrome() ? homeTile(vaultsSnap) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR)) : ''}` });
+${vaultsChrome() ? homeTile(vaultsSnap) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR)) : ''}
+${newsSignupHtml()}` });
 }
 
 const METAL_NAME: Record<string, string> = Object.fromEntries(Object.entries(COMMODITY_META).map(([k, v]) => [k, v.name]));
@@ -970,11 +971,15 @@ function latestNewsHtml(locale: Locale = 'en'): string {
   const more = locale === 'en' ? 'All news' : ui(locale).allNews;
   return `<section class="news-latest" aria-label="${esc(heading)}"><h2>${esc(heading)}</h2><ul>${rows}</ul><p><a href="${esc(localizedHref(locale, '/news'))}">${esc(more)}</a></p></section>`;
 }
-function newsSignupHtml(): string {
+function newsSignupHtml(locale: Locale = 'en'): string {
   const action = process.env.NEWSLETTER_FORM_ACTION?.trim();
   const name = process.env.NEWSLETTER_NAME?.trim();
   if (!action || !name) return '';
-  return `<form class="news-signup" method="post" action="${esc(action)}" name="${esc(name)}"><label>Email <input type="email" name="email_address" required autocomplete="email"></label> <button type="submit">Get the Friday email</button><p>Weekly, free. Unsubscribe anytime. We'll ask you to confirm.</p></form>`;
+  const u = locale === 'en' ? null : ui(locale);
+  const email = u ? u.newsEmail : 'Email';
+  const button = u ? u.newsButton : 'Get the Friday email';
+  const help = u ? u.newsHelp : 'Weekly and free. A confirmation email will be sent, and you are subscribed only after you confirm. Unsubscribe anytime. Not investment advice.';
+  return `<form class="news-signup" method="post" action="${esc(action)}" name="${esc(name)}"><label>${esc(email)} <input type="email" name="email_address" required autocomplete="email"></label> <button type="submit">${esc(button)}</button><p>${esc(help)}</p></form>`;
 }
 function newsIndexPage(): string {
   const doc = loadNews();
@@ -2961,7 +2966,8 @@ ${activitySection('xrpl', locale)}
 ${latestNewsHtml(locale)}
 ${todayLine('xrpl', locale)}
 ${bottomLedgerTables('xrpl', locale)}
-${vaultsChrome() ? homeTile(vaultsSnap, locale) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR), locale) : ''}`,
+${vaultsChrome() ? homeTile(vaultsSnap, locale) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR), locale) : ''}
+${newsSignupHtml(locale)}`,
   });
 }
 

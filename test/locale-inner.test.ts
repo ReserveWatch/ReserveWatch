@@ -113,6 +113,15 @@ test('inner locale pages have hreflang, stay within title limits, and keep news 
     const map2 = await (await get('/sitemap.xml')).text();
     assert.match(map2, /\/es\/gold/);
     assert.match(map2, /\/ko\/ledger\/ethereum/);
+    assert.match(map2, /\/es\/vaults</);
+    assert.match(map2, /\/ja\/vaults</);
+    assert.match(map2, /\/ko\/vaults</);
+    assert.match(map2, /\/es\/developers</);
+    assert.match(map2, /\/ja\/developers</);
+    assert.match(map2, /\/ko\/developers</);
+    assert.equal(map2.includes('/es/llms.txt'), false);
+    assert.equal(map2.includes('/ja/llms.txt'), false);
+    assert.equal(map2.includes('/ko/llms.txt'), false);
     assert.match(map2, /\/ja\/learn\/peg-vs-spot/);
     const legal = await (await get('/es')).text();
     assert.match(legal, /href="\/disclaimer"/);

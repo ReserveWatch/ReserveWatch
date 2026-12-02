@@ -11,6 +11,8 @@ primary_region = "iad"
   DATA_DIR = "/data"
   POLL_INTERVAL_SEC = "300"
   INDEXNOW_KEY = "4c969379bf6d570edce49e3e43cfdae8"
+  NEWSLETTER_FORM_ACTION = "https://app.kit.com/forms/10274248/subscriptions"
+  NEWSLETTER_NAME = "friday"
 
 [[mounts]]
   source = "reservewatch_data"
