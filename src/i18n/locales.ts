@@ -67,6 +67,13 @@ export function isLocaleInnerPath(path: string): boolean {
   if (/^\/news\/week\/\d{4}-W\d{2}$/.test(path)) return true;
   if (/^\/token\/[a-z0-9-]+$/.test(path)) return true;
   if (path === '/vaults' || path.startsWith('/vaults/')) return true;
+  if (path === '/commodities' || path.startsWith('/commodities/')) return true;
+  if (path === '/gold' || path === '/silver' || path === '/platinum' || path === '/energy' || path === '/diamonds') return true;
+  if (path === '/ledger/solana' || path === '/ledger/stellar' || path === '/ledger/ethereum' || path === '/ledger/all') return true;
+  if (path === '/snapshots' || /^\/snapshots\/\d{4}-\d{2}-\d{2}$/.test(path)) return true;
+  if (path === '/briefs' || /^\/briefs\/[^/]+$/.test(path)) return true;
+  if (path === '/alerts') return true;
+  if (path === '/learn' || /^\/learn\/[a-z0-9-]+$/.test(path)) return true;
   return false;
 }
 

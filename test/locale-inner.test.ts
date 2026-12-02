@@ -72,6 +72,51 @@ test('inner locale pages have hreflang, stay within title limits, and keep news 
     assert.equal(map.includes('/es/news/tag/'), false);
     const en = await (await get('/methodology')).text();
     assert.match(en, /How readings are labeled/);
+    for (const locale of ['es', 'ja', 'ko'] as const) {
+      const method = await (await get(`/${locale}/methodology`)).text();
+      const faq = await (await get(`/${locale}/faq`)).text();
+      assert.equal(method.includes('Short version'), false, `${locale} methodology still English`);
+      assert.equal(method.includes('The home page, each token page'), false);
+      assert.equal(method.includes('Not an audit.'), false);
+      assert.equal(faq.includes('What is ReserveWatch?'), false, `${locale} FAQ question still English`);
+      assert.equal(faq.includes('What is ReserveWatch not?'), false);
+      assert.match(faq, /"@type":"FAQPage"|@type": "FAQPage"/);
+      if (locale === 'es') {
+        assert.match(method, /No es una auditoría/);
+        assert.match(method, /no es prueba de reservas/);
+        assert.match(method, /no es asesoramiento/);
+        assert.match(faq, /¿Qué es ReserveWatch\?/);
+        assert.match(faq, /garantía en el libro|sin garantía en el libro/);
+      }
+      if (locale === 'ja') {
+        assert.match(method, /監査ではなく/);
+        assert.match(method, /準備金の証明ではなく/);
+        assert.match(faq, /ReserveWatchとは何ですか/);
+        assert.match(faq, /無担保/);
+      }
+      if (locale === 'ko') {
+        assert.match(method, /감사가 아니고/);
+        assert.match(method, /준비금 증명이 아니며/);
+        assert.match(faq, /ReserveWatch는 무엇입니까/);
+        assert.match(faq, /담보 없는/);
+      }
+      const m = meta(method);
+      assert.ok(m.title.length <= 60 && m.description.length <= 155);
+      const fm = meta(faq);
+      assert.ok(fm.title.length <= 60 && fm.description.length <= 155);
+    }
+    const gold = await (await get('/es/gold')).text();
+    assert.equal(gold.includes('What is a tokenized'), false);
+    assert.match(gold, /hreflang="ja"/);
+    const stellar = await (await get('/ja/ledger/stellar')).text();
+    assert.match(stellar, /hreflang="ko"/);
+    const map2 = await (await get('/sitemap.xml')).text();
+    assert.match(map2, /\/es\/gold/);
+    assert.match(map2, /\/ko\/ledger\/ethereum/);
+    assert.match(map2, /\/ja\/learn\/peg-vs-spot/);
+    const legal = await (await get('/es')).text();
+    assert.match(legal, /href="\/disclaimer"/);
+    assert.match(legal, /inglés es el que rige|texto en inglés/);
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }

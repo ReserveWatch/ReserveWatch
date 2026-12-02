@@ -259,6 +259,38 @@ export interface Ui {
   tokenTitle: string;
   tokenDesc: string;
   tokenAnswer: string;
+  legalGoverns: string;
+  figNoPool: string;
+  figTvl: string;
+  figVia: string;
+  figNominal: string;
+  figNoPrice: string;
+  figPegRaw: string;
+  figPegOk: string;
+  figUnderGate: string;
+  figNoSpot: string;
+  figNotRead: string;
+  volDown: string;
+  volFlatShort: string;
+  volUpFromZero: string;
+  volChangeUnknownShort: string;
+  volUnknown: string;
+  volNoUsd: string;
+  volLeftOut: string;
+  volMethod: string;
+  volHistory: string;
+  endpoints: string;
+  noteSep41: string;
+  noteClaimableZero: string;
+  noteClaimableUnread: string;
+  noteClaimableCap: string;
+  noteClaimableCount: string;
+  projectUnverifiedMeld: string;
+  representedSuffix: string;
+  discontinuedSuffix: string;
+  unverifiedGoldName: string;
+  pillUnverified: string;
+  pillUnconfirmed: string;
 }
 
 const en: Ui = {
@@ -518,6 +550,38 @@ const en: Ui = {
   tokenTitle: '{code} · {ledger} · ReserveWatch',
   tokenDesc: '{code} on {ledger}: public supply and issuer controls. Not a vault check.',
   tokenAnswer: 'As of {day}, {name} shows {supply} {code} in this public reading. The legacy word {status} is the worst raw check, not a buy or sell rating.',
+  legalGoverns: 'The English text of the disclaimer, terms, privacy notice, data license, contact page, and independence page is the version that governs.',
+  figNoPool: 'No AMM pool.',
+  figTvl: 'AMM TVL about {amount}{via}.',
+  figVia: ' via {quotes}',
+  figNominal: '{names} valued at a nominal $1 (the issuer-stated peg, not verified here).',
+  figNoPrice: 'No on-ledger price, so the peg was not read.',
+  figPegRaw: 'Peg not measurable; raw reading {pct} vs spot is not graded.',
+  figPegOk: 'Reliable peg {pct} vs spot.',
+  figUnderGate: 'Pool TVL is under {gate}, so the peg was not graded.',
+  figNoSpot: 'Price vs spot is not measured for this commodity.',
+  figNotRead: 'Market data was not read this run.',
+  volDown: 'Down {pct} vs the prior 7 days',
+  volFlatShort: 'About the same as the prior 7 days',
+  volUpFromZero: 'Up from no measured trades in the prior 7 days',
+  volChangeUnknownShort: 'Change vs the prior 7 days not measured',
+  volUnknown: '{n} not measured',
+  volNoUsd: '{n} traded with no USD price',
+  volLeftOut: '{n} left out of the comparison',
+  volMethod: '7-day volume counts XRPL DEX fills and AMM swaps against XRP, RLUSD, and USDV.',
+  volHistory: 'Weekly snapshots saved before this volume reading do not include it.',
+  endpoints: 'Endpoints',
+  noteSep41: 'This token is a SEP-41 contract, not a classic asset. Horizon claimable balances were not queried.',
+  noteClaimableZero: 'Measured zero. Horizon returned no open claimable balances.',
+  noteClaimableUnread: 'Claimable balances were not read, so the total is not measured.',
+  noteClaimableCap: 'The page cap was reached before the list ended, so the total is not measured.',
+  noteClaimableCount: '{count} open claimable balances.',
+  projectUnverifiedMeld: 'Unverified issuer — not on Meld Gold\'s published token list',
+  representedSuffix: '— represented asset',
+  discontinuedSuffix: '— DISCONTINUED',
+  unverifiedGoldName: 'Unverified "GOLD" (issuer rMELD…)',
+  pillUnverified: 'Unverified listing',
+  pillUnconfirmed: 'Issuer link unconfirmed',
 };
 
 const es: Ui = {
@@ -731,7 +795,7 @@ const es: Ui = {
   metalSilver: 'Plata',
   metalPlatinum: 'Platino',
   metalPalladium: 'Paladio',
-  ounce: 'oz',
+  ounce: 'onzas',
   statusOk: 'OK',
   statusWarn: 'AVISO',
   statusCritical: 'CRÍTICO',
@@ -778,6 +842,38 @@ const es: Ui = {
   tokenTitle: '{code} · {ledger} · ReserveWatch',
   tokenDesc: '{code} en {ledger}: suministro público y controles del emisor. No es una inspección de bóveda.',
   tokenAnswer: 'A fecha {day}, {name} muestra {supply} {code} en esta lectura pública. La palabra legada {status} es la peor comprobación bruta, no una recomendación de compra o venta.',
+  legalGoverns: 'El texto en inglés del aviso, los términos, la privacidad, la licencia de datos, el contacto y la independencia es la versión que rige.',
+  figNoPool: 'No hay pool AMM.',
+  figTvl: 'El TVL del AMM ronda {amount}{via}.',
+  figVia: ' vía {quotes}',
+  figNominal: '{names} se valora a 1 USD nominal (la paridad que declara el emisor; aquí no se comprueba).',
+  figNoPrice: 'No hay precio en el libro, así que la paridad no se leyó.',
+  figPegRaw: 'La paridad no se puede medir; la lectura bruta de {pct} frente al spot no se toma como medida.',
+  figPegOk: 'Paridad fiable {pct} frente al spot.',
+  figUnderGate: 'El TVL del pool está por debajo de {gate}, así que la paridad no se midió.',
+  figNoSpot: 'El precio frente al spot no se mide para esta materia prima.',
+  figNotRead: 'Los datos de mercado no se leyeron en esta pasada.',
+  volDown: 'Baja {pct} frente a los 7 días anteriores',
+  volFlatShort: 'Casi igual que los 7 días anteriores',
+  volUpFromZero: 'Sube desde cero operaciones medidas en los 7 días anteriores',
+  volChangeUnknownShort: 'El cambio frente a los 7 días anteriores no está medido',
+  volUnknown: '{n} no medidos',
+  volNoUsd: '{n} operaron sin precio en USD',
+  volLeftOut: '{n} fuera de la comparación',
+  volMethod: 'El volumen de 7 días cuenta ejecuciones del DEX de XRPL y swaps de AMM contra XRP, RLUSD y USDV, desde el índice de operaciones de XRPL Meta sobre el historial público del libro. El tamaño de cada fila es el importe de la cotización y su precio es cotización por token, así que el tamaño en tokens es cotización ÷ precio. Los dólares son ese importe por el precio en USD de la cotización: el XRP/USD actual en una pata de XRP, y 1 USD nominal para RLUSD y USDV. Esas stablecoins son activos de cotización, no tokens de materias primas. Si hay un precio spot por token, se deja fuera una ejecución a más de 5 veces de ese precio; si lo excluido pesa más que lo conservado, esa semana no está medida. El cambio de una semana a otra suma solo los tokens con cifra en dólares en ambas semanas. Una página cortada no está medida, y no es cero. Cero ejecuciones es un cero medido, no una advertencia.',
+  volHistory: 'Las instantáneas semanales guardadas antes de esta lectura de volumen no lo incluyen. La lista pública de operaciones solo devuelve las más nuevas, así que esas semanas anteriores no se reconstruyeron. La tendencia es el total en dólares de 7 días móviles guardado con cada semana nueva.',
+  endpoints: 'Servidores',
+  noteSep41: 'Este token es un contrato SEP-41, no un activo clásico. No se consultaron los saldos reclamables de Horizon.',
+  noteClaimableZero: 'Cero medido. Horizon no devolvió saldos reclamables abiertos.',
+  noteClaimableUnread: 'Los saldos reclamables no se leyeron, así que el total no está medido.',
+  noteClaimableCap: 'Se alcanzó el tope de páginas antes de terminar la lista, así que el total no está medido.',
+  noteClaimableCount: '{count} saldos reclamables abiertos.',
+  projectUnverifiedMeld: 'Emisor no confirmado: no está en la lista de tokens publicada por Meld Gold',
+  representedSuffix: '— activo representado',
+  discontinuedSuffix: '— DESCONTINUADO',
+  unverifiedGoldName: '«GOLD» no verificado (emisor rMELD…)',
+  pillUnverified: 'Listado no confirmado',
+  pillUnconfirmed: 'Enlace del emisor no confirmado',
 };
 
 const ja: Ui = {
@@ -991,7 +1087,7 @@ const ja: Ui = {
   metalSilver: '銀',
   metalPlatinum: 'プラチナ',
   metalPalladium: 'パラジウム',
-  ounce: 'oz',
+  ounce: 'オンス',
   statusOk: 'OK',
   statusWarn: '注意',
   statusCritical: '重大',
@@ -1038,6 +1134,38 @@ const ja: Ui = {
   tokenTitle: '{code} · {ledger} · ReserveWatch',
   tokenDesc: '{ledger}の{code}：公開の供給と発行者の権限。保管庫の検査ではありません。',
   tokenAnswer: '{day}時点の{name}は、この公開読取りで{supply} {code}です。従来の語{status}は最も重い生の点検であり、売買の評価ではありません。',
+  legalGoverns: '免責、利用条件、プライバシー、データライセンス、連絡先、独立性のページは英語の文面が優先します。',
+  figNoPool: 'AMMプールはありません。',
+  figTvl: 'AMMのTVLはおよそ{amount}{via}。',
+  figVia: '（{quotes}経由）',
+  figNominal: '{names}は額面1ドルで評価します（発行者が述べるペッグであり、ここでは確認しません）。',
+  figNoPrice: '台帳上の価格がないため、ペッグは読んでいません。',
+  figPegRaw: 'ペッグは測定できません。スポットとの生の読取り{pct}は尺度にしていません。',
+  figPegOk: '信頼できるペッグはスポット比{pct}。',
+  figUnderGate: 'プールのTVLが{gate}未満のため、ペッグは測定していません。',
+  figNoSpot: 'このコモディティはスポットとの価格を測定しません。',
+  figNotRead: 'この回は市場データを読んでいません。',
+  volDown: '前の7日より{pct}減',
+  volFlatShort: '前の7日とほぼ同じ',
+  volUpFromZero: '前の7日に測定された取引がなく、そこから増加',
+  volChangeUnknownShort: '前の7日との変化は測定されていません',
+  volUnknown: '{n}は未測定',
+  volNoUsd: '{n}はUSD価格なしで取引',
+  volLeftOut: '{n}は比較から除外',
+  volMethod: '7日出来高は、公開台帳履歴を索引したXRPL Metaの交換リストから、XRP、RLUSD、USDVに対するXRPLのDEX約定とAMMスワップを数えます。各行の大きさはクオート額、価格はトークンあたりのクオートなので、トークン量はクオート÷価格です。ドルはクオート額にクオートのUSD価格を掛けたものです。XRPの脚は現在のXRP/USD、RLUSDとUSDVは額面1ドルです。それらのステーブルはクオート資産であり、コモディティトークンではありません。トークンあたりのスポットがある場合、そこから5倍を超えて離れた約定は外します。外した分が残した分より大きい週は未測定です。週次の変化は、両方の週にドル額があるトークンだけを足します。途中で切れたページは未測定であり、ゼロではありません。約定ゼロは測定されたゼロであり、警告ではありません。',
+  volHistory: 'この出来高の読取りより前に保存した週次スナップショットには出来高がありません。公開の交換リストは新しい約定しか返さないため、それより古い週は再構成していません。推移は、新しい週ごとに保存した直近7日のドル合計です。',
+  endpoints: '接続先',
+  noteSep41: 'このトークンはクラシック資産ではなくSEP-41コントラクトです。Horizonの請求可能残高は照会していません。',
+  noteClaimableZero: '測定されたゼロ。Horizonは未請求の請求可能残高を返しませんでした。',
+  noteClaimableUnread: '請求可能残高を読んでいないため、合計は未測定です。',
+  noteClaimableCap: '一覧が終わる前にページ上限に達したため、合計は未測定です。',
+  noteClaimableCount: '未請求の請求可能残高が{count}件。',
+  projectUnverifiedMeld: '未確認の発行者。Meld Goldが公表したトークン一覧にない',
+  representedSuffix: '— 記録上の資産',
+  discontinuedSuffix: '— 廃止',
+  unverifiedGoldName: '未確認の「GOLD」（発行者 rMELD…）',
+  pillUnverified: '未確認の上場',
+  pillUnconfirmed: '発行者リンク未確認',
 };
 
 const ko: Ui = {
@@ -1251,7 +1379,7 @@ const ko: Ui = {
   metalSilver: '은',
   metalPlatinum: '백금',
   metalPalladium: '팔라듐',
-  ounce: 'oz',
+  ounce: '온스',
   statusOk: 'OK',
   statusWarn: '주의',
   statusCritical: '중대',
@@ -1298,6 +1426,38 @@ const ko: Ui = {
   tokenTitle: '{code} · {ledger} · ReserveWatch',
   tokenDesc: '{ledger}의 {code}: 공개 공급과 발행자 권한. 금고 검사가 아닙니다.',
   tokenAnswer: '{day} 기준 {name}은 이 공개 판독에서 {supply} {code}입니다. 이전 낱말 {status}는 가장 나쁜 원시 점검이며 매수·매도 평가가 아닙니다.',
+  legalGoverns: '고지, 약관, 개인정보, 데이터 라이선스, 연락처, 독립성 페이지는 영어 문안이 기준입니다.',
+  figNoPool: 'AMM 풀이 없습니다.',
+  figTvl: 'AMM TVL은 약 {amount}{via}.',
+  figVia: ' ({quotes} 경유)',
+  figNominal: '{names}는 액면 1달러로 평가합니다(발행자가 밝힌 페그이며, 여기서는 확인하지 않습니다).',
+  figNoPrice: '원장 위 가격이 없어 페그를 읽지 않았습니다.',
+  figPegRaw: '페그를 측정할 수 없습니다. 현물 대비 원시 판독 {pct}는 척도로 쓰지 않습니다.',
+  figPegOk: '신뢰할 수 있는 페그는 현물 대비 {pct}.',
+  figUnderGate: '풀 TVL이 {gate} 미만이라 페그를 측정하지 않았습니다.',
+  figNoSpot: '이 원자재는 현물 대비 가격을 측정하지 않습니다.',
+  figNotRead: '이번 실행에서는 시장 데이터를 읽지 않았습니다.',
+  volDown: '이전 7일보다 {pct} 감소',
+  volFlatShort: '이전 7일과 거의 같음',
+  volUpFromZero: '이전 7일에 측정된 거래가 없다가 증가',
+  volChangeUnknownShort: '이전 7일 대비 변화는 측정되지 않음',
+  volUnknown: '{n}개는 미측정',
+  volNoUsd: '{n}개는 USD 가격 없이 거래',
+  volLeftOut: '{n}개는 비교에서 제외',
+  volMethod: '7일 거래량은 공개 원장 이력을 색인한 XRPL Meta 교환 목록에서 XRP, RLUSD, USDV에 대한 XRPL DEX 체결과 AMM 스왑을 셉니다. 각 행의 크기는 호가 금액이고 가격은 토큰당 호가이므로, 토큰 수량은 호가÷가격입니다. 달러는 그 호가 금액에 호가의 USD 가격을 곱한 값입니다. XRP 다리는 현재 XRP/USD, RLUSD와 USDV는 액면 1달러입니다. 그 스테이블은 호가 자산이지 원자재 토큰이 아닙니다. 토큰당 현물 가격이 있으면 그 가격에서 5배를 넘는 체결은 뺍니다. 뺀 체결이 남긴 체결보다 크면 그 주는 미측정입니다. 주간 변화는 두 주 모두 달러 수치가 있는 토큰만 더합니다. 중간에 잘린 페이지는 미측정이며 0이 아닙니다. 체결이 없는 완전한 목록은 측정된 0이며 경고가 아닙니다.',
+  volHistory: '이 거래량 판독보다 먼저 저장한 주간 스냅숏에는 거래량이 없습니다. 공개 교환 목록은 가장 최근 체결만 돌려주므로 그보다 오래된 주는 다시 만들지 않았습니다. 추세는 새 주마다 저장한 최근 7일 달러 합계입니다.',
+  endpoints: '접속 주소',
+  noteSep41: '이 토큰은 클래식 자산이 아니라 SEP-41 계약입니다. Horizon의 청구 가능 잔액은 조회하지 않았습니다.',
+  noteClaimableZero: '측정된 0. Horizon이 열린 청구 가능 잔액을 반환하지 않았습니다.',
+  noteClaimableUnread: '청구 가능 잔액을 읽지 않아 합계는 미측정입니다.',
+  noteClaimableCap: '목록이 끝나기 전에 페이지 한도에 도달해 합계는 미측정입니다.',
+  noteClaimableCount: '열린 청구 가능 잔액 {count}건.',
+  projectUnverifiedMeld: '확인되지 않은 발행자. Meld Gold가 공개한 토큰 목록에 없음',
+  representedSuffix: '— 기록용 자산',
+  discontinuedSuffix: '— 중단',
+  unverifiedGoldName: '확인되지 않은 «GOLD» (발행자 rMELD…)',
+  pillUnverified: '확인되지 않은 상장',
+  pillUnconfirmed: '발행자 연결 미확인',
 };
 
 export const UI: Record<Locale, Ui> = { en, es, ja, ko };
