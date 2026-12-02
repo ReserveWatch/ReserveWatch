@@ -26,6 +26,8 @@
 // fills once newer trades occupy the 100-row cap.
 
 import { RLUSD, USDV } from './config/tokens.js';
+import type { Locale } from './i18n/locales.js';
+import { fill, formatCount, formatPct, ui } from './i18n/ui.js';
 
 export const VOLUME_SOURCE = 'xrplmeta-exchanges' as const;
 export const WINDOW_DAYS = 7;
@@ -291,7 +293,19 @@ export function pctLabel(n: number): string {
   return abs.toLocaleString('en-US', { maximumFractionDigits: 1 });
 }
 
-export function activityPlain(a: TokenActivity | undefined): string {
+export function activityPlain(a: TokenActivity | undefined, locale: Locale = 'en'): string {
+  if (locale !== 'en') {
+    const u = ui(locale);
+    if (!a || !a.measured || !a.recent.complete) return u.volumeNotMeasured.replace(/\.$/, '');
+    const amount = a.usdPriced && a.recent.usdVolume != null ? usd(a.recent.usdVolume) : `${num(a.recent.baseVolume)} ${a.unit}`;
+    let change = u.volumeChangeUnknown;
+    if (a.direction === 'unknown' || !a.prior.complete) change = u.volumeChangeUnknown;
+    else if (a.changePct == null && a.direction === 'up') change = u.volumeUpFromNone;
+    else if (a.direction === 'flat') change = u.volumeFlat;
+    else if (a.changePct != null && a.direction === 'up') change = fill(u.volumeUp, { pct: formatPct(a.changePct, locale, 1).replace(/^\+/, '').replace(/%$/, '') });
+    else if (a.changePct != null && a.direction === 'down') change = fill(u.volumeDown, { pct: formatPct(Math.abs(a.changePct), locale, 1).replace(/%$/, '') });
+    return `${fill(u.volumeLine, { amount })} · ${fill(u.trades, { n: formatCount(a.recent.trades, locale) })} · ${change}`;
+  }
   if (!a || !a.measured || !a.recent.complete) return '7-day volume not measured';
   const amount = a.usdPriced && a.recent.usdVolume != null ? usd(a.recent.usdVolume) : `${num(a.recent.baseVolume)} ${a.unit}`;
   let change = '';

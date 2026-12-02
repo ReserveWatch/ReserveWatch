@@ -9,6 +9,8 @@ import { CC_BY_URL, NOTICE_PATH, VAULT_DATA_WORDS } from './licence.js';
 import { howToVerifySnapshotsHtml } from '../signing.js';
 import { CORRECTIONS, METHOD_CHANGELOG, NEUTRALITY, QUALITY_GATE, RWA_MAPPING, VAULTS_METHOD_PATH, VAULTS_METHOD_VERSION } from './method.js';
 import { paymentCalendar, scheduledPayments, statusSlug, totalsByAsset, usdEquivalent, type AssetRef, type SettingsChange, type AssetTotal, type BrokerReading, type CreditEvent, type LoanReading, type LoanStatus, type SeriesPoint, type VaultReading, type VaultsNetwork } from './parse.js';
+import type { Locale } from '../i18n/locales.js';
+import { fill, formatCount, ui } from '../i18n/ui.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -584,9 +586,15 @@ ${howToCiteVaults(siteUrl, list)}`;
 }
 
 /** Homepage tile, placed below the core commodity content. */
-export function homeTile(snap: VaultsSnapshot | null): string {
+export function homeTile(snap: VaultsSnapshot | null, locale: Locale = 'en'): string {
   const n = snap?.vaults.length ?? 0;
   const sav = snap?.amendments.find(a => a.name === 'SingleAssetVault');
+  if (locale !== 'en') {
+    const u = ui(locale);
+    const title = !snap || sav?.enabled === false ? `${u.vaultTitle}: ${u.vaultInactive}` : `${u.vaultTitle}: ${fill(u.vaultCounts, { vaults: formatCount(n, locale), brokers: formatCount(snap.brokers.length, locale), loans: formatCount(snap.loans.length, locale) })}`;
+    const line = !snap ? u.loadingSnapshot : sav?.enabled === false ? u.vaultInactive : fill(u.vaultCounts, { vaults: formatCount(n, locale), brokers: formatCount(snap.brokers.length, locale), loans: formatCount(snap.loans.length, locale) });
+    return `<section class="card vtile" style="margin-top:24px"><h2 class="vtile-h" style="font-size:1.25rem;margin:0 0 4px"><a href="${VAULTS_PATH}" style="text-decoration:none">${esc(title)}</a></h2><p class="muted" style="margin:0">${esc(line)} ${esc(u.vaultBlurb)} ${esc(u.notAdvice)}</p></section>`;
+  }
   const line = !snap ? 'Readings start shortly.' : sav?.enabled === false ? 'Not yet active on mainnet. Readings start when the SingleAssetVault amendment is enabled.' : `${n.toLocaleString('en-US')} XRPL lending vault${n === 1 ? '' : 's'} · ${snap.brokers.length} broker${snap.brokers.length === 1 ? '' : 's'} · ${snap.loans.length} loan${snap.loans.length === 1 ? '' : 's'}`;
   return `<section class="card vtile" style="margin-top:24px"><h2 class="vtile-h" style="font-size:1.25rem;margin:0 0 4px"><a href="${VAULTS_PATH}" style="text-decoration:none">Vault reserves: ${sav?.enabled === false || !snap ? 'XRPL lending vaults' : `${n.toLocaleString('en-US')} XRPL lending vault${n === 1 ? '' : 's'}`}</a></h2><p class="muted" style="margin:0">${esc(line)} Assets in vault vs lent out, first-loss cover, impaired loans. ${esc(NOT_ADVICE)}</p></section>`;
 }

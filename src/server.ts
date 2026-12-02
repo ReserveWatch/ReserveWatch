@@ -61,6 +61,7 @@ import { listReports, loadReport, reportPageModel, reportsIndexHtml, reportCsv, 
 import { alternatePaths, localizedPath, isLocale, type Locale, type TranslatedPath } from './i18n/locales.js';
 import { msg } from './i18n/messages.js';
 import { languageSwitcher, localeSectionNav, attestationsLocaleIntro, compareLocaleIntro, learnLocaleProse, disclaimersHtml, translatedStateAnswer, volumeDepthPhrases } from './i18n/pages.js';
+import { fill, formatCount, formatWhen, ui } from './i18n/ui.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
@@ -406,23 +407,36 @@ const page = (o: PageOpts) => {
   const footerDisclaimer = locale === 'en'
     ? 'Public XRPL, Solana, Stellar and Ethereum readings, plus a spot price for gold, silver, platinum, and palladium. Not investment advice and not proof of reserves. RLUSD and USDV are valued at a nominal $1. Measured is not a safety rating.'
     : copy.footerDisclaimer;
+  const u = locale === 'en' ? null : ui(locale);
+  const vaultLink = vaultsNav() ? `<a href="${VAULTS_PATH}">${esc(u ? u.vaultTitle : 'Vault reserves')}</a>` : '';
+  const primaryNav = u
+    ? `<nav aria-label="${esc(u.navPrimary)}"><a href="/commodities">${esc(u.commodities)}</a><a href="/methodology">${esc(u.methodology)}</a><a href="/snapshots">${esc(u.snapshots)}</a><a href="/news">${esc(u.news)}</a><a href="${att}">${esc(attLabel)}</a>${vaultLink}<a href="/faq">${esc(u.faq)}</a><a href="/about">${esc(u.about)}</a>${paidNav()}</nav>`
+    : `<nav aria-label="Primary"><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Snapshots</a><a href="/news">News</a><a href="${att}">${esc(attLabel)}</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/faq">FAQ</a><a href="/about">About</a>${paidNav()}</nav>`;
+  const footerNav = u
+    ? `<nav><a href="/about">${esc(u.about)}</a><a href="/independent">${esc(u.independence)}</a><a href="/commodities">${esc(u.commodities)}</a><a href="/methodology">${esc(u.methodology)}</a><a href="/snapshots">${esc(u.weeklySnapshots)}</a><a href="/news">${esc(u.news)}</a><a href="${att}">${esc(attLabel)}</a><a href="${localizedPath(locale, '/compare/paxg-vs-xaut')}">${esc(copy.navCompare)}</a><a href="/reports">${esc(u.reports)}</a>${vaultLink}<a href="/state">${esc(u.state)}</a><a href="/briefs">${esc(u.briefs)}</a><a href="/learn">${esc(u.learn)}</a><a href="/faq">${esc(u.faq)}</a><a href="/alerts">${esc(u.alerts)}</a><a href="/disclaimer">${esc(u.disclaimer)}</a><a href="/license">${esc(u.dataLicense)}</a><a href="/terms">${esc(u.terms)}</a><a href="/privacy">${esc(u.privacy)}</a><a href="/contact">${esc(u.contact)}</a><a href="/developers">${esc(u.apiMcp)}</a><a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">${esc(u.onGlama)}</a>${paidNav()}</nav>`
+    : `<nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="${att}">${esc(attLabel)}</a><a href="/compare/paxg-vs-xaut">PAXG vs XAUT</a><a href="/reports">Reports</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/developers">API and MCP</a><a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">ReserveWatch on Glama</a>${paidNav()}</nav>`;
+  const logoAlt = u ? u.logoAlt : 'ReserveWatch: On-chain reserve health for tokenized assets';
+  const affiliation = u ? `© ${new Date().getFullYear()} ${SITE_NAME}. <a href="/independent">${esc(u.independent)}</a>; ${esc(u.notAffiliated)}` : `© ${new Date().getFullYear()} ${SITE_NAME}. <a href="/independent">Independent</a>; not affiliated with Ripple, the XRPL Foundation, or any token issuer listed.`;
   return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${o.refresh ? '<script>setTimeout(function(){location.reload()},60000)</script>' : ''}${seoHead({ ...o, locale }) }<meta name="theme-color" content="#0B1F33">
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">${PLAUSIBLE_DOMAIN ? `<script defer data-domain="${esc(PLAUSIBLE_DOMAIN)}" src="https://plausible.io/js/script.js"></script>` : ''}<style>${CSS}</style></head><body>
 <a class="skip" href="#content">${esc(copy.skip)}</a>
-<header><div class="wrap"><a href="${home}" class="brand"><img src="/logo.png" alt="ReserveWatch: On-chain reserve health for tokenized assets" width="441" height="96"></a><nav aria-label="Primary"><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Snapshots</a><a href="/news">News</a><a href="${att}">${esc(attLabel)}</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/faq">FAQ</a><a href="/about">About</a>${paidNav()}</nav>${switcher}</div></header>
+<header><div class="wrap"><a href="${home}" class="brand"><img src="/logo.png" alt="${esc(logoAlt)}" width="441" height="96"></a>${primaryNav}${switcher}</div></header>
 <main id="content">${o.body}</main>
-<footer><div class="wrap"><nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="${att}">${esc(attLabel)}</a><a href="/compare/paxg-vs-xaut">PAXG vs XAUT</a><a href="/reports">Reports</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/developers">API and MCP</a><a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">ReserveWatch on Glama</a>${paidNav()}</nav>
-<p>${esc(footerDisclaimer)} <a href="/disclaimer">Disclaimer</a>.</p>
-<p>© ${new Date().getFullYear()} ${SITE_NAME}. <a href="/independent">Independent</a>; not affiliated with Ripple, the XRPL Foundation, or any token issuer listed. Endpoints: XRPL ${esc(endpointList()[0])}; Solana ${esc(SOLANA_ENDPOINT())}; Horizon ${esc(HORIZON_ENDPOINT())}; Soroban ${esc(SOROBAN_ENDPOINT())}; Ethereum ${esc(ethereumEndpoints()[0])}.</p></div></footer></body></html>`;
+<footer><div class="wrap">${footerNav}
+<p>${esc(footerDisclaimer)} <a href="/disclaimer">${esc(u ? u.disclaimer : 'Disclaimer')}</a>.</p>
+<p>${affiliation} Endpoints: XRPL ${esc(endpointList()[0])}; Solana ${esc(SOLANA_ENDPOINT())}; Horizon ${esc(HORIZON_ENDPOINT())}; Soroban ${esc(SOROBAN_ENDPOINT())}; Ethereum ${esc(ethereumEndpoints()[0])}.</p></div></footer></body></html>`;
 };
 
-function header(): string {
-  if (!snap) return `<div class="card">${lastError ? `Snapshot error: ${esc(lastError)}` : 'Loading first snapshot from XRPL… refresh in a few seconds.'}</div>`;
+function header(locale: Locale = 'en'): string {
+  const u = locale === 'en' ? null : ui(locale);
+  if (!snap) return `<div class="card">${lastError ? `${esc(u ? u.snapshotError : 'Snapshot error')}: ${esc(lastError)}` : (u ? esc(u.loadingSnapshot) : 'Loading first snapshot from XRPL… refresh in a few seconds.')}</div>`;
   const src = snap.xrpUsdSource;
   const shortSrc = src.includes(' AMM ') ? src.slice(0, src.indexOf(' AMM ') + 4) : src;
-  return `<p class="asof">Updated <b>${esc(snap.updatedAt)}</b> · XRP/USD ${usd(snap.xrpUsd, 4)} · <span title="${esc(src)}">${esc(shortSrc)}</span>${lastError ? ` · <strong class="fail">refresh failed: ${esc(lastError)}</strong>` : ''}</p>`;
+  const when = u ? formatWhen(snap.updatedAt, locale) : snap.updatedAt;
+  const fail = lastError ? ` · <strong class="fail">${esc(u ? u.refreshFailed : 'refresh failed')}: ${esc(lastError)}</strong>` : '';
+  return `<p class="asof">${esc(u ? u.updated : 'Updated')} <b>${esc(when)}</b> · XRP/USD ${usd(snap.xrpUsd, 4)} · <span title="${esc(src)}">${esc(shortSrc)}</span>${fail}</p>`;
 }
 
 const paidNav = () => paidTierEnabled() ? '<a href="/pricing">Pricing</a><a href="/account">Account</a>' : '';
@@ -472,12 +486,14 @@ function chainVolumeBlock(ledger: 'solana' | 'stellar', heading: 'h2' | 'h3'): s
   const when = m.asOf ? `<p class="chg">As of ${esc(m.asOf)}</p>` : '';
   return `<div data-ledger="${ledger}" data-volume-scope="ledger">${title}<p class="volume">${esc(ledgerVolumeText(m))}</p><p>${esc(method)}</p>${when}</div>`;
 }
-function marketActivityHtml(): string {
+function marketActivityHtml(locale: Locale = 'en'): string {
   const m = snap?.marketActivity;
+  const missing = locale === 'en' ? '7-day volume not measured.' : ui(locale).volumeNotMeasured;
   const inner = !m || m.usdTotal == null
-    ? '<p class="volume">7-day volume not measured.</p>'
+    ? `<p class="volume">${esc(missing)}</p>`
     : xrplVolumeInner(m);
-  return `<section class="activity" data-ledger="xrpl" data-volume-scope="ledger" aria-label="Market activity"><h2>Market activity · XRP Ledger</h2>${inner}</section>`;
+  const heading = locale === 'en' ? 'Market activity' : ui(locale).marketActivity;
+  return `<section class="activity" data-ledger="xrpl" data-volume-scope="ledger" aria-label="${esc(heading)}"><h2>${esc(heading)} · XRP Ledger</h2>${inner}</section>`;
 }
 function xrplVolumeInner(m: NonNullable<Snapshot['marketActivity']>): string {
   const change = m.direction === 'down' && m.changePct != null ? `Down ${pctLabel(m.changePct)}% vs the prior 7 days`
@@ -566,14 +582,16 @@ function switchRows() {
   });
   return [...xrpl, ...extra, ...eth];
 }
-function ledgerBoard(which: LedgerTab): string {
+function ledgerBoard(which: LedgerTab, locale: Locale = 'en'): string {
   const gold = commodityMeta('XAU');
   const showBadge = which === 'all';
+  const u = locale === 'en' ? null : ui(locale);
   const xrpl = which === 'solana' || which === 'stellar' ? '' : (snap?.tokens ?? []).map(t => renderHomeCard(
     t,
     { href: `/commodities/${commodityMeta(t.metal).slug}`, name: commodityMeta(t.metal).title },
     undefined,
     showBadge ? 'XRPL' : undefined,
+    locale,
   )).join('');
   const chain = which === 'xrpl' ? '' : CHAIN_TOKENS.filter(token => which === 'all' || token.ledger === which).map(token => {
     const row = chainReadings.find(item => item.id === token.id) ?? placeholderChainReading(token);
@@ -581,25 +599,27 @@ function ledgerBoard(which: LedgerTab): string {
     return renderCardShell({
       tokenHref: `/token/${token.id}`,
       name: token.name,
-      pill: token.bridged ? 'bridged' : undefined,
+      pill: token.bridged ? (u ? u.bridged : 'bridged') : undefined,
       ledgerBadge: showBadge ? (token.ledger === 'solana' ? 'Solana' : 'Stellar') : undefined,
       project: token.project,
       subHref: classHref(gold.slug),
-      subName: gold.title,
+      subName: u ? u.gold : gold.title,
       supplyPrimary: view.supplyPrimary,
       supplyUnit: view.supplyUnit,
       search: `${token.name} ${token.displayCode} gold ${token.ledger} ${token.project}`,
       presentation: view.presentation,
       facts: view.facts,
-      evidenceHtml: cardEvidenceHtml(token.id),
+      evidenceHtml: cardEvidenceHtml(token.id, undefined, locale),
       meterVoice: 'quote',
+      locale,
     });
   }).join('');
   const eth = which === 'all' ? ETH_TOKENS.map(token => ethereumBoardCard(token, ethReadings.find(row => row.id === token.id))).join('') : '';
-  return `<div class="board">${xrpl + chain + eth || '<p class="muted">No tokens in this reading yet.</p>'}</div>`;
+  const empty = u ? u.noTokensYet : 'No tokens in this reading yet.';
+  return `<div class="board">${xrpl + chain + eth || `<p class="muted">${esc(empty)}</p>`}</div>`;
 }
 const LEDGER_JS = `(function(){var box=document.getElementById('ledger-search');var view=document.getElementById('ledger-view');if(!box||!view)return;var cards=[].slice.call(view.querySelectorAll('.token-card'));box.addEventListener('input',function(){var q=box.value.trim().toLowerCase();cards.forEach(function(card){var hay=(card.getAttribute('data-name')||'').toLowerCase();card.hidden=q.length>0&&hay.indexOf(q)<0;});});})();`;
-function ledgerSwitch(active: LedgerTab, inner: string): string {
+function ledgerSwitch(active: LedgerTab, inner: string, locale: Locale = 'en'): string {
   const rows = switchRows();
   const shown = active === 'all' ? rows : rows.filter(row => row.ledgerId === active);
   const counted = shown.filter(row => row.countInTotal);
@@ -611,18 +631,45 @@ function ledgerSwitch(active: LedgerTab, inner: string): string {
   const missing = shown.filter(row => row.holders === 'not available').length;
   const zeroNote = active === 'stellar' || active === 'all' ? ' A token with 0 issued on Stellar stays listed and is left out of this total.' : '';
   const ethNote = active === 'all' ? ' Ethereum supply is on its own cards and is not included in this ounce line.' : '';
-  const countWord = counted.length === 1 ? 'token' : 'tokens';
-  return `${ledgerTabs(active)}<label class="ledger-search">Search tokens <input id="ledger-search" type="search" autocomplete="off"></label><p class="muted" id="ledger-totals">${counted.length} ${countWord} in the total${metalLine ? `: ${metalLine}` : ''}.${missing ? ` ${missing} with holders not available.` : ''}${zeroNote}${ethNote} Not a vault check.</p><div id="ledger-view" data-ledger="${active}">${inner}</div><script>${LEDGER_JS}</script>`;
+  const u = locale === 'en' ? null : ui(locale);
+  const countLine = u
+    ? fill(counted.length === 1 ? u.oneTokenInTotal : u.tokensInTotal, { n: formatCount(counted.length, locale) })
+    : `${counted.length} ${counted.length === 1 ? 'token' : 'tokens'} in the total`;
+  const missingLine = missing ? (u ? ` ${fill(u.holdersUnavailable, { n: formatCount(missing, locale) })}` : ` ${missing} with holders not available.`) : '';
+  const zero = u ? (active === 'stellar' || active === 'all' ? u.stellarZero : '') : zeroNote;
+  const ethLine = u ? (active === 'all' ? u.ethSupplySeparate : '') : ethNote;
+  const vaultNote = u ? u.notVaultCheck : 'Not a vault check.';
+  const search = u ? u.searchTokens : 'Search tokens';
+  return `${ledgerTabs(active)}<label class="ledger-search">${esc(search)} <input id="ledger-search" type="search" autocomplete="off"></label><p class="muted" id="ledger-totals">${esc(countLine)}${metalLine ? `: ${metalLine}` : ''}.${missingLine}${zero}${ethLine} ${esc(vaultNote)}</p><div id="ledger-view" data-ledger="${active}">${inner}</div><script>${LEDGER_JS}</script>`;
 }
-function legendRow(): string {
-  return `<ul class="legend-row">
+function legendRow(locale: Locale = 'en'): string {
+  if (locale === 'en') return `<ul class="legend-row">
 <li><i class="swatch tone-measured" aria-hidden="true"></i> Measured <span>a reading, not a safety rating</span></li>
 <li><i class="swatch tone-feature" aria-hidden="true"></i> Feature <span>an issuer power</span></li>
 <li><i class="swatch tone-gap" aria-hidden="true"></i> Gap <span>not confirmed, or not measurable</span></li>
 <li><i class="swatch tone-critical" aria-hidden="true"></i> Critical <span>an active problem, always on the card</span></li>
 </ul>`;
+  const u = ui(locale);
+  return `<ul class="legend-row">
+<li><i class="swatch tone-measured" aria-hidden="true"></i> ${esc(u.legendMeasured)} <span>${esc(u.legendMeasuredNote)}</span></li>
+<li><i class="swatch tone-feature" aria-hidden="true"></i> ${esc(u.legendFeature)} <span>${esc(u.legendFeatureNote)}</span></li>
+<li><i class="swatch tone-gap" aria-hidden="true"></i> ${esc(u.legendGap)} <span>${esc(u.legendGapNote)}</span></li>
+<li><i class="swatch tone-critical" aria-hidden="true"></i> ${esc(u.legendCritical)} <span>${esc(u.legendCriticalNote)}</span></li>
+</ul>`;
 }
-function labelsFold(which: LedgerTab): string {
+function labelsFold(which: LedgerTab, locale: Locale = 'en'): string {
+  if (locale !== 'en') {
+    const u = ui(locale);
+    const gate = '$' + n0(LOW_LIQ_USD);
+    const extra = which === 'xrpl' ? '' : which === 'all' ? `<p>${esc(u.labelEthBoundary)}</p>` : `<p>${esc(u.labelChainBoundary)}</p>`;
+    return `<details class="fold"><summary>${esc(u.labelsSummary)}</summary><div class="fold-body">
+<p>${esc(fill(u.labelMeasured, { gate, warn: PEG_WARN_PCT }))}</p>
+<p>${esc(u.labelFeature)}</p>
+<p>${esc(u.labelGap)}</p>
+<p>${esc(fill(u.labelCaution, { warn: PEG_WARN_PCT }))}</p>
+<p>${esc(u.labelNominal)}</p>
+${extra}</div></details>`;
+  }
   const extra = which === 'xrpl' ? '' : which === 'all'
     ? `<p>On Solana and Stellar, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available on this ledger. On Ethereum, AMM and DEX liquidity, peg vs spot, holders, trust lines, and 7-day volume are Not measured. That is the ledger boundary. It is not a failed check and it is not zero.</p>`
     : `<p>On Solana and Stellar, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available on this ledger. That is the ledger boundary. It is not a failed check.</p>`;
@@ -635,8 +682,8 @@ function labelsFold(which: LedgerTab): string {
 <p>RLUSD and USDV are valued at a nominal $1. That is the issuer-stated peg, not a reserve check. USDV is not graded as a commodity.</p>
 ${extra}</div></details>`;
 }
-function activitySection(which: LedgerTab): string {
-  if (which === 'xrpl') return marketActivityHtml();
+function activitySection(which: LedgerTab, locale: Locale = 'en'): string {
+  if (which === 'xrpl') return marketActivityHtml(locale);
   if (which === 'solana' || which === 'stellar') {
     return `<section class="activity" aria-label="Market activity">${chainVolumeBlock(which, 'h2')}</section>`;
   }
@@ -657,7 +704,10 @@ function ledgerNewsSection(which: Exclude<LedgerTab, 'xrpl'>): string {
     : '<li>No items for this ledger yet.</li>';
   return `<section class="news-latest" aria-label="Latest news"><h2>Latest news</h2><ul>${rows}</ul><p><a href="${more}">${moreLabel}</a></p></section>`;
 }
-function todayLine(which: LedgerTab): string {
+function todayLine(which: LedgerTab, locale: Locale = 'en'): string {
+  if (locale !== 'en' && which === 'xrpl') {
+    return `<p class="muted">${esc(fill(ui(locale).todayLine, { classes: trackedClassList() }))} JSON: <a href="/api/tokens">/api/tokens</a> (<code>status</code> and <code>checks</code> unchanged; <code>presentation</code> is model ${PRESENTATION_MODEL}).</p>`;
+  }
   if (which === 'xrpl') return `<p class="muted">Today: ${esc(trackedClassList())}. Other classes are explained under Commodities until a public issuer can be confirmed. JSON: <a href="/api/tokens">/api/tokens</a> (<code>status</code> and <code>checks</code> unchanged; <code>presentation</code> is model ${PRESENTATION_MODEL}).</p>`;
   const href = which === 'all' ? '/api/tokens?ledger=all' : `/api/tokens?ledger=${which}`;
   const today = which === 'all' ? `XRPL ${trackedClassList()}; Solana, Stellar, and Ethereum gold` : 'gold';
@@ -793,17 +843,25 @@ const METAL_NAME: Record<string, string> = Object.fromEntries(Object.entries(COM
 /** Commodity classes that have at least one tracked token, in COMMODITY_META order. */
 const trackedClasses = () => Object.keys(COMMODITY_META).filter(c => TOKENS.some(t => t.metal === c));
 const trackedClassList = () => { const n = trackedClasses().map(c => commodityMeta(c).name); return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n.join(''); };
-function classStrip(which: LedgerTab = 'xrpl'): string {
+function classStrip(which: LedgerTab = 'xrpl', locale: Locale = 'en'): string {
+  const label = locale === 'en' ? 'Commodities' : ui(locale).commodities;
   if (which === 'solana' || which === 'stellar') {
-    return `<nav class="commodities" aria-label="Commodities"><a href="/gold">Gold</a></nav>`;
+    const gold = locale === 'en' ? 'Gold' : ui(locale).gold;
+    return `<nav class="commodities" aria-label="${esc(label)}"><a href="/gold">${esc(gold)}</a></nav>`;
   }
-  const links = CLASS_PAGES.filter(p => classTokens(p).length).map(p => `<a href="${classHref(p.slug)}">${esc(p.h1.replace(/^Tokenized /, '').replace(/ on the XRP Ledger$/, ''))}</a>`).join('') + '<a href="/commodities">All classes</a>';
-  return `<nav class="commodities" aria-label="Commodities">${links}</nav>`;
+  const links = CLASS_PAGES.filter(p => classTokens(p).length).map(p => {
+    const short = p.h1.replace(/^Tokenized /, '').replace(/ on the XRP Ledger$/, '');
+    const name = locale !== 'en' && short === 'Gold' ? ui(locale).gold : short;
+    return `<a href="${classHref(p.slug)}">${esc(name)}</a>`;
+  }).join('') + `<a href="/commodities">${esc(locale === 'en' ? 'All classes' : ui(locale).allClasses)}</a>`;
+  return `<nav class="commodities" aria-label="${esc(label)}">${links}</nav>`;
 }
 function readingDay(): string { return (snap?.updatedAt ?? new Date().toISOString()).slice(0, 10); }
-function citeLine(path: string, iso?: string): string {
+function citeLine(path: string, iso?: string, locale: Locale = 'en'): string {
   const day = (iso || new Date().toISOString()).slice(0, 10);
-  return `<p class="cite">Cite as: ReserveWatch, ${esc(day)}, ${esc(SITE_URL + path)}</p>`;
+  const word = locale === 'en' ? 'Cite as' : ui(locale).citeAs;
+  const shown = locale === 'en' ? day : formatWhen(day.length === 10 ? `${day}T00:00:00Z` : day, locale).replace(/ UTC$/, '');
+  return `<p class="cite">${esc(word)}: ReserveWatch, ${esc(locale === 'en' ? day : shown)}, ${esc(SITE_URL + path)}</p>`;
 }
 function stateRows(): StateToken[] {
   return (snap?.tokens ?? []).map(t => ({
@@ -841,11 +899,13 @@ function newsArticleLd(item: NewsItem) {
 function newsListLd(urls: string[]) {
   return { '@context': 'https://schema.org', '@type': 'CollectionPage', mainEntity: { '@type': 'ItemList', itemListElement: urls.map((url, i) => ({ '@type': 'ListItem', position: i + 1, url })) } };
 }
-function latestNewsHtml(): string {
+function latestNewsHtml(locale: Locale = 'en'): string {
   const items = latestNews(loadNews(), 3);
   if (!items.length) return '';
   const rows = items.map(item => `<li><a href="${esc(newsItemPath(item))}">${esc(item.headline)}</a><span class="meta">${esc(item.date)} · ${esc(item.source.name)}</span></li>`).join('');
-  return `<section class="news-latest" aria-label="Latest news"><h2>Latest news</h2><ul>${rows}</ul><p><a href="/news">All news</a></p></section>`;
+  const heading = locale === 'en' ? 'Latest news' : ui(locale).latestNews;
+  const more = locale === 'en' ? 'All news' : ui(locale).allNews;
+  return `<section class="news-latest" aria-label="${esc(heading)}"><h2>${esc(heading)}</h2><ul>${rows}</ul><p><a href="/news">${esc(more)}</a></p></section>`;
 }
 function newsSignupHtml(): string {
   const action = process.env.NEWSLETTER_FORM_ACTION?.trim();
@@ -2652,7 +2712,7 @@ function attestationsPage(locale: Locale, asOf: string): string {
   const faqs = attestationsFaqs(asOf);
   const copy = msg(locale);
   const path = locale === 'en' ? '/attestations' : localizedPath(locale, '/attestations');
-  const table = attestationsOverviewHtml(views);
+  const table = attestationsOverviewHtml(views, locale);
   const latest = correctionsNewestFirst().slice(0, 3);
   const intro = locale === 'en'
     ? `<p class="cite-summary">For each tracked commodity token, ReserveWatch lists the issuer's latest published report: the reserve date, the date the firm signed, the engagement type in the report's own words, the firm, and the source PDF with its SHA-256. ${esc(ATTESTATION_DISCLAIMER)}</p>
@@ -2684,9 +2744,9 @@ function attestationsPage(locale: Locale, asOf: string): string {
     body: `<div class="legal legal-wide"><h1>${esc(copy.h1Attestations)}</h1>
 ${intro}
 ${table}
-${locale === 'en' ? method : `<p><a href="${CORRECTIONS_PATH}">Corrections log</a></p>`}
+${locale === 'en' ? method : `<p>${esc(ui(locale).datesComputed)}</p><p><a href="${CORRECTIONS_PATH}">${esc(ui(locale).correctionsLog)}</a></p>`}
 ${links}
-${faqBlockHtml(faqs, copy.shortAnswers)}
+${locale === 'en' ? faqBlockHtml(faqs, copy.shortAnswers) : ''}
 ${locale === 'en' ? `<p class="meter-cap">${esc(PUBLIC_RECORD_DISCLAIMER)}</p>` : disclaimersHtml(locale)}
 ${citeLine('/attestations', asOf)}</div>`,
   });
@@ -2697,7 +2757,8 @@ function comparePage(locale: Locale, asOf: string): string {
   const path = locale === 'en' ? COMPARE_PATH : localizedPath(locale, COMPARE_PATH);
   const model = comparePageModel(asOf);
   const checkedDate = ATTESTATION_CHECKED;
-  const intro = locale === 'en' ? compareArticleHtml(asOf).replace(faqBlockHtml(compareFaqs(asOf)), '') : compareLocaleIntro(locale, asOf, checkedDate) + compareTableHtml(asOf) + localeSectionNav(locale) + faqBlockHtml(compareFaqs(asOf), copy.shortAnswers) + disclaimersHtml(locale);
+  const compareLabels = locale === 'en' ? undefined : (() => { const u = ui(locale); return { field: u.thField, issuer: u.thIssuer, cadence: u.thCadence, reserve: u.thReserveDate, report: u.thReportDate, firm: u.thFirm, engagement: u.thEngagement, freshness: u.thFreshness, por: u.thLivePor, bars: u.thBars, chains: u.thChains, coverage: u.thCoverage, next: u.thNextReport, sha: u.thSha, lookup: u.lookup, reportLink: u.reportPage }; })();
+  const intro = locale === 'en' ? compareArticleHtml(asOf).replace(faqBlockHtml(compareFaqs(asOf)), '') : compareLocaleIntro(locale, asOf, checkedDate) + compareTableHtml(asOf, compareLabels) + localeSectionNav(locale) + disclaimersHtml(locale);
   if (locale === 'en') {
     return page({
       title: model.title, description: model.description, path, ogType: 'article', locale: 'en',
@@ -2720,7 +2781,8 @@ function comparePage(locale: Locale, asOf: string): string {
 function learnAttestationPage(locale: Locale, asOf: string): string {
   const copy = msg(locale);
   const path = locale === 'en' ? LEARN_ATTESTATION_PATH : localizedPath(locale, LEARN_ATTESTATION_PATH);
-  const table = registryTableHtml(asOf);
+  const tableHeads = locale === 'en' ? undefined : (() => { const u = ui(locale); return [u.thToken, u.thLedger, u.thIssuer, u.thReserveDate, u.thReportSigned, u.thFirm, u.thEngagement, u.thCadenceDays, u.thFreshness, u.thLivePor, u.thCoverage, u.thSha, u.thSource]; })();
+  const table = registryTableHtml(asOf, undefined, tableHeads);
   if (locale === 'en') {
     return page({
       title: copy.titleLearn, description: copy.descriptionLearn, path, ogType: 'article', locale: 'en',
@@ -2737,7 +2799,6 @@ function learnAttestationPage(locale: Locale, asOf: string): string {
 ${localeSectionNav(locale)}
 ${learnLocaleProse(locale, asOf)}
 ${table}
-${faqBlockHtml(learnAttestationFaqs(asOf), copy.shortAnswers)}
 ${disclaimersHtml(locale)}
 ${citeLine(LEARN_ATTESTATION_PATH, asOf)}</div>`,
   });
@@ -2750,7 +2811,7 @@ function localeHomePage(locale: Locale): string {
   if (snap) {
     const summary = summarizeState(stateRows(), snap.updatedAt, snap.marketActivity);
     const phrases = volumeDepthPhrases(locale, summary.volumeUsd, summary.depthUsd);
-    answer = `<p class="answer">${esc(translatedStateAnswer(locale, { asOf: summary.asOf, tokens: summary.tokens, issuers: summary.issuers, volume: phrases.volume, depth: phrases.depth, critical: summary.critical, warn: summary.warn, ok: summary.ok }))}</p>${citeLine('/', snap.updatedAt)}`;
+    answer = `<p class="answer">${esc(translatedStateAnswer(locale, { asOf: summary.asOf, tokens: summary.tokens, issuers: summary.issuers, volume: phrases.volume, depth: phrases.depth, critical: summary.critical, warn: summary.warn, ok: summary.ok }))}</p>${citeLine('/', snap.updatedAt, locale)}`;
   }
   return page({
     title: copy.titleHome, description: copy.descriptionHome, path, locale, refresh: true,
@@ -2758,19 +2819,19 @@ function localeHomePage(locale: Locale): string {
     jsonLd: [orgLd(CONTACT_EMAIL), websiteLd(), datasetLd(snap?.updatedAt)],
     body: `<div class="mast"><h1>${esc(copy.h1Home)}</h1>
 <p class="lede">${esc(copy.ledeHome)}</p>
-${ledgerSwitch('xrpl', ledgerBoard('xrpl'))}
+${ledgerSwitch('xrpl', ledgerBoard('xrpl', locale), locale)}
 ${answer}
 <p class="muted">${esc(copy.boardNote)}</p>
 ${localeSectionNav(locale)}
-${header()}
-${legendRow()}
-${labelsFold('xrpl')}</div>
-${classStrip('xrpl')}
-${activitySection('xrpl')}
-${latestNewsHtml()}
-${todayLine('xrpl')}
+${header(locale)}
+${legendRow(locale)}
+${labelsFold('xrpl', locale)}</div>
+${classStrip('xrpl', locale)}
+${activitySection('xrpl', locale)}
+${latestNewsHtml(locale)}
+${todayLine('xrpl', locale)}
 ${bottomLedgerTables('xrpl')}
-${vaultsChrome() ? homeTile(vaultsSnap) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR)) : ''}`,
+${vaultsChrome() ? homeTile(vaultsSnap, locale) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR), locale) : ''}`,
   });
 }
 

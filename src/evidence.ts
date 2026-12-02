@@ -2,6 +2,8 @@
 // Labels stay Enabled / Not enabled / Not read / Not available. No grades and no seals.
 
 import { ATTESTATION_DISCLAIMER, presentAttestation, type FreshnessView } from './content/attestations.js';
+import type { Locale } from './i18n/locales.js';
+import { freshnessText, ui } from './i18n/ui.js';
 import { TOKENS } from './config/tokens.js';
 import type { ChainReading } from './ledgers/read.js';
 import { CHAIN_TOKENS, type ChainToken } from './ledgers/registry.js';
@@ -36,25 +38,36 @@ function explorerHtml(links: ExplorerLink[]): string {
   return `External explorer: ${anchors}`;
 }
 
-export function attestationPhrase(view: FreshnessView): string {
+export function attestationPhrase(view: FreshnessView, locale: Locale = 'en'): string {
+  if (locale !== 'en') {
+    const u = ui(locale);
+    return view.reserveDate ? u.yesDated : u.noneFound;
+  }
   if (!view.reserveDate) return 'None found';
   return 'Yes (dated)';
 }
 
-export function porPhrase(view: FreshnessView): string {
-  if (!view.livePorFeed) return 'No';
+export function porPhrase(view: FreshnessView, locale: Locale = 'en'): string {
+  if (!view.livePorFeed) return locale === 'en' ? 'No' : ui(locale).no;
   const name = view.livePorName ? ` ${view.livePorName}` : '';
-  return `Yes${name}`;
+  return `${locale === 'en' ? 'Yes' : ui(locale).yes}${name}`;
 }
 
-export function triState(value: boolean | null | undefined): string {
+export function triState(value: boolean | null | undefined, locale: Locale = 'en'): string {
+  if (locale !== 'en') {
+    const u = ui(locale);
+    if (value === true) return u.enabled;
+    if (value === false) return u.notEnabled;
+    return u.notRead;
+  }
   if (value === true) return 'Enabled';
   if (value === false) return 'Not enabled';
   return 'Not read this run';
 }
 
-export function lockingLine(value: boolean | null | undefined): string {
-  return `<p class="meter-cap">Trust line locking (XLS-85): ${esc(triState(value))}</p>`;
+export function lockingLine(value: boolean | null | undefined, locale: Locale = 'en'): string {
+  const label = locale === 'en' ? 'Trust line locking (XLS-85)' : ui(locale).trustLineLocking;
+  return `<p class="meter-cap">${esc(label)}: ${esc(triState(value, locale))}</p>`;
 }
 
 const shortHash = (hash: string) => `${hash.slice(0, 12)}…`;
@@ -97,12 +110,15 @@ ${attestationFactsHtml(view)}
 <p class="meter-cap">${esc(ATTESTATION_DISCLAIMER)} <a href="/attestations#method">How these dates are computed</a></p></section>`;
 }
 
-export function cardEvidenceHtml(tokenId: string, asOf?: string): string {
+export function cardEvidenceHtml(tokenId: string, asOf?: string, locale: Locale = 'en'): string {
   const view = presentAttestation(tokenId, asOf);
   const report = view.sourcePdfUrl ?? view.reportPageUrl;
-  const link = report ? `<a href="${esc(report)}" target="_blank" rel="noopener">Issuer report</a>` : '';
+  const linkWord = locale === 'en' ? 'Issuer report' : ui(locale).reportPage;
+  const link = report ? `<a href="${esc(report)}" target="_blank" rel="noopener">${esc(linkWord)}</a>` : '';
   const date = view.reserveDate ? esc(view.reserveDate) : '';
-  return `<p class="flag-row"><span class="pill">${esc(view.label)}</span> ${date} ${link} <span class="pill">Public attestation: ${esc(attestationPhrase(view))}</span> <span class="pill">Live PoR: ${esc(porPhrase(view))}</span></p>
+  const att = locale === 'en' ? 'Public attestation' : ui(locale).publicAttestation;
+  const por = locale === 'en' ? 'Live PoR' : ui(locale).livePor;
+  return `<p class="flag-row"><span class="pill">${esc(freshnessText(view.label, locale))}</span> ${date} ${link} <span class="pill">${esc(att)}: ${esc(attestationPhrase(view, locale))}</span> <span class="pill">${esc(por)}: ${esc(porPhrase(view, locale))}</span></p>
 <p class="meter-cap">${esc(ATTESTATION_DISCLAIMER)}</p>`;
 }
 
@@ -187,7 +203,7 @@ function tokenLabel(id: string): { name: string; ledger: string } {
 }
 
 /** Comparison table for /attestations. One row per tracked token. Dates and firms are separate columns. */
-export function attestationsOverviewHtml(views: FreshnessView[]): string {
+export function attestationsOverviewHtml(views: FreshnessView[], locale: Locale = 'en'): string {
   const rows = views.map(view => {
     const meta = tokenLabel(view.tokenId);
     const src = view.sourcePdfUrl
@@ -197,10 +213,15 @@ export function attestationsOverviewHtml(views: FreshnessView[]): string {
     const next = view.nextReportExpectedBy ?? '—';
     const cover = view.coverage.status === 'MEASURED' && view.coverage.reportCoversPct != null
       ? `${view.coverage.reportCoversPct.toFixed(2)}%<div class="muted">${esc(fmtTokens(view.coverage.reportTokens))} in report · ${esc(fmtTokens(view.coverage.supplyToday))} on-chain ${esc((view.coverage.supplyAsOf ?? '').slice(0, 10))}</div>`
-      : 'Not measured';
-    return `<tr><td><a href="/token/${esc(view.tokenId)}">${esc(meta.name)}</a></td><td>${esc(meta.ledger)}</td><td>${esc(view.issuer)}</td><td>${esc(view.reserveDate ?? '—')}</td><td>${esc(view.reportSignedDate ?? '—')}</td><td>${esc(view.engagementType ?? '—')}</td><td>${esc(view.independentFirm ?? '—')}</td><td>${cadence}</td><td>${esc(next)}</td><td>${esc(view.label)}</td><td>${cover}</td><td>${view.livePorFeed ? 'Yes' : 'No'}</td><td>${src}</td></tr>`;
+      : (locale === 'en' ? 'Not measured' : ui(locale).notMeasured);
+    const yesNo = view.livePorFeed ? (locale === 'en' ? 'Yes' : ui(locale).yes) : (locale === 'en' ? 'No' : ui(locale).no);
+    return `<tr><td><a href="/token/${esc(view.tokenId)}">${esc(meta.name)}</a></td><td>${esc(meta.ledger)}</td><td>${esc(view.issuer)}</td><td>${esc(view.reserveDate ?? '—')}</td><td>${esc(view.reportSignedDate ?? '—')}</td><td>${esc(view.engagementType ?? '—')}</td><td>${esc(view.independentFirm ?? '—')}</td><td>${cadence}</td><td>${esc(next)}</td><td>${esc(freshnessText(view.label, locale))}</td><td>${cover}</td><td>${esc(yesNo)}</td><td>${src}</td></tr>`;
   }).join('');
-  return `<div class="table-wrap"><table><tr><th>Token</th><th>Ledger</th><th>Issuer</th><th>Reserve date (as of)</th><th>Report signed</th><th>Engagement, as stated</th><th>Independent firm</th><th>Stated cadence, days</th><th>Next report expected by</th><th>Status</th><th>Report covers today's supply (this network)</th><th>Live PoR feed</th><th>Source PDF and SHA-256</th></tr>${rows}</table></div>`;
+  const h = locale === 'en' ? null : ui(locale);
+  const heads = h
+    ? [h.thToken, h.thLedger, h.thIssuer, h.thReserveDate, h.thReportSigned, h.thEngagement, h.thFirm, h.thCadenceDays, h.thNextReport, h.thStatus, h.thCoverage, h.thLivePor, h.thSource]
+    : ['Token', 'Ledger', 'Issuer', 'Reserve date (as of)', 'Report signed', 'Engagement, as stated', 'Independent firm', 'Stated cadence, days', 'Next report expected by', 'Status', "Report covers today's supply (this network)", 'Live PoR feed', 'Source PDF and SHA-256'];
+  return `<div class="table-wrap"><table><tr>${heads.map(label => `<th>${esc(label)}</th>`).join('')}</tr>${rows}</table></div>`;
 }
 
 function fmtTokens(n: number | null | undefined): string {

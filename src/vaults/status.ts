@@ -1,6 +1,8 @@
 // Public, indexable /vaults pre-launch status page. Served only while VAULTS_NETWORK is unset.
 // When VAULTS_NETWORK=mainnet, the live vault section replaces this page.
 import { etTime, NOT_ADVICE, VAULTS_CSS, VAULTS_PATH, type Rendered } from './pages.js';
+import type { Locale } from '../i18n/locales.js';
+import { ui } from '../i18n/ui.js';
 import { AMENDMENT_MAJORITY_DAYS, type AmendmentReading, type MainnetAmendment } from './amendments.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -84,10 +86,15 @@ ${rows}
 }
 
 /** Compact homepage tile pointing at the pre-launch status page. */
-export function statusHomeTile(reading: AmendmentReading): string {
+export function statusHomeTile(reading: AmendmentReading, locale: Locale = 'en'): string {
   const sav = reading.amendments.find(a => a.name === 'SingleAssetVault');
   const lp = reading.amendments.find(a => a.name === 'LendingProtocol');
   const savWhen = sav?.enabled ? 'SingleAssetVault is enabled.' : sav?.earliestActivationAt ? `SingleAssetVault: no earlier than ${etTime(sav.earliestActivationAt)} if the majority holds.` : 'SingleAssetVault: earliest activation not measured.';
   const lpWhen = lp?.enabled ? 'LendingProtocol is enabled.' : lp?.earliestActivationAt ? `LendingProtocol: no earlier than ${etTime(lp.earliestActivationAt)} if the majority holds.` : '';
+  if (locale !== 'en') {
+    const u = ui(locale);
+    const inactive = sav?.enabled ? savWhen : u.vaultInactive;
+    return `<section class="card vtile" style="margin-top:24px"><h2 class="vtile-h" style="font-size:1.25rem;margin:0 0 4px"><a href="${VAULTS_PATH}" style="text-decoration:none">${esc(u.vaultTitle)}: XRPL</a></h2><p class="muted" style="margin:0">${esc(inactive)}. ${esc(savWhen)}${lpWhen ? ` ${esc(lpWhen)}` : ''} ${esc(u.notAdvice)}</p></section>`;
+  }
   return `<section class="card vtile" style="margin-top:24px"><h2 class="vtile-h" style="font-size:1.25rem;margin:0 0 4px"><a href="${VAULTS_PATH}" style="text-decoration:none">Vault reserves: XRPL lending vaults</a></h2><p class="muted" style="margin:0">Not yet active on mainnet. ${esc(savWhen)}${lpWhen ? ` ${esc(lpWhen)}` : ''} ${esc(NOT_ADVICE)}</p></section>`;
 }
