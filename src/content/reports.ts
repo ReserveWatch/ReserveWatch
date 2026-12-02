@@ -157,6 +157,7 @@ ${report.notes.map(note => `<p>${esc(note)}</p>`).join('')}
 ${supplyTablesHtml(report)}
 ${freshnessTableHtml(report)}
 <p>Download: <a href="${esc(reportPath(report.id) + '.csv')}">CSV</a> · <a href="${esc(reportPath(report.id) + '.json')}">JSON</a>. Both files use the site <a href="/license#reuse-note">reuse note</a>, not a Creative Commons licence.</p>
+${report.id === '2026-11' ? '<p>Dataset: State of tokenized commodity reserves, November 2026. Zenodo. <a href="https://doi.org/10.5281/zenodo.24724230">doi:10.5281/zenodo.24724230</a> (CC BY 4.0)</p>' : ''}
 <p>See also: <a href="/attestations">Attestation freshness</a> · <a href="/compare/paxg-vs-xaut">PAXG vs XAUT</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a>.</p>
 <p class="meter-cap">${esc(PUBLIC_RECORD_DISCLAIMER)}</p>`;
 }
@@ -201,6 +202,10 @@ export function reportPageModel(report: MonthlyReport) {
           { '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: SITE_URL + path + '.csv' },
           { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: SITE_URL + path + '.json' },
         ],
+        ...(report.id === '2026-11' ? {
+          sameAs: 'https://doi.org/10.5281/zenodo.24724230',
+          citation: 'State of tokenized commodity reserves, November 2026. Zenodo. https://doi.org/10.5281/zenodo.24724230',
+        } : {}),
       },
     ],
     h1: `State of tokenized commodity reserves, ${report.periodLabel}`,

@@ -175,7 +175,7 @@ function volumeSection(xrpl: IndustryActivity | null, solana: LedgerMarketActivi
   // Three ledger figures, printed separately. Do not add usdTotal values.
   return `## 7-day volume by ledger
 
-XRPL, Solana, and Stellar are reported separately. These figures are not added together. There is no combined cross-chain total.
+XRPL, Solana, Stellar, and Ethereum are reported separately. Supplies are listed per ledger and are not added together. There is no combined cross-chain total.
 
 ### XRP Ledger
 ${ledgerVolumeLine(xrpl ? { measured: xrpl.usdTotal != null, usdTotal: xrpl.usdTotal, label: xrpl.usdTotal === 0 ? 'Measured zero' : '', tokensUnknown: xrpl.tokensUnknown } : null)}
@@ -355,7 +355,7 @@ The JSON API is free to cite. Attribute "${SITE_NAME}" and link the URL. Do not 
 ${listed.join('\n')}${pending}
 - GET ${abs('/api/tokens?ledger=solana')} — Solana readings
 - GET ${abs('/api/tokens?ledger=stellar')} — Stellar readings, including claimableBalances
-- GET ${abs('/api/tokens?ledger=all')} — XRPL, Solana, and Stellar, each with its own marketActivity
+- GET ${abs('/api/tokens?ledger=all')} — XRPL, Solana, Stellar, and Ethereum, each with its own marketActivity. Supplies are never added together.
 - GET ${abs('/api/tokens?ledger=ethereum')} — Ethereum PAXG and XAUT readings, each with its issuer report facts
 - GET ${abs('/api/corrections')} — dated corrections log
 - GET ${abs('/openapi.json')} — OpenAPI 3.1 document
@@ -390,7 +390,7 @@ export function llmsFullTxt(input: LlmsFullInput): string {
     `- XRPL: ${abs('/')}. Trust lines, issuer account flags, AMM pools, and the legacy worst-check overall.`,
     `- Solana: ${abs('/ledger/solana')}. Mint supply and mint or freeze authority when the public endpoint returns them.`,
     `- Stellar: ${abs('/ledger/stellar')}. Classic assets and SEP-41 contracts. Claimable balances are Stellar only.`,
-    `- All three, still listed separately: ${abs('/ledger/all')}.`,
+    `- All four, still listed separately: ${abs('/ledger/all')}. Supplies are never added across ledgers.`,
     `- Ethereum: ${abs('/ledger/ethereum')}. PAXG and XAUT totalSupply and contract-readable issuer controls, listed on their own.`,
     '',
     'A reading on one ledger does not change the others. Supplies and 7-day volumes are not summed across ledgers.',

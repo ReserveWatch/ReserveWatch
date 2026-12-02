@@ -44,7 +44,7 @@ const DISCLAIMER_EN = 'Public XRPL, Solana, Stellar and Ethereum readings, plus 
 export const MESSAGES: Record<Locale, TopMessages> = {
   en: {
     titleHome: 'ReserveWatch · Tokenized commodity reserve health',
-    descriptionHome: 'On-chain reserve health for tokenized assets on XRPL, Solana, and Stellar. Not a vault check or a buy or sell rating.',
+    descriptionHome: 'Commodity supplies on XRPL, Solana, Stellar, and Ethereum, listed per ledger and never added together. Not a vault check.',
     h1Home: 'On-chain reserve health for tokenized assets',
     ledeHome: 'Public readings for tokenized assets. XRPL is the default view. Solana, Stellar, and Ethereum are the other tabs. Supplies are not added across ledgers. Not a buy or sell list.',
     boardNote: 'The token board below uses the same live readings as the English page.',
@@ -77,7 +77,7 @@ export const MESSAGES: Record<Locale, TopMessages> = {
   },
   es: {
     titleHome: 'ReserveWatch · Reserva de materias primas tokenizadas',
-    descriptionHome: 'Salud de reservas en cadena de activos tokenizados en XRPL, Solana y Stellar. No es una inspección de bóveda ni una recomendación de compra o venta.',
+    descriptionHome: 'Suministros en XRPL, Solana, Stellar y Ethereum, por libro y nunca sumados entre libros. No es una inspección de bóveda.',
     h1Home: 'Salud de reservas en cadena para activos tokenizados',
     ledeHome: 'Lecturas públicas de activos tokenizados. XRPL es la vista predeterminada. Solana, Stellar y Ethereum son las otras pestañas. Los suministros no se suman entre libros. No es una lista de compra o venta.',
     boardNote: 'El tablero de tokens usa las mismas lecturas en vivo que la página en inglés. Los nombres, fechas y cifras no están congelados en la traducción.',
@@ -110,7 +110,7 @@ export const MESSAGES: Record<Locale, TopMessages> = {
   },
   ja: {
     titleHome: 'ReserveWatch · トークン化コモディティの準備金',
-    descriptionHome: 'XRPL、Solana、Stellar上のトークン化資産のオンチェーン準備金の状況。保管庫の検査でも、売買の評価でもありません。',
+    descriptionHome: 'XRPL、Solana、Stellar、Ethereumの供給は台帳ごとに示し、台帳をまたいで足しません。保管庫の検査ではありません。',
     h1Home: 'トークン化資産のオンチェーン準備金の状況',
     ledeHome: 'トークン化資産の公開読取りです。既定の表示はXRPLです。Solana、Stellar、Ethereumは他のタブです。供給は台帳をまたいで足しません。売買リストではありません。',
     boardNote: '下のトークン掲示板は英語ページと同じライブ読取りです。名称・日付・数値は翻訳文に固定していません。',
@@ -143,7 +143,7 @@ export const MESSAGES: Record<Locale, TopMessages> = {
   },
   ko: {
     titleHome: 'ReserveWatch · 토큰화 원자재 준비금 현황',
-    descriptionHome: 'XRPL, Solana, Stellar 위 토큰화 자산의 온체인 준비금 현황입니다. 금고 검사도, 매수·매도 평가도 아닙니다.',
+    descriptionHome: 'XRPL, Solana, Stellar, Ethereum 공급은 원장별로 표시하며 원장을 가로질러 더하지 않습니다. 금고 검사가 아닙니다.',
     h1Home: '토큰화 자산의 온체인 준비금 현황',
     ledeHome: '토큰화 자산의 공개 판독입니다. 기본 보기는 XRPL입니다. Solana, Stellar, Ethereum은 다른 탭입니다. 공급은 원장끼리 더하지 않습니다. 매수·매도 목록이 아닙니다.',
     boardNote: '아래 토큰 보드는 영어 페이지와 같은 실시간 판독을 사용합니다. 이름, 날짜, 수치는 번역문에 고정되어 있지 않습니다.',

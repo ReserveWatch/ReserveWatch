@@ -286,7 +286,7 @@ export async function handleMcpMessage(message: JsonRpc, ctx: McpContext): Promi
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'ReserveWatch', version: '1.0.0' },
-        instructions: `Read-only public ledger readings: commodity tokens on XRPL, Solana and Stellar, and XRPL lending Vault reserves. No keys, no writes, no signing. Cite results with the canonicalUrl each tool returns. ${PUBLIC_RECORD_DISCLAIMER}`,
+        instructions: `Read-only public ledger readings: commodity tokens on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together. XRPL lending Vault reserves are included when that section is on. No keys, no writes, no signing. Cite results with the canonicalUrl each tool returns. ${PUBLIC_RECORD_DISCLAIMER}`,
       }),
     };
   }

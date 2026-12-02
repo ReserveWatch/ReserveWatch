@@ -15,7 +15,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol
 
 MVP — gold focus.
 
-Reads public ledger data for tokenized metals, diamonds, energy and other real-world assets on XRPL, Solana and Stellar.
+Reads public ledger data for tokenized metals, diamonds, energy and other real-world assets on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together.
 Public ledger data only (xrpl.js over public WebSockets for XRPL). No wallet, no seeds, no private keys — ever.
 
 ## Run
