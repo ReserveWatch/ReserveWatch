@@ -36,7 +36,7 @@ export const LEARN_ATTESTATION_DESCRIPTION =
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-export function registryTableHtml(asOf: string, views = presentAttestations(asOf)): string {
+export function registryTableHtml(asOf: string, views = presentAttestations(asOf), heads?: string[]): string {
   const rows = views.map((view: FreshnessView) => {
     const meta = tokenMeta(view.tokenId);
     const report = view.officialReportUrl
@@ -59,7 +59,7 @@ export function registryTableHtml(asOf: string, views = presentAttestations(asOf
 </tr>`;
   }).join('');
   return `<div class="table-wrap"><table>
-<tr><th>Token</th><th>Ledger</th><th>Issuer</th><th>Reserve as-of date</th><th>Report signed date</th><th>Independent firm</th><th>Engagement type</th><th>Cadence days</th><th>Freshness</th><th>Live PoR feed</th><th>Coverage</th><th>PDF SHA-256</th><th>Source</th></tr>
+<tr>${(heads ?? ['Token', 'Ledger', 'Issuer', 'Reserve as-of date', 'Report signed date', 'Independent firm', 'Engagement type', 'Cadence days', 'Freshness', 'Live PoR feed', 'Coverage', 'PDF SHA-256', 'Source']).map(label => `<th>${esc(label)}</th>`).join('')}</tr>
 ${rows}
 </table></div>
 <p class="muted">Table as of ${esc(asOf)}. Registry checked ${esc(views[0]?.checkedDate ?? ATTESTATION_CHECKED)}. ${esc(ATTESTATION_DISCLAIMER)} Coverage is per network and is never added across chains. It is "Not measured" when the report gives no count for that network or the supply was not read.</p>`;
