@@ -258,7 +258,7 @@ const XRPL_LENDING_LOANS: LearnGuide = {
 // ---------- 5. How diamond tokenization works ----------
 const DIAMOND_TOKENIZATION: LearnGuide = {
   slug: 'how-diamond-tokenization-works',
-  title: 'How diamond Commodity tokens work · ReserveWatch',
+  title: 'How diamond commodity tokens work · ReserveWatch',
   h1: 'How diamond tokenization works',
   crumb: 'Diamond tokenization',
   description: 'A diamond commodity token is a ledger claim, not the stone. What the chain can show, and what a grading report cannot. Not advice.',
@@ -348,7 +348,7 @@ const DIAMOND_TOKENIZATION: LearnGuide = {
 // ---------- 6. Commodity token redemption ----------
 const COMMODITY_REDEMPTION: LearnGuide = {
   slug: 'commodity-token-redemption',
-  title: 'How Commodity token redemption works · ReserveWatch',
+  title: 'How commodity token redemption works · ReserveWatch',
   h1: 'How commodity token redemption works',
   crumb: 'Commodity token redemption',
   description: 'Redeeming a commodity token for metal or cash is an issuer process, not a market trade. A promise is not a reserve check. Not advice.',

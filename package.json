@@ -10,7 +10,7 @@
     "check": "tsx src/check.ts",
     "build": "tsc && mkdir -p dist/content/reports && cp src/content/news-seed.json dist/content/news-seed.json && cp src/content/reports/*.json dist/content/reports/",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test test/presentation.test.ts test/face.test.ts test/layout.test.ts test/volume.test.ts test/seo.test.ts test/api-robots.test.ts test/seo-limits.test.ts test/news.test.ts test/ledgers.test.ts test/chain-present.test.ts test/chain-seo.test.ts test/history.test.ts test/wave1-public-record.test.ts test/markets.test.ts test/llms-full.test.ts test/vaults.test.ts test/citability.test.ts test/licence.test.ts test/prelaunch.test.ts test/registry-v2.test.ts test/content-aeo.test.ts test/paid.test.ts test/mcp-stdio.test.ts test/locale-ui.test.ts test/locale-inner.test.ts test/learn-evergreen.test.ts",
+    "test": "tsx --test test/presentation.test.ts test/face.test.ts test/layout.test.ts test/volume.test.ts test/seo.test.ts test/api-robots.test.ts test/seo-limits.test.ts test/news.test.ts test/ledgers.test.ts test/chain-present.test.ts test/chain-seo.test.ts test/history.test.ts test/wave1-public-record.test.ts test/markets.test.ts test/llms-full.test.ts test/vaults.test.ts test/citability.test.ts test/licence.test.ts test/prelaunch.test.ts test/registry-v2.test.ts test/content-aeo.test.ts test/paid.test.ts test/mcp-stdio.test.ts test/locale-ui.test.ts test/locale-inner.test.ts test/locale-titles.test.ts test/learn-evergreen.test.ts",
     "start:prod": "node --env-file-if-exists=.env dist/server.js",
     "ai-citations": "npx tsx scripts/ai-citations/check.ts"
   },
