@@ -182,6 +182,8 @@ test('news pages, the feed, the archive, the homepage, and IndexNow', async () =
     assert.equal((home.html.match(/class="news-latest"[\s\S]*?<\/ul>/)?.[0].match(/<li>/g) ?? []).length, 3);
     assert.match(home.html, /href="\/snapshots">Snapshots<\/a><a href="\/news">News<\/a>/);
     assert.match(home.html, /Weekly snapshots<\/a><a href="\/news">News<\/a>/);
+    assert.equal(home.html.includes('<form'), false);
+    assert.equal(home.html.includes('email_address'), false);
 
     const index = await get('/news');
     assert.equal(index.status, 200);
@@ -299,9 +301,25 @@ test('news pages, the feed, the archive, the homepage, and IndexNow', async () =
     assert.match(signed.html, /method="post" action="https:\/\/example\.test\/subscribe"/);
     assert.match(signed.html, /name="email_address"/);
     assert.match(signed.html, /Get the Friday email/);
-    assert.match(signed.html, /Weekly, free\. Unsubscribe anytime\. We'll ask you to confirm\./);
+    assert.match(signed.html, /confirmation email will be sent/);
+    assert.match(signed.html, /Not investment advice/);
     assert.match((await get('/news/2026-11-20')).html, /Get the Friday email/);
     assert.match((await get('/news/week/2026-W47')).html, /Get the Friday email/);
+    const signedHome = await get('/');
+    assert.match(signedHome.html, /name="email_address"/);
+    assert.match(signedHome.html, /Get the Friday email/);
+    const esHome = await get('/es');
+    assert.match(esHome.html, /name="email_address"/);
+    assert.match(esHome.html, /Recibir el correo del viernes/);
+    assert.match(esHome.html, /correo de confirmación/);
+    assert.match(esHome.html, /No es asesoramiento de inversión/);
+    assert.equal(esHome.html.includes('Get the Friday email'), false);
+    const jaHome = await get('/ja');
+    assert.match(jaHome.html, /金曜のメールを受け取る/);
+    assert.match(jaHome.html, /確認メールを送ります/);
+    const koHome = await get('/ko');
+    assert.match(koHome.html, /금요일 메일 받기/);
+    assert.match(koHome.html, /확인 메일을 보냅니다/);
     assert.equal((await get('/news/archive')).html.includes('Get the Friday email'), false);
     assert.equal((await get('/news/tag/gold')).html.includes('<form'), false);
     assert.equal(signed.html.includes('KIT_API_KEY'), false);

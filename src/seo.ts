@@ -345,8 +345,25 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
       }
     }
   }
-  // Additive: vault reserve pages, only when the caller passes them (mainnet).
-  urls.push(...extra.map(u => ({ loc: abs(u.path), lastmod: u.lastmod, changefreq: u.changefreq, priority: u.priority })));
+  // Additive: vault reserve pages and /developers, only when the caller passes them.
+  // Locale copies are appended after those rows so the English sitemap prefix stays stable.
+  const added = extra.map(u => ({ loc: abs(u.path), lastmod: u.lastmod, changefreq: u.changefreq, priority: u.priority }));
+  for (const row of added) {
+    if (byPath.has(row.loc)) continue;
+    urls.push(row);
+    byPath.set(row.loc, row);
+  }
+  for (const row of added) {
+    const path = row.loc.startsWith(SITE_URL) ? row.loc.slice(SITE_URL.length) || '/' : row.loc;
+    if (path === '/llms.txt' || path === '/llms-full.txt' || !isLocaleInnerPath(path)) continue;
+    for (const loc of ['es', 'ja', 'ko'] as const) {
+      const href = abs(localizedHref(loc, path));
+      if (byPath.has(href)) continue;
+      const copy = { loc: href, lastmod: row.lastmod, changefreq: row.changefreq, priority: row.priority };
+      urls.push(copy);
+      byPath.set(href, copy);
+    }
+  }
   const pathOf = (loc: string) => loc.startsWith(SITE_URL) ? loc.slice(SITE_URL.length) || '/' : loc;
   const xhtmlFor = (loc: string): string => {
     const path = pathOf(loc);

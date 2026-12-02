@@ -291,6 +291,9 @@ export interface Ui {
   unverifiedGoldName: string;
   pillUnverified: string;
   pillUnconfirmed: string;
+  newsEmail: string;
+  newsButton: string;
+  newsHelp: string;
 }
 
 const en: Ui = {
@@ -582,6 +585,9 @@ const en: Ui = {
   unverifiedGoldName: 'Unverified "GOLD" (issuer rMELD…)',
   pillUnverified: 'Unverified listing',
   pillUnconfirmed: 'Issuer link unconfirmed',
+  newsEmail: 'Email',
+  newsButton: 'Get the Friday email',
+  newsHelp: 'Weekly and free. A confirmation email will be sent, and you are subscribed only after you confirm. Unsubscribe anytime. Not investment advice.',
 };
 
 const es: Ui = {
@@ -874,6 +880,9 @@ const es: Ui = {
   unverifiedGoldName: '«GOLD» no verificado (emisor rMELD…)',
   pillUnverified: 'Listado no confirmado',
   pillUnconfirmed: 'Enlace del emisor no confirmado',
+  newsEmail: 'Correo',
+  newsButton: 'Recibir el correo del viernes',
+  newsHelp: 'Semanal y gratis. Enviaremos un correo de confirmación; la suscripción empieza solo cuando lo confirmes. Puedes darte de baja cuando quieras. No es asesoramiento de inversión.',
 };
 
 const ja: Ui = {
@@ -1166,6 +1175,9 @@ const ja: Ui = {
   unverifiedGoldName: '未確認の「GOLD」（発行者 rMELD…）',
   pillUnverified: '未確認の上場',
   pillUnconfirmed: '発行者リンク未確認',
+  newsEmail: 'メール',
+  newsButton: '金曜のメールを受け取る',
+  newsHelp: '毎週、無料です。確認メールを送ります。確認してから登録されます。いつでも解除できます。投資助言ではありません。',
 };
 
 const ko: Ui = {
@@ -1458,6 +1470,9 @@ const ko: Ui = {
   unverifiedGoldName: '확인되지 않은 «GOLD» (발행자 rMELD…)',
   pillUnverified: '확인되지 않은 상장',
   pillUnconfirmed: '발행자 연결 미확인',
+  newsEmail: '이메일',
+  newsButton: '금요일 메일 받기',
+  newsHelp: '매주, 무료입니다. 확인 메일을 보냅니다. 확인한 뒤에만 구독됩니다. 언제든 해지할 수 있습니다. 투자 자문이 아닙니다.',
 };
 
 export const UI: Record<Locale, Ui> = { en, es, ja, ko };
