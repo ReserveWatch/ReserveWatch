@@ -221,6 +221,44 @@ export interface Ui {
   claimableAmount: string;
   clawOn: string;
   clawOff: string;
+  methodTitle: string;
+  methodDesc: string;
+  methodH1: string;
+  methodLead: string;
+  faqTitle: string;
+  faqDesc: string;
+  faqH1: string;
+  faqLead: string;
+  aboutTitle: string;
+  aboutDesc: string;
+  aboutH1: string;
+  aboutLead: string;
+  devTitle: string;
+  devDesc: string;
+  devH1: string;
+  devLead: string;
+  reportsTitle: string;
+  reportsDesc: string;
+  reportsH1: string;
+  reportsLead: string;
+  newsTitle: string;
+  newsDesc: string;
+  newsH1: string;
+  newsArchiveTitle: string;
+  newsArchiveH1: string;
+  newsLine: string;
+  newsWhy: string;
+  newsSource: string;
+  newsPrev: string;
+  newsNext: string;
+  newsSee: string;
+  vaultPageTitle: string;
+  vaultPageDesc: string;
+  vaultPageH1: string;
+  vaultPageLead: string;
+  tokenTitle: string;
+  tokenDesc: string;
+  tokenAnswer: string;
 }
 
 const en: Ui = {
@@ -442,6 +480,44 @@ const en: Ui = {
   claimableAmount: '{count} open · {amount} {code} held',
   clawOn: 'Issuer flag auth_clawback_enabled was enabled in this reading.',
   clawOff: 'Issuer flag auth_clawback_enabled was not enabled in this reading.',
+  methodTitle: 'How readings are labeled · ReserveWatch',
+  methodDesc: 'How measured facts, issuer controls, and missing data differ from active problems. Not a rating or proof of reserves.',
+  methodH1: 'How readings are labeled',
+  methodLead: 'ReserveWatch separates measured facts, issuer features, and missing data from active problems. The legacy OK, WARN, or CRITICAL overall is the worst raw check. It is not a buy or sell rating and not proof of reserves.',
+  faqTitle: 'FAQ · ReserveWatch',
+  faqDesc: 'Plain answers about ReserveWatch readings. Not investment advice and not a vault check.',
+  faqH1: 'Frequently asked questions',
+  faqLead: 'These answers use the same readings as the English page. They are not investment advice and not a vault check.',
+  aboutTitle: 'About ReserveWatch · ReserveWatch',
+  aboutDesc: 'What ReserveWatch reads on public ledgers, and what it does not do. Not advice.',
+  aboutH1: 'About ReserveWatch',
+  aboutLead: 'ReserveWatch reads public ledger data for tokenized commodities. It does not audit a vault and it does not give investment advice.',
+  devTitle: 'Commodity token API and MCP · ReserveWatch',
+  devDesc: 'Free, keyless JSON API and MCP server for commodity token readings. Rate limits, licence, how to cite.',
+  devH1: 'API and MCP',
+  devLead: 'The JSON API and the MCP server are free and keyless. Every tool is read only. A missing figure stays not measured.',
+  reportsTitle: 'Commodity reserve reports · ReserveWatch',
+  reportsDesc: 'Dated tables of tokenized commodity reserves. Supply is per ledger and is not added across ledgers. Not a vault check.',
+  reportsH1: 'State of tokenized commodity reserves',
+  reportsLead: 'Each report lists supply per ledger. Figures are not added across ledgers. A missing figure stays not measured, not zero.',
+  newsTitle: 'Tokenized commodities news · ReserveWatch',
+  newsDesc: 'Short summaries of tokenized-commodity news, written by ReserveWatch. Source headlines stay as published.',
+  newsH1: 'Tokenized commodities news',
+  newsArchiveTitle: 'Tokenized commodities news archive · ReserveWatch',
+  newsArchiveH1: 'News archive',
+  newsLine: 'Short summaries of tokenized-commodity news, written by ReserveWatch. Every item links to its source.',
+  newsWhy: 'Why it matters',
+  newsSource: 'Source',
+  newsPrev: 'Previous day',
+  newsNext: 'Next day',
+  newsSee: 'See',
+  vaultPageTitle: 'XRPL vault reserves · ReserveWatch',
+  vaultPageDesc: 'Public XRPL lending-vault readings. Loans carry no on-ledger collateral. Not a vault check and not advice.',
+  vaultPageH1: 'Vault reserves',
+  vaultPageLead: 'These are public ledger readings of XRPL lending vaults. Loans carry no on-ledger collateral. ReserveWatch has not audited any vault.',
+  tokenTitle: '{code} · {ledger} · ReserveWatch',
+  tokenDesc: '{code} on {ledger}: public supply and issuer controls. Not a vault check.',
+  tokenAnswer: 'As of {day}, {name} shows {supply} {code} in this public reading. The legacy word {status} is the worst raw check, not a buy or sell rating.',
 };
 
 const es: Ui = {
@@ -664,6 +740,44 @@ const es: Ui = {
   claimableAmount: '{count} abiertos · {amount} {code} retenidos',
   clawOn: 'La marca del emisor auth_clawback_enabled estaba activada en esta lectura.',
   clawOff: 'La marca del emisor auth_clawback_enabled no estaba activada en esta lectura.',
+  methodTitle: 'Cómo se etiquetan las lecturas · ReserveWatch',
+  methodDesc: 'Hechos medidos, controles del emisor y datos ausentes, aparte de problemas activos. No es una calificación ni prueba de reservas.',
+  methodH1: 'Cómo se etiquetan las lecturas',
+  methodLead: 'ReserveWatch separa hechos medidos, facultades del emisor y datos ausentes de los problemas activos. El agregado legado OK, AVISO o CRÍTICO es la peor comprobación bruta. No es una recomendación de compra o venta ni prueba de reservas.',
+  faqTitle: 'Preguntas · ReserveWatch',
+  faqDesc: 'Respuestas llanas sobre las lecturas de ReserveWatch. No es asesoramiento ni una inspección de bóveda.',
+  faqH1: 'Preguntas frecuentes',
+  faqLead: 'Estas respuestas usan las mismas lecturas que la página en inglés. No son asesoramiento de inversión ni una inspección de bóveda.',
+  aboutTitle: 'Sobre ReserveWatch · ReserveWatch',
+  aboutDesc: 'Qué lee ReserveWatch en libros públicos y qué no hace. No es asesoramiento.',
+  aboutH1: 'Sobre ReserveWatch',
+  aboutLead: 'ReserveWatch lee datos públicos de libros para materias primas tokenizadas. No audita una bóveda y no da asesoramiento de inversión.',
+  devTitle: 'API y MCP commodity · ReserveWatch',
+  devDesc: 'API JSON y servidor MCP gratuitos y sin clave para lecturas de tokens commodity. Límites, licencia y cómo citar.',
+  devH1: 'API y MCP',
+  devLead: 'La API JSON y el servidor MCP son gratuitos y no piden clave. Cada herramienta es de solo lectura. Una cifra ausente permanece no medida.',
+  reportsTitle: 'Informes de reservas commodity · ReserveWatch',
+  reportsDesc: 'Tablas fechadas de reservas de materias primas tokenizadas. El suministro es por libro y no se suma entre libros. No es una inspección de bóveda.',
+  reportsH1: 'Estado de las reservas de materias primas tokenizadas',
+  reportsLead: 'Cada informe lista el suministro por libro. Las cifras no se suman entre libros. Una cifra ausente permanece no medida, no cero.',
+  newsTitle: 'Noticias de commodities · ReserveWatch',
+  newsDesc: 'Resúmenes breves de noticias de commodities tokenizadas, escritos por ReserveWatch. Los titulares de la fuente quedan como se publicaron.',
+  newsH1: 'Noticias de commodities tokenizadas',
+  newsArchiveTitle: 'Archivo de noticias commodity · ReserveWatch',
+  newsArchiveH1: 'Archivo de noticias',
+  newsLine: 'Resúmenes breves de noticias de commodities tokenizadas, escritos por ReserveWatch. Cada pieza enlaza su fuente.',
+  newsWhy: 'Por qué importa',
+  newsSource: 'Fuente',
+  newsPrev: 'Día anterior',
+  newsNext: 'Día siguiente',
+  newsSee: 'Ver',
+  vaultPageTitle: 'Reservas de bóvedas XRPL · ReserveWatch',
+  vaultPageDesc: 'Lecturas públicas de bóvedas de préstamo en XRPL. Los préstamos no llevan colateral en el libro. No es una inspección ni asesoramiento.',
+  vaultPageH1: 'Reservas de bóvedas',
+  vaultPageLead: 'Son lecturas públicas del libro de bóvedas de préstamo en XRPL. Los préstamos no llevan colateral en el libro. ReserveWatch no ha auditado ninguna bóveda.',
+  tokenTitle: '{code} · {ledger} · ReserveWatch',
+  tokenDesc: '{code} en {ledger}: suministro público y controles del emisor. No es una inspección de bóveda.',
+  tokenAnswer: 'A fecha {day}, {name} muestra {supply} {code} en esta lectura pública. La palabra legada {status} es la peor comprobación bruta, no una recomendación de compra o venta.',
 };
 
 const ja: Ui = {
@@ -886,6 +1000,44 @@ const ja: Ui = {
   claimableAmount: '{count} 件が未請求 · {amount} {code} を保有',
   clawOn: 'この読取りでは発行者フラグ auth_clawback_enabled が有効でした。',
   clawOff: 'この読取りでは発行者フラグ auth_clawback_enabled は有効ではありませんでした。',
+  methodTitle: '読取りのラベル · ReserveWatch',
+  methodDesc: '測定された事実、発行者の権限、欠測を、進行中の問題と分けます。格付けでも準備金の証明でもありません。',
+  methodH1: '読取りのラベル',
+  methodLead: 'ReserveWatchは測定された事実、発行者の権限、欠測を、進行中の問題と分けます。従来のOK、注意、重大は最も重い生の点検です。売買の評価でも準備金の証明でもありません。',
+  faqTitle: '質問 · ReserveWatch',
+  faqDesc: 'ReserveWatchの読取りについての平易な回答です。投資助言でも保管庫の検査でもありません。',
+  faqH1: 'よくある質問',
+  faqLead: 'これらの回答は英語ページと同じ読取りを使います。投資助言でも保管庫の検査でもありません。',
+  aboutTitle: 'ReserveWatchについて · ReserveWatch',
+  aboutDesc: 'ReserveWatchが公開台帳で読むことと、しないこと。助言ではありません。',
+  aboutH1: 'ReserveWatchについて',
+  aboutLead: 'ReserveWatchはトークン化コモディティの公開台帳データを読みます。保管庫を監査せず、投資助言もしません。',
+  devTitle: 'CommodityのAPIとMCP · ReserveWatch',
+  devDesc: 'コモディティ・トークン読取りの無料で鍵なしのJSON APIとMCP。制限、ライセンス、引用の仕方。',
+  devH1: 'APIとMCP',
+  devLead: 'JSON APIとMCPサーバーは無料で鍵を要しません。すべてのツールは読み取り専用です。欠けた数値は測定されていないままです。',
+  reportsTitle: 'Commodity準備金レポート · ReserveWatch',
+  reportsDesc: 'トークン化コモディティ準備金の日付付き表。供給は台帳ごとで、台帳をまたいで足しません。保管庫の検査ではありません。',
+  reportsH1: 'トークン化コモディティ準備金の状況',
+  reportsLead: '各レポートは台帳ごとの供給を掲げます。数値は台帳をまたいで足しません。欠けた数値は測定されていないままで、ゼロではありません。',
+  newsTitle: 'コモディティのニュース · ReserveWatch',
+  newsDesc: 'ReserveWatchが書いたトークン化コモディティの短い要約です。情報源の見出しはそのままです。',
+  newsH1: 'トークン化コモディティのニュース',
+  newsArchiveTitle: 'ニュースアーカイブ · ReserveWatch',
+  newsArchiveH1: 'ニュースアーカイブ',
+  newsLine: 'ReserveWatchが書いたトークン化コモディティの短い要約です。各項目は情報源へリンクします。',
+  newsWhy: 'なぜ重要か',
+  newsSource: '情報源',
+  newsPrev: '前の日',
+  newsNext: '次の日',
+  newsSee: '関連',
+  vaultPageTitle: 'XRPLボールト準備金 · ReserveWatch',
+  vaultPageDesc: 'XRPL貸付ボールトの公開読取り。ローンに台帳上の担保はありません。保管庫の検査でも助言でもありません。',
+  vaultPageH1: 'ボールト準備金',
+  vaultPageLead: 'XRPL貸付ボールトの公開台帳の読取りです。ローンに台帳上の担保はありません。ReserveWatchは保管庫を監査していません。',
+  tokenTitle: '{code} · {ledger} · ReserveWatch',
+  tokenDesc: '{ledger}の{code}：公開の供給と発行者の権限。保管庫の検査ではありません。',
+  tokenAnswer: '{day}時点の{name}は、この公開読取りで{supply} {code}です。従来の語{status}は最も重い生の点検であり、売買の評価ではありません。',
 };
 
 const ko: Ui = {
@@ -1108,6 +1260,44 @@ const ko: Ui = {
   claimableAmount: '{count}건 열림 · {amount} {code} 보유',
   clawOn: '이 판독에서 발행자 플래그 auth_clawback_enabled가 켜져 있었습니다.',
   clawOff: '이 판독에서 발행자 플래그 auth_clawback_enabled는 켜져 있지 않았습니다.',
+  methodTitle: '판독 라벨 · ReserveWatch',
+  methodDesc: '측정된 사실, 발행자 권한, 결측을 진행 중인 문제와 나눕니다. 등급도 준비금 증명도 아닙니다.',
+  methodH1: '판독 라벨',
+  methodLead: 'ReserveWatch는 측정된 사실, 발행자 권한, 결측을 진행 중인 문제와 나눕니다. 이전 OK, 주의, 중대는 가장 나쁜 원시 점검입니다. 매수·매도 평가도 준비금 증명도 아닙니다.',
+  faqTitle: '질문 · ReserveWatch',
+  faqDesc: 'ReserveWatch 판독에 대한 평이한 답입니다. 투자 자문도 금고 검사도 아닙니다.',
+  faqH1: '자주 묻는 질문',
+  faqLead: '이 답은 영어 페이지와 같은 판독을 씁니다. 투자 자문도 금고 검사도 아닙니다.',
+  aboutTitle: 'ReserveWatch 소개 · ReserveWatch',
+  aboutDesc: 'ReserveWatch가 공개 원장에서 읽는 것과 하지 않는 것. 자문이 아닙니다.',
+  aboutH1: 'ReserveWatch 소개',
+  aboutLead: 'ReserveWatch는 토큰화 원자재의 공개 원장 데이터를 읽습니다. 금고를 감사하지 않으며 투자 자문을 하지 않습니다.',
+  devTitle: 'Commodity API와 MCP · ReserveWatch',
+  devDesc: '원자재 토큰 판독용 무료·키 없는 JSON API와 MCP. 한도, 라이선스, 인용 방법.',
+  devH1: 'API와 MCP',
+  devLead: 'JSON API와 MCP 서버는 무료이며 키가 없습니다. 모든 도구는 읽기 전용입니다. 빠진 수치는 측정되지 않음으로 남습니다.',
+  reportsTitle: 'Commodity 준비금 보고서 · ReserveWatch',
+  reportsDesc: '토큰화 원자재 준비금의 날짜 표. 공급은 원장별이며 원장끼리 더하지 않습니다. 금고 검사가 아닙니다.',
+  reportsH1: '토큰화 원자재 준비금 현황',
+  reportsLead: '각 보고서는 원장별 공급을 적습니다. 수치는 원장끼리 더하지 않습니다. 빠진 수치는 측정되지 않음이며 0이 아닙니다.',
+  newsTitle: '원자재 뉴스 · ReserveWatch',
+  newsDesc: 'ReserveWatch가 쓴 토큰화 원자재 뉴스의 짧은 요약입니다. 출처 제목은 발표된 그대로입니다.',
+  newsH1: '토큰화 원자재 뉴스',
+  newsArchiveTitle: '뉴스 보관 · ReserveWatch',
+  newsArchiveH1: '뉴스 아카이브',
+  newsLine: 'ReserveWatch가 쓴 토큰화 원자재 뉴스의 짧은 요약입니다. 각 항목은 출처로 연결됩니다.',
+  newsWhy: '왜 중요한가',
+  newsSource: '출처',
+  newsPrev: '이전 날',
+  newsNext: '다음 날',
+  newsSee: '보기',
+  vaultPageTitle: 'XRPL 볼트 준비금 · ReserveWatch',
+  vaultPageDesc: 'XRPL 대출 볼트의 공개 판독. 대출에는 원장상 담보가 없습니다. 금고 검사도 자문도 아닙니다.',
+  vaultPageH1: '볼트 준비금',
+  vaultPageLead: 'XRPL 대출 볼트의 공개 원장 판독입니다. 대출에는 원장상 담보가 없습니다. ReserveWatch는 금고를 감사하지 않았습니다.',
+  tokenTitle: '{code} · {ledger} · ReserveWatch',
+  tokenDesc: '{ledger}의 {code}: 공개 공급과 발행자 권한. 금고 검사가 아닙니다.',
+  tokenAnswer: '{day} 기준 {name}은 이 공개 판독에서 {supply} {code}입니다. 이전 낱말 {status}는 가장 나쁜 원시 점검이며 매수·매도 평가가 아닙니다.',
 };
 
 export const UI: Record<Locale, Ui> = { en, es, ja, ko };

@@ -25,6 +25,8 @@ export interface NewsItem {
   correction: NewsCorrection | null;
   /** Which ledgers the item is about. Omitted in old files; inferred from tags. */
   ledgers: NewsLedger[];
+  /** Optional ReserveWatch summaries. Headlines and source names stay in the published language. */
+  i18n?: Partial<Record<'es' | 'ja' | 'ko', { summary: string; whyItMatters: string }>>;
 }
 export interface NewsWeek {
   week: string;
@@ -75,6 +77,27 @@ export function newsTagTitle(tag: NewsTag): string {
   if (tag === 'other-chains') return 'Other chains: tokenized commodities news · ReserveWatch';
   if (tag === 'regulation') return 'Regulation news for tokenized commodities · ReserveWatch';
   return `Tokenized ${tag} news · ReserveWatch`;
+}
+
+function readNewsI18n(raw: unknown, id: string): NewsItem['i18n'] | undefined {
+  if (raw == null) return undefined;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail(`${id} i18n must be an object`);
+  const out: NonNullable<NewsItem['i18n']> = {};
+  for (const locale of ['es', 'ja', 'ko'] as const) {
+    const row = (raw as Record<string, unknown>)[locale];
+    if (row == null) continue;
+    if (!row || typeof row !== 'object' || Array.isArray(row)) fail(`${id} ${locale} summary must be an object`);
+    const summary = plain((row as { summary?: unknown }).summary, `${id} ${locale} summary`, 420);
+    const whyItMatters = plain((row as { whyItMatters?: unknown }).whyItMatters, `${id} ${locale} whyItMatters`, 220);
+    out[locale] = { summary, whyItMatters };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+export function newsText(item: NewsItem, locale: 'en' | 'es' | 'ja' | 'ko'): { summary: string; whyItMatters: string } {
+  if (locale === 'en') return { summary: item.summary, whyItMatters: item.whyItMatters };
+  const row = item.i18n?.[locale];
+  return { summary: row?.summary || item.summary, whyItMatters: row?.whyItMatters || item.whyItMatters };
 }
 
 function fail(msg: string): never {
@@ -167,7 +190,8 @@ export function validateNews(raw: unknown, today = nyToday()): NewsFile {
         if (!ledgers.includes(name as NewsLedger)) ledgers.push(name as NewsLedger);
       }
     }
-    return { id, date, publishedAt, headline, summary, whyItMatters, tags, source: { name: sourceName, url: sourceUrl }, confirmedBy, ledgerLinks, correction, ledgers };
+    const i18n = readNewsI18n(item.i18n, id);
+    return { id, date, publishedAt, headline, summary, whyItMatters, tags, source: { name: sourceName, url: sourceUrl }, confirmedBy, ledgerLinks, correction, ledgers, ...(i18n ? { i18n } : {}) };
   });
   const weeks = rawWeeks.map(row => {
     const week = row as Partial<NewsWeek>;

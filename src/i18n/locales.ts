@@ -29,11 +29,45 @@ export function isTranslatedPath(path: string): path is TranslatedPath {
   return (TRANSLATED_PATHS as readonly string[]).includes(path);
 }
 
+/** Drop an /es, /ja, or /ko prefix. English paths are unchanged. */
+export function stripLocale(path: string): { locale: Locale; path: string } {
+  const m = path.match(/^\/(es|ja|ko)(\/.*)?$/);
+  if (!m) return { locale: 'en', path: path || '/' };
+  return { locale: m[1] as Locale, path: m[2] || '/' };
+}
+
+/** Locale-prefixed path for any site path. English has no prefix. Home is /es, not /es/. */
+export function localizedHref(locale: Locale, path: string): string {
+  const bare = stripLocale(path).path;
+  if (locale === 'en') return bare;
+  if (bare === '/') return `/${locale}`;
+  return `/${locale}${bare}`;
+}
+
 /** Locale-prefixed path. English has no prefix. Home is /es, not /es/. */
 export function localizedPath(locale: Locale, path: TranslatedPath): string {
-  if (locale === 'en') return path;
-  if (path === '/') return `/${locale}`;
-  return `/${locale}${path}`;
+  return localizedHref(locale, path);
+}
+
+/** hreflang set for any translated or inner page. x-default is the English URL. */
+export function alternatePathsFor(path: string): { lang: string; path: string }[] {
+  const bare = stripLocale(path).path;
+  return [
+    ...LOCALES.map(locale => ({ lang: locale, path: localizedHref(locale, bare) })),
+    { lang: 'x-default', path: bare },
+  ];
+}
+
+/** Indexable inner pages that have es/ja/ko copies. News filters stay out. */
+export function isLocaleInnerPath(path: string): boolean {
+  if (path === '/methodology' || path === '/faq' || path === '/about' || path === '/developers') return true;
+  if (path === '/reports' || /^\/reports\/[^/]+$/.test(path)) return true;
+  if (path === '/news' || path === '/news/archive') return true;
+  if (/^\/news\/\d{4}-\d{2}-\d{2}$/.test(path)) return true;
+  if (/^\/news\/week\/\d{4}-W\d{2}$/.test(path)) return true;
+  if (/^\/token\/[a-z0-9-]+$/.test(path)) return true;
+  if (path === '/vaults' || path.startsWith('/vaults/')) return true;
+  return false;
 }
 
 export function alternatePaths(path: TranslatedPath): { lang: string; path: string }[] {

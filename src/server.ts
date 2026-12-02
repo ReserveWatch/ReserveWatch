@@ -18,7 +18,7 @@ import { renderCardShell, renderDetailLead, renderHomeCard, renderLeadShell } fr
 import { activityPlain, industryTotal, isoWeek, loadActivities, pctLabel, rememberWeek, unknownActivity, VOLUME_METHOD, VOLUME_SOURCE, type VolumeWeek } from './volume.js';
 import { stateAnswer, summarizeState, type StateToken } from './state.js';
 import { badgeEmbed, badgeSvg } from './badge.js';
-import { clipAtWord, dayNeighbors, describeHeadlines, latestNews, loadNews, newsAnchor, newsByLedger, newsByTag, newsDayTitle, newsDays, newsItemPath, newsLongDay, newsMonDay, newsMonths, newsRss, newsTagTitle, newsWeek, newsWeekTitle, NEWS_ARCHIVE_TITLE, NEWS_INDEX_TITLE, NEWS_LEDGERS, NEWS_TAGS, snapshotPath, weekItems, type NewsFile, type NewsItem, type NewsLedger, type NewsTag } from './content/news.js';
+import { clipAtWord, dayNeighbors, describeHeadlines, latestNews, loadNews, newsAnchor, newsByLedger, newsByTag, newsDayTitle, newsDays, newsItemPath, newsLongDay, newsMonDay, newsMonths, newsRss, newsTagTitle, newsText, newsWeek, newsWeekTitle, NEWS_ARCHIVE_TITLE, NEWS_INDEX_TITLE, NEWS_LEDGERS, NEWS_TAGS, snapshotPath, weekItems, type NewsFile, type NewsItem, type NewsLedger, type NewsTag } from './content/news.js';
 import { CHAIN_TOKENS, chainTokenById, chainTokensByClass } from './ledgers/registry.js';
 import { readChainLedgers, SOLANA_ENDPOINT, HORIZON_ENDPOINT, SOROBAN_ENDPOINT, type ChainReading } from './ledgers/read.js';
 import { placeholderChainReading, presentFromChain } from './ledgers/present.js';
@@ -58,10 +58,10 @@ import { COMPARE_PATH, COMPARE_H1, comparePageModel, compareTableHtml, compareAr
 import { LEARN_ATTESTATION_PATH, LEARN_ATTESTATION_SLUG, registryTableHtml, learnAttestationBody, learnAttestationJsonLd } from './content/learn-attestation.js';
 import { tokenProductFaqs, attestationsFaqs, faqBlockHtml, compareFaqs, learnAttestationFaqs } from './content/token-faqs.js';
 import { listReports, loadReport, reportPageModel, reportsIndexHtml, reportCsv, reportJsonPayload, REPORTS_PATH, REPORTS_INDEX_TITLE, REPORTS_INDEX_DESCRIPTION } from './content/reports.js';
-import { alternatePaths, localizedPath, isLocale, type Locale, type TranslatedPath } from './i18n/locales.js';
+import { alternatePaths, alternatePathsFor, isLocale, isLocaleInnerPath, isTranslatedPath, localizedHref, localizedPath, stripLocale, type Locale, type TranslatedPath } from './i18n/locales.js';
 import { msg } from './i18n/messages.js';
 import { languageSwitcher, localeSectionNav, attestationsLocaleIntro, compareLocaleIntro, learnLocaleProse, disclaimersHtml, translatedStateAnswer, volumeDepthPhrases } from './i18n/pages.js';
-import { fill, formatCount, formatWhen, metalOunce, ui } from './i18n/ui.js';
+import { fill, formatCount, formatWhen, legacyStatusWord, metalOunce, ui } from './i18n/ui.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
@@ -402,18 +402,19 @@ const page = (o: PageOpts) => {
   const att = chromeAttestations(locale);
   const attLabel = locale === 'en' ? 'Attestations' : copy.navAttestations;
   const switcher = o.alternates?.length && o.path
-    ? languageSwitcher(locale, (locale === 'en' ? o.path : (o.path.replace(/^\/(es|ja|ko)/, '') || '/')) as TranslatedPath)
+    ? languageSwitcher(locale, stripLocale(o.path).path)
     : '';
   const footerDisclaimer = locale === 'en'
     ? 'Public XRPL, Solana, Stellar and Ethereum readings, plus a spot price for gold, silver, platinum, and palladium. Not investment advice and not proof of reserves. RLUSD and USDV are valued at a nominal $1. Measured is not a safety rating.'
     : copy.footerDisclaimer;
   const u = locale === 'en' ? null : ui(locale);
-  const vaultLink = vaultsNav() ? `<a href="${VAULTS_PATH}">${esc(u ? u.vaultTitle : 'Vault reserves')}</a>` : '';
+  const here = (path: string) => localizedHref(locale, path);
+  const vaultLink = vaultsNav() ? `<a href="${here(VAULTS_PATH)}">${esc(u ? u.vaultTitle : 'Vault reserves')}</a>` : '';
   const primaryNav = u
-    ? `<nav aria-label="${esc(u.navPrimary)}"><a href="/commodities">${esc(u.commodities)}</a><a href="/methodology">${esc(u.methodology)}</a><a href="/snapshots">${esc(u.snapshots)}</a><a href="/news">${esc(u.news)}</a><a href="${att}">${esc(attLabel)}</a>${vaultLink}<a href="/faq">${esc(u.faq)}</a><a href="/about">${esc(u.about)}</a>${paidNav()}</nav>`
+    ? `<nav aria-label="${esc(u.navPrimary)}"><a href="/commodities">${esc(u.commodities)}</a><a href="${here('/methodology')}">${esc(u.methodology)}</a><a href="/snapshots">${esc(u.snapshots)}</a><a href="${here('/news')}">${esc(u.news)}</a><a href="${att}">${esc(attLabel)}</a>${vaultLink}<a href="${here('/faq')}">${esc(u.faq)}</a><a href="${here('/about')}">${esc(u.about)}</a>${paidNav()}</nav>`
     : `<nav aria-label="Primary"><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Snapshots</a><a href="/news">News</a><a href="${att}">${esc(attLabel)}</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/faq">FAQ</a><a href="/about">About</a>${paidNav()}</nav>`;
   const footerNav = u
-    ? `<nav><a href="/about">${esc(u.about)}</a><a href="/independent">${esc(u.independence)}</a><a href="/commodities">${esc(u.commodities)}</a><a href="/methodology">${esc(u.methodology)}</a><a href="/snapshots">${esc(u.weeklySnapshots)}</a><a href="/news">${esc(u.news)}</a><a href="${att}">${esc(attLabel)}</a><a href="${localizedPath(locale, '/compare/paxg-vs-xaut')}">${esc(copy.navCompare)}</a><a href="/reports">${esc(u.reports)}</a>${vaultLink}<a href="/state">${esc(u.state)}</a><a href="/briefs">${esc(u.briefs)}</a><a href="/learn">${esc(u.learn)}</a><a href="/faq">${esc(u.faq)}</a><a href="/alerts">${esc(u.alerts)}</a><a href="/disclaimer">${esc(u.disclaimer)}</a><a href="/license">${esc(u.dataLicense)}</a><a href="/terms">${esc(u.terms)}</a><a href="/privacy">${esc(u.privacy)}</a><a href="/contact">${esc(u.contact)}</a><a href="/developers">${esc(u.apiMcp)}</a><a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">${esc(u.onGlama)}</a>${paidNav()}</nav>`
+    ? `<nav><a href="${here('/about')}">${esc(u.about)}</a><a href="/independent">${esc(u.independence)}</a><a href="/commodities">${esc(u.commodities)}</a><a href="${here('/methodology')}">${esc(u.methodology)}</a><a href="/snapshots">${esc(u.weeklySnapshots)}</a><a href="${here('/news')}">${esc(u.news)}</a><a href="${att}">${esc(attLabel)}</a><a href="${localizedPath(locale, '/compare/paxg-vs-xaut')}">${esc(copy.navCompare)}</a><a href="${here('/reports')}">${esc(u.reports)}</a>${vaultLink}<a href="/state">${esc(u.state)}</a><a href="/briefs">${esc(u.briefs)}</a><a href="/learn">${esc(u.learn)}</a><a href="${here('/faq')}">${esc(u.faq)}</a><a href="/alerts">${esc(u.alerts)}</a><a href="/disclaimer">${esc(u.disclaimer)}</a><a href="/license">${esc(u.dataLicense)}</a><a href="/terms">${esc(u.terms)}</a><a href="/privacy">${esc(u.privacy)}</a><a href="/contact">${esc(u.contact)}</a><a href="${here('/developers')}">${esc(u.apiMcp)}</a><a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">${esc(u.onGlama)}</a>${paidNav()}</nav>`
     : `<nav><a href="/about">About</a><a href="/independent">Independence</a><a href="/commodities">Commodities</a><a href="/methodology">Methodology</a><a href="/snapshots">Weekly snapshots</a><a href="/news">News</a><a href="${att}">${esc(attLabel)}</a><a href="/compare/paxg-vs-xaut">PAXG vs XAUT</a><a href="/reports">Reports</a>${vaultsNav() ? `<a href="${VAULTS_PATH}">Vault reserves</a>` : ''}<a href="/state">State</a><a href="/briefs">Briefs</a><a href="/learn">Learn</a><a href="/faq">FAQ</a><a href="/alerts">Alerts</a><a href="/disclaimer">Disclaimer</a><a href="/license">Data license</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/developers">API and MCP</a><a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">ReserveWatch on Glama</a>${paidNav()}</nav>`;
   const logoAlt = u ? u.logoAlt : 'ReserveWatch: On-chain reserve health for tokenized assets';
   const affiliation = u ? `© ${new Date().getFullYear()} ${SITE_NAME}. <a href="/independent">${esc(u.independent)}</a>; ${esc(u.notAffiliated)}` : `© ${new Date().getFullYear()} ${SITE_NAME}. <a href="/independent">Independent</a>; not affiliated with Ripple, the XRPL Foundation, or any token issuer listed.`;
@@ -894,11 +895,16 @@ function ledgerLabel(href: string): string {
   const slug = href.replace(/^\/commodities\//, '').replace(/^\//, '');
   return CLASS_PAGES.find(c => c.slug === slug)?.h1.replace(/^Tokenized /, '').replace(/ on the XRP Ledger$/, '') || href;
 }
-function newsCard(item: NewsItem, level: 'h2' | 'h3'): string {
-  const tags = item.tags.map(tag => `<a class="tag" href="/news/tag/${esc(tag)}">#${esc(tag)}</a>`).join(' · ');
-  const see = item.ledgerLinks.length ? ` · See: ${item.ledgerLinks.map(href => `<a href="${esc(href)}">${esc(ledgerLabel(href))}</a>`).join(', ')}` : '';
+function newsCard(item: NewsItem, level: 'h2' | 'h3', locale: Locale = 'en'): string {
+  const tags = item.tags.map(tag => `<a class="tag" href="${esc(localizedHref(locale, `/news/tag/${tag}`))}">#${esc(tag)}</a>`).join(' · ');
+  const seeWord = locale === 'en' ? 'See' : ui(locale).newsSee;
+  const seeHref = (href: string) => (isLocaleInnerPath(href) || isTranslatedPath(href) ? localizedHref(locale, href) : href);
+  const see = item.ledgerLinks.length ? ` · ${seeWord}: ${item.ledgerLinks.map(href => `<a href="${esc(seeHref(href))}">${esc(ledgerLabel(href))}</a>`).join(', ')}` : '';
   const corrected = item.correction ? `<p>Corrected ${esc(newsLongDay(item.correction.date))}: ${esc(item.correction.text)}</p>` : '';
-  return `<article class="news-item" id="${esc(newsAnchor(item))}"><${level}>${esc(item.headline)}</${level}><p>${esc(item.summary)}</p><p><strong>Why it matters:</strong> ${esc(item.whyItMatters)}</p><p>Source: <a rel="noopener" href="${esc(item.source.url)}">${esc(item.source.name)}</a> · ${esc(newsLongDay(item.date))} · ${tags}${see}</p>${corrected}</article>`;
+  const text = newsText(item, locale);
+  const why = locale === 'en' ? 'Why it matters' : ui(locale).newsWhy;
+  const source = locale === 'en' ? 'Source' : ui(locale).newsSource;
+  return `<article class="news-item" id="${esc(newsAnchor(item))}"><${level}>${esc(item.headline)}</${level}><p>${esc(text.summary)}</p><p><strong>${esc(why)}:</strong> ${esc(text.whyItMatters)}</p><p>${esc(source)}: <a rel="noopener" href="${esc(item.source.url)}">${esc(item.source.name)}</a> · ${esc(newsLongDay(item.date))} · ${tags}${see}</p>${corrected}</article>`;
 }
 function newsArticleLd(item: NewsItem) {
   return {
@@ -913,10 +919,10 @@ function newsListLd(urls: string[]) {
 function latestNewsHtml(locale: Locale = 'en'): string {
   const items = latestNews(loadNews(), 3);
   if (!items.length) return '';
-  const rows = items.map(item => `<li><a href="${esc(newsItemPath(item))}">${esc(item.headline)}</a><span class="meta">${esc(item.date)} · ${esc(item.source.name)}</span></li>`).join('');
+  const rows = items.map(item => `<li><a href="${esc(localizedHref(locale, newsItemPath(item)))}">${esc(item.headline)}</a><span class="meta">${esc(item.date)} · ${esc(item.source.name)}</span></li>`).join('');
   const heading = locale === 'en' ? 'Latest news' : ui(locale).latestNews;
   const more = locale === 'en' ? 'All news' : ui(locale).allNews;
-  return `<section class="news-latest" aria-label="${esc(heading)}"><h2>${esc(heading)}</h2><ul>${rows}</ul><p><a href="/news">${esc(more)}</a></p></section>`;
+  return `<section class="news-latest" aria-label="${esc(heading)}"><h2>${esc(heading)}</h2><ul>${rows}</ul><p><a href="${esc(localizedHref(locale, '/news'))}">${esc(more)}</a></p></section>`;
 }
 function newsSignupHtml(): string {
   const action = process.env.NEWSLETTER_FORM_ACTION?.trim();
@@ -2903,11 +2909,199 @@ app.get(`${REPORTS_PATH}/:id`, (q, r) => {
   if (!html) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1><p>Unknown report. <a href="/reports">See all reports</a>.</p>' }));
   r.send(html);
 });
+function rewriteHrefs(html: string, locale: Locale): string {
+  return html.replace(/href="(\/[^"#?]*)([^"]*)"/g, (full, path: string, rest: string) => {
+    if (path === '/' || isTranslatedPath(path) || isLocaleInnerPath(path) || path.startsWith('/news/ledger/') || path.startsWith('/news/tag/')) {
+      return `href="${localizedHref(locale, path)}${rest}"`;
+    }
+    return full;
+  });
+}
+function localeShell(locale: Locale, path: string, title: string, description: string, h1: string, lead: string, body: string, noindex = false): string {
+  return page({
+    title, description, path: localizedHref(locale, path), locale, noindex,
+    alternates: alternatePathsFor(path),
+    body: `<div class="legal"><h1>${esc(h1)}</h1><p class="answer">${esc(lead)}</p>${rewriteHrefs(body, locale)}${citeLine(localizedHref(locale, path), undefined, locale)}</div>`,
+  });
+}
+function sendLocaleToken(id: string, locale: Locale, r: express.Response): void {
+  const eth = ethTokenById(id);
+  const chain = chainTokenById(id);
+  const known = TOKENS.find(x => x.id === id);
+  const t = snap?.tokens.find(x => x.id === id);
+  if (!eth && !chain && !known) {
+    r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: localizedHref(locale, `/token/${id}`), noindex: true, body: '<h1>Not found</h1>' }));
+    return;
+  }
+  if (known && !t && !snap && !eth && !chain) {
+    r.status(503).set('Retry-After', '60').send(page({ title: fill(ui(locale).tokenTitle, { code: known.displayCode, ledger: 'XRPL' }), description: fill(ui(locale).tokenDesc, { code: known.displayCode, ledger: 'XRPL' }), path: localizedHref(locale, `/token/${id}`), locale, refresh: true, alternates: alternatePathsFor(`/token/${id}`), body: `<h1>${esc(known.name)}</h1>${header(locale)}` }));
+    return;
+  }
+  const code = t?.displayCode || eth?.displayCode || chain?.displayCode || id;
+  const ledger = t ? 'XRPL' : eth ? 'Ethereum' : chain?.ledger === 'solana' ? 'Solana' : 'Stellar';
+  const name = t?.name || eth?.name || chain?.name || id;
+  const u = ui(locale);
+  const supply = t?.supply.circulating == null ? u.notMeasured : new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(t.supply.circulating);
+  const status = t ? legacyStatusWord(t.status, locale) : u.notMeasured;
+  const path = `/token/${id}`;
+  r.send(page({
+    title: fill(u.tokenTitle, { code, ledger }),
+    description: fill(u.tokenDesc, { code, ledger }),
+    path: localizedHref(locale, path), locale, refresh: true,
+    alternates: alternatePathsFor(path),
+    body: `<h1>${esc(name)}</h1><p class="answer">${esc(fill(u.tokenAnswer, { day: readingDay(), name, supply, code, status }))}</p>${t ? renderDetailLead(t, undefined, locale) : ''}<p><a href="${esc(localizedHref(locale, '/methodology'))}">${esc(u.methodology)}</a></p>${citeLine(path, t?.updatedAt, locale)}`,
+  }));
+}
+function localeNewsIndex(locale: Locale): string {
+  const u = ui(locale);
+  const doc = loadNews();
+  const days = newsDays(doc).slice(0, 10);
+  return page({
+    title: u.newsTitle, description: u.newsDesc, path: localizedHref(locale, '/news'), locale, rss: true,
+    alternates: alternatePathsFor('/news'),
+    body: `<div class="legal"><h1>${esc(u.newsH1)}</h1><p class="answer">${esc(u.newsLine)}</p>${days.map(day => `<h2><a href="${esc(localizedHref(locale, `/news/${day.date}`))}">${esc(day.date)}</a></h2>${day.items.map(item => newsCard(item, 'h3', locale)).join('')}`).join('') || ''}${citeLine('/news', undefined, locale)}</div>`,
+  });
+}
+function localeNewsDay(locale: Locale, date: string): string | null {
+  const days = newsDays(loadNews());
+  const day = days.find(entry => entry.date === date);
+  if (!day) return null;
+  const u = ui(locale);
+  const { prev, next } = dayNeighbors(days, date);
+  const nav = `${prev ? `<a href="${esc(localizedHref(locale, `/news/${prev}`))}">${esc(u.newsPrev)}</a>` : ''}${prev && next ? ' · ' : ''}${next ? `<a href="${esc(localizedHref(locale, `/news/${next}`))}">${esc(u.newsNext)}</a>` : ''}`;
+  const title = `${date} · ${u.newsTitle}`;
+  return page({
+    title: title.length <= 60 ? title : u.newsTitle,
+    description: u.newsDesc,
+    path: localizedHref(locale, `/news/${date}`), locale, rss: true,
+    alternates: alternatePathsFor(`/news/${date}`),
+    body: `<div class="legal"><h1>${esc(date)}</h1><p class="answer">${esc(u.newsLine)}</p>${nav ? `<p>${nav}</p>` : ''}${day.items.map(item => newsCard(item, 'h2', locale)).join('')}${citeLine(`/news/${date}`, date, locale)}</div>`,
+  });
+}
+function localeNewsArchive(locale: Locale): string {
+  const u = ui(locale);
+  const doc = loadNews();
+  const days = newsDays(doc);
+  return page({
+    title: u.newsArchiveTitle, description: u.newsDesc, path: localizedHref(locale, '/news/archive'), locale,
+    alternates: alternatePathsFor('/news/archive'),
+    body: `<div class="legal"><h1>${esc(u.newsArchiveH1)}</h1><p class="answer">${esc(u.newsLine)}</p><ul>${days.map(day => `<li><a href="${esc(localizedHref(locale, `/news/${day.date}`))}">${esc(day.date)}</a></li>`).join('')}</ul>${citeLine('/news/archive', undefined, locale)}</div>`,
+  });
+}
 for (const lang of ['es', 'ja', 'ko'] as const) {
   app.get(`/${lang}`, (_q, r) => { r.send(localeHomePage(lang)); });
   app.get(`/${lang}/attestations`, (_q, r) => { r.send(attestationsPage(lang, todayUtc())); });
   app.get(`/${lang}${COMPARE_PATH}`, (_q, r) => { r.send(comparePage(lang, todayUtc())); });
   app.get(`/${lang}${LEARN_ATTESTATION_PATH}`, (_q, r) => { r.send(learnAttestationPage(lang, todayUtc())); });
+  app.get(`/${lang}/token/:id`, (q, r) => { sendLocaleToken(String(q.params.id), lang, r); });
+  app.get(`/${lang}/methodology`, (_q, r) => {
+    const u = ui(lang);
+    r.send(localeShell(lang, '/methodology', u.methodTitle, u.methodDesc, u.methodH1, u.methodLead, METHODOLOGY()));
+  });
+  app.get(`/${lang}/faq`, (_q, r) => {
+    const u = ui(lang);
+    r.send(localeShell(lang, '/faq', u.faqTitle, u.faqDesc, u.faqH1, u.faqLead, FAQ_BLOCKS().map(b => `<h2>${b.q}</h2><p>${b.a}</p>`).join('')));
+  });
+  app.get(`/${lang}/about`, (_q, r) => {
+    const u = ui(lang);
+    r.send(localeShell(lang, '/about', u.aboutTitle, u.aboutDesc, u.aboutH1, u.aboutLead, ABOUT()));
+  });
+  app.get(`/${lang}/developers`, (_q, r) => {
+    const d = developersPage({ siteUrl: SITE_URL, vaults: VAULTS.network, daily: VAULTS.network ? listDaily(DATA_DIR, VAULTS.network) : [], rateLimitPerMin: RATE_LIMIT_PER_MIN });
+    const u = ui(lang);
+    if (d.noindex) r.set('X-Robots-Tag', 'noindex');
+    r.send(localeShell(lang, '/developers', u.devTitle, u.devDesc, u.devH1, u.devLead, d.body, d.noindex));
+  });
+  app.get(`/${lang}/reports`, (_q, r) => {
+    const u = ui(lang);
+    r.send(localeShell(lang, '/reports', u.reportsTitle, u.reportsDesc, u.reportsH1, u.reportsLead, reportsIndexHtml()));
+  });
+  app.get(`/${lang}/reports/:id`, (q, r) => {
+    const report = loadReport(String(q.params.id));
+    if (!report) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1>' }));
+    const model = reportPageModel(report);
+    const u = ui(lang);
+    const title = `${report.id} · ${u.reportsTitle}`;
+    r.send(localeShell(lang, model.path, title.length <= 60 ? title : u.reportsTitle, u.reportsDesc, model.h1, u.reportsLead, model.bodyInner));
+  });
+  app.get(`/${lang}/news/ledger/:ledger`, (q, r) => {
+    r.set('X-Robots-Tag', 'noindex');
+    const id = String(q.params.ledger);
+    if (!NEWS_LEDGERS.includes(id as NewsLedger)) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1>' }));
+    const u = ui(lang);
+    const items = newsByLedger(id as NewsLedger);
+    r.send(page({ title: u.newsTitle, description: u.newsDesc, path: q.path, locale: lang, noindex: true, canonical: true, body: `<div class="legal"><h1>${esc(u.newsH1)}</h1><p class="answer">${esc(u.newsLine)}</p>${items.map(item => newsCard(item, 'h3', lang)).join('')}</div>` }));
+  });
+  app.get(`/${lang}/news/tag/:tag`, (q, r) => {
+    r.set('X-Robots-Tag', 'noindex');
+    const tag = String(q.params.tag);
+    if (!(NEWS_TAGS as readonly string[]).includes(tag)) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1>' }));
+    const u = ui(lang);
+    r.send(page({ title: u.newsTitle, description: u.newsDesc, path: q.path, locale: lang, noindex: true, canonical: true, body: `<div class="legal"><h1>${esc(u.newsH1)}</h1>${newsByTag(tag as NewsTag).map(item => newsCard(item, 'h3', lang)).join('')}</div>` }));
+  });
+  app.get(`/${lang}/news/archive`, (_q, r) => { r.send(localeNewsArchive(lang)); });
+  app.get(`/${lang}/news/week/:week`, (q, r) => {
+    const html = newsWeekPage(loadNews(), String(q.params.week));
+    if (!html) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1>' }));
+    const u = ui(lang);
+    const week = newsWeek(String(q.params.week), loadNews());
+    const items = week ? weekItems(week, loadNews()) : [];
+    r.send(page({ title: u.newsTitle, description: u.newsDesc, path: localizedHref(lang, `/news/week/${q.params.week}`), locale: lang, alternates: alternatePathsFor(`/news/week/${q.params.week}`), body: `<div class="legal"><h1>${esc(u.newsH1)}</h1>${items.map(item => newsCard(item, 'h2', lang)).join('')}</div>` }));
+  });
+  app.get(`/${lang}/news/:date`, (q, r, next) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(q.params.date))) return next();
+    const html = localeNewsDay(lang, String(q.params.date));
+    if (!html) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1>' }));
+    r.send(html);
+  });
+  app.get(`/${lang}/news`, (_q, r) => { r.send(localeNewsIndex(lang)); });
+  app.get(`/${lang}/vaults/xrpl/broker/:id`, async (q, r) => { await sendLocaleVault(lang, brokerPath(String(q.params.id).toUpperCase()), r); });
+  app.get(`/${lang}/vaults/xrpl/:id`, async (q, r) => { await sendLocaleVault(lang, vaultPath(String(q.params.id).toUpperCase()), r); });
+  app.get(`/${lang}/vaults`, async (_q, r) => { await sendLocaleVault(lang, VAULTS_PATH, r); });
+}
+async function sendLocaleVault(locale: Locale, path: string, r: express.Response): Promise<void> {
+  const u = ui(locale);
+  let body = '';
+  let noindex = false;
+  if (path === VAULTS_PATH && !VAULTS.network) {
+    body = vaultsStatusPage(cachedAmendments(DATA_DIR)).body;
+    noindex = false;
+  } else if (!VAULTS.network) {
+    r.status(404).set('X-Robots-Tag', 'noindex').send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path, noindex: true, body: '<h1>Not found</h1>' }));
+    return;
+  } else if (path === VAULTS_PATH) {
+    const out = overviewPage(vaultsCtx(), { crumbs: vaultsCrumbs(), dataset: vaultsDatasetLd(), faq: faqPageLd(VAULT_FAQ.map(f => ({ q: f.q, a: f.a }))) }, parseOverviewQuery({}));
+    body = out.body;
+    noindex = out.noindex;
+  } else if (path.includes('/broker/')) {
+    const b = vaultsSnap?.brokers.find(x => x.id === path.split('/').pop());
+    if (!b) {
+      r.status(404).set('X-Robots-Tag', 'noindex').send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path, noindex: true, body: '<h1>Not found</h1>' }));
+      return;
+    }
+    const hist = await XRPL_VAULTS!.history('LoanBroker', b.id, b.account, b.asset);
+    const out = brokerDetailPage(vaultsCtx(), b, hist, detailLd([{ name: `Vault ${b.vaultId.slice(0, 8)}`, path: vaultPath(b.vaultId) }, { name: `Broker ${b.id.slice(0, 8)}`, path: brokerPath(b.id) }]));
+    body = out.body;
+    noindex = out.noindex;
+  } else {
+    const v = vaultsSnap?.vaults.find(x => x.id === path.split('/').pop());
+    if (!v) {
+      r.status(404).set('X-Robots-Tag', 'noindex').send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path, noindex: true, body: '<h1>Not found</h1>' }));
+      return;
+    }
+    const hist = await XRPL_VAULTS!.history('Vault', v.id, v.account, v.asset);
+    const out = vaultDetailPage(vaultsCtx(), v, hist, detailLd([{ name: `Vault ${v.id.slice(0, 8)}`, path: vaultPath(v.id) }]));
+    body = out.body;
+    noindex = out.noindex;
+  }
+  if (noindex) r.set('X-Robots-Tag', 'noindex');
+  const short = (path.split('/').pop() || '').slice(0, 8);
+  const title = path === VAULTS_PATH ? u.vaultPageTitle : `${short} · ${u.vaultPageTitle}`.slice(0, 60);
+  r.send(page({
+    title, description: u.vaultPageDesc.slice(0, 155), path: localizedHref(locale, path), locale, noindex,
+    alternates: alternatePathsFor(path),
+    body: `<div class="legal"><h1>${esc(u.vaultPageH1)}</h1><p class="answer">${esc(u.vaultPageLead)}</p>${rewriteHrefs(body, locale)}</div>`,
+  }));
 }
 app.get('/api', (_q, r) => { r.redirect(301, DEVELOPERS_PATH); });
 app.get(DEVELOPERS_PATH, (_q, r) => {

@@ -11,7 +11,7 @@ import { loadNews, newsDays, type NewsFile } from './content/news.js';
 import { SNAPSHOTS } from './content/snapshots.js';
 import { CLASS_PAGES } from './content/commodities.js';
 import { LEARN_GUIDES } from './content/learn.js';
-import { TRANSLATED_PATHS, alternatePaths, localizedPath, LOCALE_META, isTranslatedPath, parseLocalePath, type Locale } from './i18n/locales.js';
+import { TRANSLATED_PATHS, alternatePaths, alternatePathsFor, isLocaleInnerPath, isTranslatedPath, localizedHref, localizedPath, parseLocalePath, stripLocale, LOCALE_META, type Locale } from './i18n/locales.js';
 import { BRIEFS } from './content/briefs.js';
 
 export const SITE_URL = (process.env.SITE_URL || 'https://thereservewatch.com').replace(/\/+$/, '');
@@ -333,16 +333,30 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
       }
     }
   }
+  for (const row of [...urls]) {
+    const path = row.loc.startsWith(SITE_URL) ? row.loc.slice(SITE_URL.length) || '/' : row.loc;
+    if (!isLocaleInnerPath(path)) continue;
+    for (const loc of ['es', 'ja', 'ko'] as const) {
+      const href = abs(localizedHref(loc, path));
+      if (!byPath.has(href)) {
+        const copy = { loc: href, lastmod: row.lastmod, changefreq: row.changefreq, priority: row.priority };
+        urls.push(copy);
+        byPath.set(href, copy);
+      }
+    }
+  }
   // Additive: vault reserve pages, only when the caller passes them (mainnet).
   urls.push(...extra.map(u => ({ loc: abs(u.path), lastmod: u.lastmod, changefreq: u.changefreq, priority: u.priority })));
   const pathOf = (loc: string) => loc.startsWith(SITE_URL) ? loc.slice(SITE_URL.length) || '/' : loc;
   const xhtmlFor = (loc: string): string => {
     const path = pathOf(loc);
-    const parsed = (path === '/' || isTranslatedPath(path)) ? { path } : parseLocalePath(path);
-    if (!parsed) return '';
-    const key = parsed.path;
-    if (key !== '/' && !isTranslatedPath(key)) return '';
-    return alternatePaths(key).map(a => `<xhtml:link rel="alternate" hreflang="${escAttr(a.lang)}" href="${escAttr(abs(a.path))}"/>`).join('');
+    const bare = stripLocale(path).path;
+    const translatedTop = bare === '/' || isTranslatedPath(bare);
+    if (!translatedTop && !isLocaleInnerPath(bare)) return '';
+    const links = translatedTop && (bare === '/' || isTranslatedPath(bare))
+      ? alternatePaths(bare === '/' ? '/' : bare)
+      : alternatePathsFor(bare);
+    return links.map(a => `<xhtml:link rel="alternate" hreflang="${escAttr(a.lang)}" href="${escAttr(abs(a.path))}"/>`).join('');
   };
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">

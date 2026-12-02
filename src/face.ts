@@ -9,6 +9,7 @@ import { commodityMeta } from './config/tokens.js';
 import { cardEvidenceHtml, lockingLine } from './evidence.js';
 import { activityPlain } from './volume.js';
 import type { Locale } from './i18n/locales.js';
+import { localizedHref } from './i18n/locales.js';
 import { fill, formatPct, formatUsd, legacyStatusWord, ui } from './i18n/ui.js';
 import {
   itemsOf, presentFromReport, DEFAULT_THRESHOLDS,
@@ -329,7 +330,7 @@ export function renderHomeCard(t: TokenReport, nav: CardNav, thresholds: Thresho
   const metal = commodityMeta(t.metal).name;
   const supply = t.supply.circulating == null ? '—' : (locale === 'en' ? Math.round(t.supply.circulating).toLocaleString('en-US') : new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(t.supply.circulating)));
   return renderCardShell({
-    tokenHref: `/token/${t.id}`,
+    tokenHref: localizedHref(locale, `/token/${t.id}`),
     name: t.name,
     pill: t.label,
     ledgerBadge,
@@ -350,12 +351,13 @@ export function renderHomeCard(t: TokenReport, nav: CardNav, thresholds: Thresho
 }
 
 /** Token page lead: banner, then the three groups. Explanations sit in details; the banner does not. */
-export function renderDetailLead(t: TokenReport, thresholds: Thresholds = DEFAULT_THRESHOLDS): string {
+export function renderDetailLead(t: TokenReport, thresholds: Thresholds = DEFAULT_THRESHOLDS, locale: Locale = 'en'): string {
   return renderLeadShell({
     presentation: presentFromReport(t, thresholds),
     facts: faceFacts(t, thresholds),
-    volumeHtml: volumeHtml(t),
-    controlsNote: lockingLine(t.flags?.allowTrustLineLocking),
+    volumeHtml: volumeHtml(t, locale),
+    controlsNote: lockingLine(t.flags?.allowTrustLineLocking, locale),
     meterVoice: 'pool',
+    locale,
   });
 }
