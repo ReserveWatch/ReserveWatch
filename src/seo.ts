@@ -10,7 +10,7 @@ import { CORRECTIONS, CORRECTIONS_PATH } from './content/corrections.js';
 import { loadNews, newsDays, type NewsFile } from './content/news.js';
 import { SNAPSHOTS } from './content/snapshots.js';
 import { CLASS_PAGES } from './content/commodities.js';
-import { LEARN_GUIDES } from './content/learn.js';
+import { LEARN_GUIDES, LEARN_REVIEWED_ISO } from './content/learn.js';
 import { TRANSLATED_PATHS, alternatePaths, alternatePathsFor, isLocaleInnerPath, isTranslatedPath, localizedHref, localizedPath, parseLocalePath, stripLocale, LOCALE_META, type Locale } from './i18n/locales.js';
 import { BRIEFS } from './content/briefs.js';
 
@@ -191,7 +191,7 @@ export function classPublicPath(slug: string): string {
 /** Short, machine-readable site summary (llms.txt). Facts only; no issuer addresses. */
 export function llmsTxt(liveFacts?: string, vaults?: { url: string; plain: string }, developers = true, vaultsPrelaunch = false): string {
   const learn = [
-    { href: abs('/learn/clawback-freeze-trust-lines'), title: 'Clawback, freeze and trust lines', note: 'What an issuer can and cannot do to tokens held on a trust line.' },
+    { href: abs('/learn/clawback-freeze-trust-lines'), title: 'Clawback, freeze and trust lines', note: 'Issuer controls on a commodity token: XRPL trust lines, freeze, and clawback, plus Solana, Stellar, and Ethereum.' },
     ...LEARN_GUIDES.map(g => ({ href: abs(`/learn/${g.slug}`), title: g.crumb, note: g.blurb })),
   ];
   return `# ${SITE_NAME}
@@ -307,7 +307,7 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs('/briefs'), lastmod: BRIEFS[0]?.date ?? legalDate, changefreq: 'weekly', priority: '0.6' },
     ...BRIEFS.map(b => ({ loc: abs(`/briefs/${b.slug}`), lastmod: b.date, changefreq: 'yearly', priority: '0.5' })),
     { loc: abs('/learn'), lastmod: [legalDate, ...LEARN_GUIDES.map(g => g.dateModified)].sort().at(-1)!, changefreq: 'monthly', priority: '0.5' },
-    { loc: abs('/learn/clawback-freeze-trust-lines'), lastmod: '2026-11-06', changefreq: 'monthly', priority: '0.6' },
+    { loc: abs('/learn/clawback-freeze-trust-lines'), lastmod: LEARN_REVIEWED_ISO, changefreq: 'monthly', priority: '0.6' },
     ...LEARN_GUIDES.map(g => ({ loc: abs(`/learn/${g.slug}`), lastmod: g.dateModified, changefreq: 'monthly', priority: '0.6' })),
     { loc: abs('/faq'), lastmod: '2026-11-24', changefreq: 'monthly', priority: '0.6' },
     { loc: abs('/privacy'), lastmod: legalDate, changefreq: 'monthly', priority: '0.4' },

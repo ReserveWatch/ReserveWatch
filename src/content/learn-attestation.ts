@@ -96,7 +96,7 @@ export function learnAttestationBody(asOf: string, table = registryTableHtml(asO
 <h2>6. Dated registry table</h2>
 <p>The following rows are the same commodity-token records ReserveWatch publishes at <a href="/attestations">/attestations</a> and <a href="/api/attestations">/api/attestations</a>. They are not a score, and they are not a vault inspection.</p>
 ${table}
-<p>Related: <a href="/compare/paxg-vs-xaut">PAXG vs XAUT attestation facts</a> · <a href="/attestations">Attestation freshness</a> · <a href="/reports">Monthly reports</a> · <a href="/disclaimer">Disclaimer</a>.</p>
+<p>Related: <a href="/compare/paxg-vs-xaut">PAXG vs XAUT attestation facts</a> · <a href="/attestations">Attestation freshness</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/reports">Monthly reports</a> · <a href="/disclaimer">Disclaimer</a>.</p>
 ${faqBlockHtml(faqs)}
 <p class="meter-cap">${esc(PUBLIC_RECORD_DISCLAIMER)}</p>`;
 }

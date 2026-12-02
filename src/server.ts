@@ -10,7 +10,7 @@ import { TOKENS, COMMODITY_META, commodityMeta } from './config/tokens.js';
 import { CLASS_PAGES, GROUPS, type ClassPage } from './content/commodities.js';
 import { SNAPSHOTS, type WeeklySnapshot, type SnapToken } from './content/snapshots.js';
 import { BRIEFS, HOW_TO_ADD, type Brief } from './content/briefs.js';
-import { LEARN_GUIDES, CLAWBACK_FAQ, type LearnGuide, type LearnCtx } from './content/learn.js';
+import { LEARN_GUIDES, CLAWBACK_FAQ, LEARN_REVIEWED_ISO, LEARN_REVIEWED_LINE, type LearnGuide, type LearnCtx } from './content/learn.js';
 import { seoHead, robotsTxt, sitemapXml, llmsTxt, orgLd, orgRef, websiteLd, datasetLd, breadcrumbLd, faqPageLd, tokenThingLd, snapshotsDatasetLd, classPublicPath, DEFAULT_DESCRIPTION, TAGLINE, SITE_URL, OG_IMAGE_PATH, type SeoMeta } from './seo.js';
 import { llmsFullTxt, type LlmsPage } from './llms-full.js';
 import { presentFromReport, PRESENTATION_MODEL, type PresentItem, type PresentTone } from './presentation.js';
@@ -1249,7 +1249,7 @@ const METHODOLOGY = () => `
 <h2>XRPL basics: trust lines, freeze and clawback</h2>
 <ul>
 <li><b>Trust line.</b> On the XRP Ledger, you must open a "trust line" to an issuer before you can hold its token. The issuer's total outstanding tokens are the sum of all those lines. We subtract balances held by the issuer's known treasury wallets to get <b>circulating supply</b>.</li>
-<li><b>Freeze.</b> An issuer can freeze one holder's trust line, or turn on a <b>Global Freeze</b> that stops the token from moving for everyone. Issuers can give up this power forever by setting <b>NoFreeze</b>. "Deep freeze" is a stricter version for single lines.</li>
+<li><b>Freeze.</b> An issuer can freeze one holder's trust line, or turn on a <b>Global Freeze</b> that stops the token from moving between holders. <b>NoFreeze</b> permanently gives up individual freeze and deep freeze. It does not stop the issuer from turning Global Freeze on, and then the issuer cannot turn Global Freeze off. Deep freeze is a stricter freeze on one line. <a href="/learn/clawback-freeze-trust-lines">Details and the other ledgers</a>.</li>
 <li><b>Clawback.</b> If the issuer turned on <code>allowTrustLineClawback</code>, it can pull tokens back out of a holder's account. This can be used for legal or compliance reasons, but it means holders do not have final control of their balance.</li>
 <li><b>RequireAuth.</b> The issuer must approve each trust line before it can hold tokens.</li>
 </ul>
@@ -1556,7 +1556,7 @@ ${citeLine('/snapshots')}</div>` });
 
 // ---------- Learn: pillar explainers ----------
 const LEARN_LIVE = [
-  { path: '/learn/clawback-freeze-trust-lines', title: 'Clawback, freeze and trust lines on XRPL: what they mean for metal tokens', blurb: 'What an issuer can and cannot do to your tokens, in plain words.' },
+  { path: '/learn/clawback-freeze-trust-lines', title: 'Clawback, freeze and trust lines: issuer controls on commodity tokens', blurb: 'What an issuer can do to a commodity token on XRPL, Solana, Stellar, and Ethereum.' },
   ...LEARN_GUIDES.map(g => ({ path: `/learn/${g.slug}`, title: g.h1, blurb: g.blurb })),
 ];
 
@@ -1608,7 +1608,7 @@ function learnGuidePage(g: LearnGuide) {
       ...(g.extraLd?.(SITE_URL + path) ?? []),
       ...(g.faq ? [faqPageLd(g.faq(ctx))] : []),
     ],
-    body: `<div class="legal"><h1>${esc(g.h1)}</h1><p class="muted">Last updated ${esc(longDate(g.dateModified))} · <a href="/learn">All guides</a></p>
+    body: `<div class="legal"><h1>${esc(g.h1)}</h1><p class="muted">${esc(g.dateline ?? `Last updated ${longDate(g.dateModified)}`)} · <a href="/learn">All guides</a></p>
 ${g.body(ctx)}</div>` });
 }
 
@@ -1633,74 +1633,94 @@ function clawbackArticleHtml(): string {
   const link = (t: { id: string; name: string }) => `<a href="/token/${esc(t.id)}">${esc(t.name)}</a>`;
   const list = (xs: typeof ts) => xs.length ? xs.map(link).join(', ') : '<i>none of the tracked tokens</i>';
   const cb = ts.filter(t => t.clawback), gf = ts.filter(t => t.globalFreeze), nf = ts.filter(t => t.noFreeze), fl = ts.filter(t => (t.frozenLines ?? 0) > 0);
-  const rows = ts.map(t => `<tr><td>${link(t)}</td><td>${t.clawback ? '<b>on</b>' : 'off'}</td><td>${t.noFreeze ? 'yes (gave up freeze)' : 'no (can freeze)'}</td><td>${t.globalFreeze ? '<b>on</b>' : 'off'}</td><td>${fmt(t.frozenLines, 0)}</td><td>${t.requireAuth ? 'yes' : 'no'}</td></tr>`).join('');
-  return `<p class="notice"><b>Short version:</b> On the XRP Ledger, a gold, silver, platinum or other commodity token is an IOU from an issuer, and you hold it through a <b>trust line</b>. The issuer's account settings decide whether it can <b>freeze</b> your tokens or <b>claw them back</b>. ReserveWatch reads those settings straight from the ledger for every token it tracks. This is education, not investment advice, and these settings say nothing about whether metal sits in a vault.</p>
+  const rows = ts.map(t => `<tr><td>${link(t)}</td><td>${t.clawback ? '<b>on</b>' : 'off'}</td><td>${t.noFreeze ? 'yes (no individual freeze)' : 'no (can freeze)'}</td><td>${t.globalFreeze ? '<b>on</b>' : 'off'}</td><td>${fmt(t.frozenLines, 0)}</td><td>${t.requireAuth ? 'yes' : 'no'}</td></tr>`).join('');
+  return `<p class="notice"><b>Short version:</b> On the XRP Ledger, a commodity token is an IOU from an issuer, and a holder keeps it on a <b>trust line</b>. The issuer's account settings decide whether it can <b>freeze</b> that token or <b>claw it back</b>. Solana, Stellar, and Ethereum express similar powers differently. ReserveWatch reads the flags each public ledger actually exposes. This is education, not investment advice. These settings say nothing about whether a commodity sits in a vault.</p>
+<p class="muted">XRPL facts checked against xrpl.org on 2 December 2026: <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/freezes">Freezing tokens</a>, <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/clawing-back-tokens">Clawing back tokens</a>, and <a href="https://xrpl.org/resources/known-amendments">Known amendments</a> (table snapshot dated 16 September 2026 on that page). Other ledgers: <a href="https://solana.com/developers/docs/tokens/basics/set-authority">Solana mint and freeze authority</a>, <a href="https://solana.com/developers/docs/tokens/basics/freeze-account">Solana freeze account</a>, <a href="https://solana.com/developers/docs/tokens/extensions/permanent-delegate">Token-2022 permanent delegate</a>, <a href="https://spl.solana.com/token-2022/extensions">Token-2022 extension list</a>, <a href="https://developers.stellar.org/docs/tokens/control-asset-access">Stellar asset-control flags</a>, and <a href="https://eips.ethereum.org/EIPS/eip-20">Ethereum EIP-20</a>.</p>
 
 <h2>1. Trust lines: how you hold a token</h2>
-<p>XRP is the ledger's own coin. Every other token — including metal tokens — is issued by a specific account (the <b>issuer</b>). Before you can hold one, your account must open a <b>trust line</b> to that issuer. Think of it as saying, "I agree to hold up to this many of your tokens."</p>
+<p>XRP is the ledger's own coin. Every other token, including a commodity token, is issued by a specific account (the <b>issuer</b>). Before an account can hold one, it must open a <b>trust line</b> to that issuer. The line says the holder agrees to hold up to a stated amount of that issuer's token.</p>
 <ul>
-<li>Each trust line ties <b>one holder</b> to <b>one issuer</b> for <b>one currency code</b>. Two tokens with the same code (say, "GOLD") from different issuers are completely different tokens.</li>
-<li>The issuer's total supply is the sum of all its trust-line balances. ReserveWatch subtracts known treasury wallets to get <b>circulating supply</b>.</li>
-<li>Opening a trust line costs a small XRP reserve that is locked while the line exists.</li>
-<li>Some issuers turn on <b>RequireAuth</b>, which means they must approve each trust line before it can hold tokens.</li>
+<li>Each trust line ties <b>one holder</b> to <b>one issuer</b> for <b>one currency code</b>. Two tokens with the same code (for example "GOLD") from different issuers are different tokens.</li>
+<li>The issuer's total supply is the sum of its trust-line balances. ReserveWatch subtracts known treasury wallets to get <b>circulating supply</b>.</li>
+<li>Opening a trust line locks a small XRP reserve while the line exists.</li>
+<li>Some issuers turn on <b>RequireAuth</b>, so they must approve each trust line before it can hold tokens.</li>
 </ul>
-<p><b>Why it matters:</b> because the code alone does not identify a token, always check the <b>issuer address</b>. That is why ReserveWatch soft-labels tokens it cannot match to the project they reference as <span class="pill">Unverified listing</span>.</p>
+<p><b>Why it matters:</b> the code alone does not identify a token. Check the <b>issuer address</b>. ReserveWatch uses <span class="pill">Unverified listing</span> when it cannot match the account to the project the token references. <a href="/learn/unverified-listings">What that label means</a>. <a href="/learn/glossary">Glossary</a>.</p>
 
 <h2>2. Freeze: stopping tokens from moving</h2>
-<p>By default, an XRPL issuer can freeze its tokens. There are three related settings:</p>
+<p>By default, an XRPL issuer can freeze the tokens it issues. XRP itself cannot be frozen. The <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/freezes">freezes page</a> describes four settings:</p>
 <ul>
-<li><b>Individual freeze.</b> The issuer freezes one holder's trust line. That holder can still send the tokens back to the issuer, but generally cannot send them to anyone else. Issuers often use this for legal or compliance holds.</li>
-<li><b>Global Freeze.</b> The issuer freezes <b>all</b> of its trust lines at once. The token stops moving between holders; in practice, holders can only send it back to the issuer. ReserveWatch marks this ${badge('critical')}.</li>
-<li><b>NoFreeze.</b> An issuer can give up its freeze power <b>forever</b> by setting NoFreeze. Once set, it cannot be undone, and the issuer can no longer freeze lines or turn on Global Freeze. Many regulated issuers keep freeze power on purpose, so ReserveWatch treats "can freeze" as normal (${badge('ok')}) and shows it for context.</li>
+<li><b>Individual freeze.</b> The issuer freezes one holder's trust line. Payments can still move directly between that holder and the issuer. The holder generally cannot send the tokens to anyone else, and can still receive them. The holder's offers in that token are treated as unfunded.</li>
+<li><b>Deep freeze.</b> A stricter flag on one trust line. The holder cannot send those tokens to others or receive them from others. Direct payments with the issuer can still occur. A deep freeze requires an individual freeze already, or at the same time. The <a href="https://xrpl.org/resources/known-amendments">DeepFreeze amendment</a> is enabled on mainnet (2025-05-04).</li>
+<li><b>Global Freeze.</b> The issuer freezes <b>all</b> counterparties at once. They can no longer decrease those balances except by a direct payment to the issuer, and offers to exchange the token are treated as unfunded. ReserveWatch marks Global Freeze ${badge('critical')}.</li>
+<li><b>NoFreeze.</b> The issuer permanently gives up <b>individual freeze and deep freeze</b>. It can still turn Global Freeze on, and then it cannot turn Global Freeze off. NoFreeze also blocks enabling clawback for trust-line tokens. It can be set only with the account's master key. Many issuers keep freeze power on purpose, so ReserveWatch treats "can freeze" as normal (${badge('ok')}) and shows it for context.</li>
 </ul>
-<p>Some ledger versions also support a stricter <b>deep freeze</b> on a single line, which also stops that holder from receiving the token.</p>
 
 <h2>3. Clawback: taking tokens back</h2>
-<p><b>Clawback</b> lets an issuer pull tokens out of a holder's trust line and back to itself. On the XRP Ledger the issuer has to switch this on with the <code>allowTrustLineClawback</code> account setting, and the ledger only allows that <b>before</b> the issuer has any trust lines or offers. After it is on, it cannot be switched off, and it cannot be combined with NoFreeze. So clawback is a choice an issuer makes at launch, and it stays for the life of that issuer account.</p>
+<p><b>Clawback</b> lets an issuer pull tokens out of a holder's trust line and back to itself, including tokens that are frozen. The <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/clawing-back-tokens">clawback page</a> says the issuer turns this on with Allow Trust Line Clawback (<code>lsfAllowTrustLineClawback</code>), and only while the account's owner directory is empty: before trust lines, offers, escrows, payment channels, checks, or signer lists. After it is on, it cannot be switched off, and it cannot be combined with NoFreeze. The <a href="https://xrpl.org/resources/known-amendments">Clawback amendment</a> is enabled on mainnet (2024-02-08).</p>
 <ul>
-<li><b>Why issuers use it:</b> to meet court orders, fix mistakes, or follow rules for regulated assets.</li>
-<li><b>What it means for holders:</b> you do not have final control of your balance — the issuer can reduce it without your signature.</li>
-<li><b>How ReserveWatch shows it:</b> the comparison uses a neutral <b>Feature</b> label. Holders do not have final control of the balance. The label does not say a clawback has happened, and it does not say the power is risk-free. The raw check is still ${badge('warn')}, not CRITICAL, so the legacy overall can be WARN for this feature alone.</li>
+<li><b>Why issuers use it:</b> the XRPL docs give the example of recovering tokens after they were sent to an account the issuer must not serve. That is the issuer's reason. It is not a finding that a clawback has happened.</li>
+<li><b>What it means for holders:</b> the holder does not have final control of the balance. The issuer can reduce it without the holder's signature.</li>
+<li><b>How ReserveWatch shows it:</b> the comparison uses a neutral <b>Feature</b> label. The label does not say a clawback has happened, and it does not say the power is risk-free. The raw check is still ${badge('warn')}, not CRITICAL, so the legacy overall can be WARN for this feature alone.</li>
 </ul>
+<p>A separate amendment, <b>AMMClawback</b>, is enabled on mainnet (2025-01-30). It is the transaction for tokens that sit in an AMM pool. The freezes page says clawback between the issuer and a holder can take frozen tokens, and it describes extra limits for a frozen AMM line. Read that page before treating every frozen balance as reachable.</p>
 
-<h2>4. What ReserveWatch sees on-ledger right now</h2>
-<p>These flags are read directly from each issuer's XRPL account${asOf ? ` (as of ${esc(asOf)})` : ''}. We do not judge why an issuer chose them.</p>
+<h2>4. What ReserveWatch sees on XRPL right now</h2>
+<p>These flags are read from each issuer's XRPL account${asOf ? ` (as of ${esc(asOf)})` : ''}. ReserveWatch does not judge why an issuer chose them.</p>
 <ul>
 <li><b>Clawback enabled:</b> ${list(cb)}.</li>
 <li><b>Global Freeze on:</b> ${list(gf)}.</li>
-<li><b>NoFreeze set (freeze power given up):</b> ${list(nf)}.</li>
+<li><b>NoFreeze set (no individual or deep freeze):</b> ${list(nf)}.</li>
 <li><b>Some individually frozen trust lines:</b> ${list(fl)}.</li>
 </ul>
 <table><tr><th>Token</th><th>Clawback</th><th>NoFreeze</th><th>Global Freeze</th><th>Frozen lines</th><th>RequireAuth</th></tr>${rows}</table>
-<p class="muted">Live values for each token are on its token page under "Issuer control flags". A frozen-line count only says lines exist that the issuer froze; it does not say why.</p>
+<p class="muted">NoFreeze here means individual freeze and deep freeze are given up. It does not mean Global Freeze is impossible. Live values are on each token page under "Issuer control flags" and in the free <a href="/api/tokens">JSON API</a>. A frozen-line count only says lines exist that the issuer froze. It does not say why. The XRP Ledger home comparison is <a href="/">/</a>. All ledgers: <a href="/ledger/all">/ledger/all</a>.</p>
 
-<h2>5. Questions to ask before you rely on a metal token</h2>
+<h2>5. The same idea on other ledgers</h2>
+<p>A control on one ledger is not a control on another. None of these flags shows that a commodity is in a vault.</p>
+<h3>Solana: mint authority, freeze authority, permanent delegate</h3>
+<p>A Solana mint stores a <b>mint authority</b> and a <b>freeze authority</b>. As <a href="https://solana.com/developers/docs/tokens/basics/set-authority">Solana's set-authority docs</a> describe them, the mint authority can create more tokens, and the freeze authority can freeze token accounts. Setting either authority to none removes it, and it cannot be put back. <a href="https://solana.com/developers/docs/tokens/basics/freeze-account">Freezing a token account</a> keeps the balance in place and blocks transfers until the account is thawed. If the freeze authority is gone, accounts of that mint can no longer be frozen.</p>
+<p>Token-2022 (Token Extensions) keeps those two authorities and can add a <b>permanent delegate</b>. As the <a href="https://solana.com/developers/docs/tokens/extensions/permanent-delegate">permanent-delegate docs</a> describe it, that address can transfer or burn tokens from any token account of the mint. Token-account owners cannot revoke it. The <a href="https://spl.solana.com/token-2022/extensions">extension list</a> names permanent delegate among the mint extensions. ReserveWatch shows a permanent delegate as an issuer-control feature when the mint data includes one. Solana commodity tokens: <a href="/ledger/solana">/ledger/solana</a>, including <a href="/token/solana-paxg">PAXG on Solana</a>.</p>
+<h3>Stellar: authorization flags</h3>
+<p><a href="https://developers.stellar.org/docs/tokens/control-asset-access">Stellar's asset-control docs</a> put these flags on the issuing account. They can be set during the asset's life, not only at issuance:</p>
+<ul>
+<li><b>AUTH_REQUIRED.</b> The issuer must approve a trustline before the account can hold the asset.</li>
+<li><b>AUTH_REVOCABLE.</b> The issuer can revoke authorization, which freezes the balance and cancels open orders for that asset.</li>
+<li><b>AUTH_CLAWBACK_ENABLED.</b> Later trustlines can be clawed back. The docs say this flag requires AUTH_REVOCABLE as well. A clawback burns the asset.</li>
+<li><b>AUTH_IMMUTABLE.</b> The other authorization flags cannot be changed, and the issuing account cannot be merged.</li>
+</ul>
+<p>The same page says sending an asset back to its issuing account burns it. Stellar commodity tokens: <a href="/ledger/stellar">/ledger/stellar</a>.</p>
+<h3>Ethereum: only what the contract defines</h3>
+<p><a href="https://eips.ethereum.org/EIPS/eip-20">EIP-20</a> defines a fungible token's transfers, balances, and allowances. It does not define a pause, a freeze, or a blocked-address list. Some contracts add a pause function or a list of addresses that cannot transfer. Those controls exist only when that contract's code includes them. When a tracked contract exposes <code>paused()</code>, the token page says whether the call returned paused or not. When the contract does not expose the call, the page says the control was not measured. That is not a finding that transfers are open. Ethereum commodity tokens: <a href="/ledger/ethereum">/ledger/ethereum</a>, including <a href="/token/ethereum-paxg">PAXG</a> and <a href="/token/ethereum-xaut">XAUT</a>.</p>
+
+<h2>6. Questions to ask before you rely on a commodity token</h2>
 <ol>
-<li>Is the issuer address the one the project publishes (for example, in its <code>xrp-ledger.toml</code> file)?</li>
-<li>Can the issuer freeze or claw back my tokens, and does the issuer explain when it would?</li>
+<li>Is the issuer address the one the project publishes (on XRPL, in its <code>xrp-ledger.toml</code> file)?</li>
+<li>Can the issuer freeze lines, or claw tokens back, and do its terms say when it would?</li>
 <li>Is Global Freeze on right now? If so, the token cannot move between holders.</li>
-<li>Is there enough liquidity to exit, and does the on-ledger price track spot? See the <a href="/methodology">methodology</a>.</li>
-<li>Remember: none of these settings prove metal is in a vault. On-ledger data is not proof of reserves.</li>
+<li>On Solana, is a freeze authority or a permanent delegate still set? On Stellar, which authorization flags are on? On Ethereum, does the contract define a pause or a block list?</li>
+<li>Is there enough liquidity to exit, and, where a spot price exists, does the on-ledger price track it? See the <a href="/methodology">methodology</a> and <a href="/learn/peg-vs-spot">peg vs spot</a>.</li>
+<li>None of these settings prove a commodity is in a vault. A redemption clause is a separate document. <a href="/learn/commodity-token-redemption">How redemption works</a>. <a href="/learn/how-diamond-tokenization-works">What a diamond token can show</a>.</li>
 </ol>
 
 <h2>How to check it yourself</h2>
-<p>Open the issuer address on a public explorer (each ReserveWatch token page links to XRPScan) and look at the account flags, or query the ledger's <code>account_info</code> method. ReserveWatch shows the same flags on every token page and in the free <a href="/api/tokens">JSON API</a>.</p>
-<p class="muted">Related: <a href="/methodology">How the health checks work</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/glossary">Glossary</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`;
+<p>On XRPL, open the issuer address on a public explorer (each ReserveWatch token page links to one) and read the account flags, or call the ledger's <code>account_info</code> method. On Solana, read the mint account for mint authority, freeze authority, and any permanent delegate. On Stellar, read the issuing account's flags. On Ethereum, read the contract functions the token page names. ReserveWatch shows the same public fields on each token page and in the free <a href="/api/tokens">JSON API</a>.</p>
+<p class="muted">Related: <a href="/methodology">How the checks work</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/how-diamond-tokenization-works">Diamond tokenization</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/ledger/ethereum">Ethereum</a> · <a href="/ledger/all">All ledgers</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`;
 }
 
 function clawbackPillar() {
   const path = '/learn/clawback-freeze-trust-lines';
-  const h1 = 'Clawback, freeze and trust lines on XRPL: what they mean for metal tokens';
-  const description = 'What clawback, freeze, and trust lines let an XRPL issuer do. A control is not a finding of wrongdoing. Not advice.';
+  const h1 = 'Clawback, freeze and trust lines: issuer controls on commodity tokens';
+  const description = 'Clawback, freeze, and trust lines on commodity tokens: XRPL, plus Solana, Stellar, and Ethereum. A control is not a vault check. Not advice.';
   return page({
-    title: 'Clawback and freeze on XRPL · ReserveWatch', description, path, ogType: 'article',
+    title: 'Clawback and freeze on Commodity tokens · ReserveWatch', description, path, ogType: 'article',
     jsonLd: [
       breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Learn', path: '/learn' }, { name: 'Clawback, freeze and trust lines', path }]),
-      { '@context': 'https://schema.org', '@type': 'Article', headline: h1, description, datePublished: '2026-10-30', dateModified: COMPARE_UPDATED_ISO,
+      { '@context': 'https://schema.org', '@type': 'Article', headline: h1, description, datePublished: '2026-10-30', dateModified: LEARN_REVIEWED_ISO,
         mainEntityOfPage: SITE_URL + path, author: { '@id': SITE_URL + '/#organization' }, publisher: orgRef() },
       faqPageLd(CLAWBACK_FAQ),
     ],
-    body: `<div class="legal"><h1>${esc(h1)}</h1><p class="muted">Last updated ${COMPARE_UPDATED}</p>
+    body: `<div class="legal"><h1>${esc(h1)}</h1><p class="muted">${LEARN_REVIEWED_LINE}</p>
 ${clawbackArticleHtml()}</div>` });
 }
 
@@ -1851,7 +1871,7 @@ ${citeLine(localPath, snap?.updatedAt, locale)}</div>`,
     ],
     body: `<div class="legal legal-wide"><h1>${esc(c.h1)}</h1><p class="muted">Last updated ${LEGAL_UPDATED} · <a href="/commodities">All commodities</a></p>
 ${defs.length ? `<p class="answer">As of ${esc(readingDay())}, ReserveWatch tracks ${defs.length} ${esc(meta.name)} token${defs.length === 1 ? '' : 's'} on the XRP Ledger: ${esc(names)}.${chain.length ? ` Solana and Stellar add ${chain.length} ${esc(meta.name)} commodity token${chain.length === 1 ? '' : 's'}.` : c.slug === 'silver' ? ' No Solana or Stellar silver commodity token is tracked.' : ''} The figures below are public ledger readings, not a buy or sell list.</p>` : ''}
-${c.slug === 'diamonds' ? `<h2>How does diamond tokenization work?</h2><p>A diamond token is a record on a ledger that says it stands for a certified stone, or a share of a collection of stones. The ledger can show how many tokens exist and who holds them. It does not show that a stone is in a vault, and ReserveWatch does not check that.</p>` : ''}
+${c.slug === 'diamonds' ? `<h2>How does diamond tokenization work?</h2><p>A diamond token is a record on a ledger that says it stands for a certified stone, or a share of a collection of stones. The ledger can show how many tokens exist and who holds them. It does not show that a stone is in a vault, and ReserveWatch does not check that. Longer explainer: <a href="/learn/how-diamond-tokenization-works">how diamond tokenization works</a>.</p>` : ''}
 <p class="notice"><b>Automated ledger readings, not advice.</b> ReserveWatch is not an audit, not proof of reserves and not investment advice. It does not tell anyone to buy, sell or hold a token.</p>
 <h2>What is a tokenized ${esc(c.noun ?? classLabel(c))} token?</h2><p>${c.what}</p>
 <h2>How price is compared</h2><p>${c.pricing}</p>
@@ -1861,7 +1881,7 @@ ${chainClassSection(c)}
 ${c.elsewhere ? `<h2>Outside the XRP Ledger</h2><p>${esc(c.elsewhere)} These notes are context. They are not an endorsement and not a vault check.</p>` : ''}
 <h2>Questions to ask before relying on a ${esc(c.noun ?? classLabel(c))} token</h2><ul>${qs.map(q => `<li>${q}</li>`).join('')}</ul>
 ${classFaqs.length ? `<h2>Short answers</h2>${classFaqs.map(f => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}` : ''}
-<p class="muted">How labels are set: <a href="/methodology">methodology</a> · Data: <a href="/api/commodities/${c.slug}">/api/commodities/${c.slug}</a> and <a href="/api/tokens">/api/tokens</a> · <a href="/state">State of XRPL commodity tokens</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback &amp; freeze explained</a>${related ? ` · Related: ${related}` : ''}</p>
+<p class="muted">How labels are set: <a href="/methodology">methodology</a> · Data: <a href="/api/commodities/${c.slug}">/api/commodities/${c.slug}</a> and <a href="/api/tokens">/api/tokens</a> · <a href="/state">State of XRPL commodity tokens</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback &amp; freeze explained</a>${c.slug === 'diamonds' ? ' · <a href="/learn/how-diamond-tokenization-works">How diamond tokenization works</a>' : ''}${(c.slug === 'gold' || c.slug === 'silver' || c.slug === 'platinum') ? ' · <a href="/learn/commodity-token-redemption">How commodity token redemption works</a>' : ''}${related ? ` · Related: ${related}` : ''}</p>
 ${citeLine(path, snap?.updatedAt)}</div>` });
 }
 
@@ -3500,6 +3520,8 @@ function localeLearnIndex(locale: ProseLocale): string {
     ['/learn/clawback-freeze-trust-lines', locale === 'es' ? 'Clawback, congelación y líneas' : locale === 'ja' ? 'Clawback、凍結、トラストライン' : 'Clawback, 동결, 트러스트 라인'],
     ['/learn/xrpl-lending-loans-collateral', locale === 'es' ? 'Préstamos sin garantía en el libro' : locale === 'ja' ? '台帳上は無担保のローン' : '원장 위 무담보 대출'],
     ['/learn/attestation-vs-audit-vs-proof-of-reserves', locale === 'es' ? 'Atestación, auditoría y prueba de reservas' : locale === 'ja' ? '証明、監査、準備金の証明' : '증명, 감사, 준비금 증명'],
+    ['/learn/how-diamond-tokenization-works', locale === 'es' ? 'Tokenización de diamantes' : locale === 'ja' ? 'ダイヤモンドのトークン化' : '다이아몬드 토큰화'],
+    ['/learn/commodity-token-redemption', locale === 'es' ? 'Reembolso de tokens de materias primas' : locale === 'ja' ? 'コモディティトークンの償還' : '원자재 토큰 상환'],
   ];
   return page({
     title: title.slice(0, 60), description: pageNotice(locale, 'learn').slice(0, 155), path: localizedHref(locale, '/learn'), locale,
@@ -3508,7 +3530,7 @@ function localeLearnIndex(locale: ProseLocale): string {
   });
 }
 function localeLearn(slug: string, locale: ProseLocale): string | null {
-  const known = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral'];
+  const known = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption'];
   if (!known.includes(slug)) return null;
   const title = `${slug} · ReserveWatch`.slice(0, 60);
   const body = slug === 'xrpl-lending-loans-collateral'
@@ -3531,15 +3553,27 @@ function localeLearn(slug: string, locale: ProseLocale): string | null {
             : '<p>«Unverified listing»은 프로젝트의 공개 목록에 발행자 계정이 없다는 뜻입니다. 비교는 기록 충돌로 보여 줍니다. «Issuer link unconfirmed»는 제3자가 계정을 프로젝트에 돌리지만, 프로젝트가 페이지나 xrp-ledger.toml을 내지 않는다는 뜻입니다. 연결을 부정하는 것은 없습니다. 두 라벨 모두 고발이 아니고, 토큰에 담보가 없다고 말하지 않습니다. 감사가 아닙니다.</p>')
         : slug === 'glossary'
           ? (locale === 'es'
-            ? '<p>Línea de confianza: el enlace que hay que abrir para tener un token. Clawback: el emisor puede retirar tokens si activó allowTrustLineClawback. Global Freeze: detiene el token para todos. NoFreeze: el emisor renuncia a congelar. RequireAuth: el emisor aprueba cada línea. AMM TVL: el valor en dólares del pool. Paridad: distancia al spot, solo si el pool es profundo. Suministro circulante: obligaciones menos tesorería. Cuenta tokens, no prueba el metal. OK, WARN y CRITICAL son el agregado legado, no una recomendación.</p>'
+            ? '<p>Línea de confianza: el enlace que hay que abrir para tener un token. Clawback: el emisor puede retirar tokens si activó allowTrustLineClawback. Global Freeze: detiene el token para todos. NoFreeze: renuncia a la congelación individual y a deep freeze, no a Global Freeze. RequireAuth: el emisor aprueba cada línea. AMM TVL: el valor en dólares del pool. Paridad: distancia al spot, solo si el pool es profundo. Suministro circulante: obligaciones menos tesorería. Cuenta tokens, no prueba el metal. OK, WARN y CRITICAL son el agregado legado, no una recomendación.</p>'
             : locale === 'ja'
-              ? '<p>トラストラインは、トークンを持つために開く接続です。Clawbackは、allowTrustLineClawbackがオンなら発行者がトークンを引き戻せることです。Global Freezeは全員の移動を止めます。NoFreezeは凍結する権限の放棄です。RequireAuthは各ラインの承認です。AMM TVLはプールのドル価値です。ペッグはスポットとの距離で、プールが深いときだけです。流通供給は債務から財務を引いたものです。トークンを数え、金属は証明しません。OK、WARN、CRITICALは従来の総合であり、推奨ではありません。</p>'
-              : '<p>트러스트 라인은 토큰을 보유하려고 여는 연결입니다. Clawback은 allowTrustLineClawback이 켜져 있으면 발행자가 토큰을 거둬 갈 수 있다는 뜻입니다. Global Freeze는 모두의 이동을 멈춥니다. NoFreeze는 동결 권한의 포기입니다. RequireAuth는 각 라인의 승인입니다. AMM TVL은 풀의 달러 가치입니다. 페그는 현물과의 거리이며 풀이 깊을 때만입니다. 유통 공급은 채무에서 금고를 뺀 값입니다. 토큰을 세지 금속을 증명하지 않습니다. OK, WARN, CRITICAL은 이전 종합이며 추천이 아닙니다.</p>')
-          : (locale === 'es'
-            ? '<p>En el XRP Ledger hay que abrir una línea de confianza para tener el token de un emisor. El emisor puede congelar una línea o activar Global Freeze. NoFreeze renuncia a ese poder. Si allowTrustLineClawback está activo, el emisor puede retirar tokens. RequireAuth exige su aprobación. ReserveWatch lee esas marcas del libro. No dicen si hay metal en una bóveda. No es asesoramiento.</p>'
+              ? '<p>トラストラインは、トークンを持つために開く接続です。Clawbackは、allowTrustLineClawbackがオンなら発行者がトークンを引き戻せることです。Global Freezeは全員の移動を止めます。NoFreezeは個別凍結とディープフリーズの放棄であり、Global Freezeを止めません。RequireAuthは各ラインの承認です。AMM TVLはプールのドル価値です。ペッグはスポットとの距離で、プールが深いときだけです。流通供給は債務から財務を引いたものです。トークンを数え、金属は証明しません。OK、WARN、CRITICALは従来の総合であり、推奨ではありません。</p>'
+              : '<p>트러스트 라인은 토큰을 보유하려고 여는 연결입니다. Clawback은 allowTrustLineClawback이 켜져 있으면 발행자가 토큰을 거둬 갈 수 있다는 뜻입니다. Global Freeze는 모두의 이동을 멈춥니다. NoFreeze는 개별 동결과 딥 프리즈의 포기이며 Global Freeze를 막지 않습니다. RequireAuth는 각 라인의 승인입니다. AMM TVL은 풀의 달러 가치입니다. 페그는 현물과의 거리이며 풀이 깊을 때만입니다. 유통 공급은 채무에서 금고를 뺀 값입니다. 토큰을 세지 금속을 증명하지 않습니다. OK, WARN, CRITICAL은 이전 종합이며 추천이 아닙니다.</p>')
+          : slug === 'how-diamond-tokenization-works'
+            ? (locale === 'es'
+              ? '<p>Un token de diamante es un registro de un reclamo, no la piedra. El libro puede mostrar el emisor, el suministro y los controles del emisor. No muestra que la piedra exista, esté en una bóveda, coincida con un informe de graduación o tenga un precio correcto. No hay un precio spot único, a diferencia del oro. No es asesoramiento, y ReserveWatch no ha revisado ninguna bóveda.</p>'
+              : locale === 'ja'
+                ? '<p>ダイヤモンドのトークンは請求の台帳記録であり、石そのものではありません。台帳は発行者、供給、発行者の制御を示せます。石が存在すること、保管庫にあること、鑑定レポートと一致すること、価格が正しいことは示せません。金のような単一のスポット価格はありません。助言ではなく、ReserveWatchは保管庫を確認していません。</p>'
+                : '<p>다이아몬드 토큰은 청구의 원장 기록이지 돌 자체가 아닙니다. 원장은 발행자, 공급, 발행자 통제를 보여 줄 수 있습니다. 돌이 존재하는지, 금고에 있는지, 감정 보고서와 맞는지, 가격이 맞는지는 보여 주지 않습니다. 금과 같은 하나의 현물 가격은 없습니다. 자문이 아니며 ReserveWatch는 금고를 확인하지 않았습니다.</p>')
+            : slug === 'commodity-token-redemption'
+              ? (locale === 'es'
+                ? '<p>El reembolso es pedir al emisor metal o dinero según sus términos. Una transferencia en un mercado secundario no es un reembolso. A menudo solo un cliente que el emisor ya comprobó puede reembolsar, y el metal físico puede exigir una barra entera. En XRPL, enviar el token a la cuenta emisora lo destruye. Una promesa de reembolso no es una prueba de reservas. La carta de NYDFS del 8 de junio de 2022 trata de stablecoins en dólares, no de tokens de oro.</p>'
+                : locale === 'ja'
+                  ? '<p>償還は、発行者の条件に従って金属または現金を求める手続きです。二次市場での移転は償還ではありません。多くの場合、発行者が確認した顧客だけが償還でき、現物は一本のバーを要することがあります。XRPLでは、発行口座へトークンを送ると破棄されます。償還の約束は準備金の証明ではありません。NYDFSの2022年6月8日の書簡は米ドル建てのステーブルコインについてであり、金のトークンには当てはまりません。</p>'
+                  : '<p>상환은 발행자의 조건에 따라 금속이나 현금을 요청하는 절차입니다. 2차 시장의 이전은 상환이 아닙니다. 대개 발행자가 확인한 고객만 상환할 수 있고, 실물은 바 한 개를 요구할 수 있습니다. XRPL에서는 발행 계정으로 토큰을 보내면 소멸합니다. 상환 약속은 준비금 증명이 아닙니다. NYDFS의 2022년 6월 8일 서한은 미국 달러 스테이블코인에 관한 것이며 금 토큰에는 적용되지 않습니다.</p>')
+              : (locale === 'es'
+            ? '<p>En el XRP Ledger hay que abrir una línea de confianza para tener el token de un emisor. El emisor puede congelar una línea. Deep freeze, activo en mainnet desde el 2025-05-04, también impide recibir. Global Freeze detiene el token entre tenedores. NoFreeze renuncia a la congelación individual y a deep freeze, pero no impide activar Global Freeze. Si allowTrustLineClawback está activo, el emisor puede retirar tokens. Solana tiene autoridad de emisión y de congelación, y un delegado permanente en Token-2022. Stellar usa AUTH_REQUIRED, AUTH_REVOCABLE, AUTH_CLAWBACK_ENABLED y AUTH_IMMUTABLE. EIP-20 no define una pausa. Esas marcas no dicen si hay metal en una bóveda. No es asesoramiento.</p>'
             : locale === 'ja'
-              ? '<p>XRP Ledgerでは、発行者のトークンを持つ前にトラストラインを開きます。発行者は一本のラインを凍結でき、Global Freezeもオンにできます。NoFreezeはその権限の放棄です。allowTrustLineClawbackがオンなら、発行者はトークンを引き戻せます。RequireAuthは承認を要します。ReserveWatchはそれらのフラグを台帳から読みます。金属が保管庫にあるかは言いません。助言ではありません。</p>'
-              : '<p>XRP Ledger에서는 발행자의 토큰을 보유하기 전에 트러스트 라인을 엽니다. 발행자는 라인 하나를 동결하거나 Global Freeze를 켤 수 있습니다. NoFreeze는 그 권한의 포기입니다. allowTrustLineClawback이 켜져 있으면 발행자가 토큰을 거둬 갈 수 있습니다. RequireAuth는 승인이 필요합니다. ReserveWatch는 그 플래그를 원장에서 읽습니다. 금속이 금고에 있는지는 말하지 않습니다. 자문이 아닙니다.</p>');
+              ? '<p>XRP Ledgerでは、発行者のトークンを持つ前にトラストラインを開きます。発行者は一本のラインを凍結できます。ディープフリーズは2025-05-04にメインネットで有効になり、受け取りも止めます。Global Freezeは保有者間の移動を止めます。NoFreezeは個別凍結とディープフリーズの放棄であり、Global Freezeは止めません。allowTrustLineClawbackがオンなら、発行者はトークンを引き戻せます。Solanaにはミント権限と凍結権限があり、Token-2022には永続デリゲートがあります。StellarはAUTH_REQUIRED、AUTH_REVOCABLE、AUTH_CLAWBACK_ENABLED、AUTH_IMMUTABLEを使います。EIP-20は一時停止を定義しません。これらの印は金属が保管庫にあるかは言いません。助言ではありません。</p>'
+              : '<p>XRP Ledger에서는 발행자의 토큰을 보유하기 전에 트러스트 라인을 엽니다. 발행자는 라인 하나를 동결할 수 있습니다. 딥 프리즈는 2025-05-04에 메인넷에서 켜졌고 받기도 막습니다. Global Freeze는 보유자 사이의 이동을 멈춥니다. NoFreeze는 개별 동결과 딥 프리즈의 포기이며 Global Freeze를 막지 않습니다. allowTrustLineClawback이 켜져 있으면 발행자가 토큰을 거둬 갈 수 있습니다. Solana에는 발행 권한과 동결 권한이 있고 Token-2022에는 영구 위임자가 있습니다. Stellar는 AUTH_REQUIRED, AUTH_REVOCABLE, AUTH_CLAWBACK_ENABLED, AUTH_IMMUTABLE을 씁니다. EIP-20은 일시 중지를 정의하지 않습니다. 이 표시는 금속이 금고에 있는지를 말하지 않습니다. 자문이 아닙니다.</p>');
   return page({
     title, description: pageNotice(locale, 'learn').slice(0, 155), path: localizedHref(locale, `/learn/${slug}`), locale,
     alternates: alternatePathsFor(`/learn/${slug}`),
