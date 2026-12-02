@@ -31,8 +31,8 @@ export function developersPage(o: DevelopersOpts) {
   const live = !!v;
   const title = v ? 'Commodity token and XRPL vault API and MCP · ReserveWatch' : 'Commodity token API and MCP · ReserveWatch';
   const description = v
-    ? 'Free, keyless JSON API, OpenAPI 3.1 and MCP server for commodity token readings and XRPL lending vault reserves. Rate limits, licence, how to cite.'
-    : 'Free, keyless JSON API, OpenAPI 3.1 and MCP server for commodity token readings on XRPL, Solana and Stellar. Rate limits, licence, how to cite.';
+    ? 'Keyless JSON API and MCP for commodity tokens on XRPL, Solana, Stellar, and Ethereum, plus XRPL vaults. Supplies are never added across ledgers.'
+    : 'Free keyless JSON API and MCP for commodity tokens on XRPL, Solana, Stellar, and Ethereum. Supplies stay per ledger and are never added together.';
   const rate = o.rateLimitPerMin > 0
     ? `<p><b>${o.rateLimitPerMin} requests per minute per IP</b>, counted across <code>/api/*</code> and <code>/mcp</code>. Over that, the API answers <code>429</code> with a <code>Retry-After</code> header. Every response carries <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code> and <code>RateLimit-Reset</code>. Readings refresh every few minutes, so please cache.</p>`
     : '<p>No hard limit is enforced. Fair use: please cache, readings refresh every few minutes.</p>';
@@ -75,7 +75,7 @@ ${vaultRows}
 </tbody></table></div>
 <p>MCP tools available at activation: ${vaultToolList}. Loan field <code>collateral_asset</code> will always be <code>null</code>. See the <a href="/learn/xrpl-lending-loans-collateral">explainer on XRPL lending loans and collateral</a>.</p>`;
   const body = `<div class="legal legal-wide"><h1>ReserveWatch API and MCP</h1>
-<p class="cite-summary">A free, read-only JSON API and a keyless MCP server for AI agents, with the same readings as the pages: commodity tokens on XRPL, Solana and Stellar${live ? ', and XRPL lending vault reserves' : ', and XRPL lending vault reserves once those amendments are active'}. No sign-up and no API key. ${esc(PUBLIC_RECORD_DISCLAIMER)}</p>
+<p class="cite-summary">A free, read-only JSON API and a keyless MCP server for AI agents, with the same readings as the pages: commodity tokens on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together${live ? '. XRPL lending vault reserves are included' : '. XRPL lending vault reserves are included once those amendments are active'}. No sign-up and no API key. ${esc(PUBLIC_RECORD_DISCLAIMER)}</p>
 <p>OpenAPI 3.1: <a href="/openapi.json">${esc(u)}/openapi.json</a> · MCP: <code>${esc(u)}/mcp</code> · Snapshot signing key: <a href="${SNAPSHOT_KEY_PATH}">${esc(u)}${SNAPSHOT_KEY_PATH}</a> · Full text for AI crawlers: <a href="/llms-full.txt">/llms-full.txt</a></p>
 <h2 id="commodity">Commodity token readings</h2>
 <div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>What it returns</th></tr></thead><tbody>

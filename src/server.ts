@@ -556,7 +556,7 @@ const LEDGER_COPY: Record<Exclude<LedgerTab, 'xrpl'>, { h1: string; title: strin
   },
   all: {
     h1: 'On-chain reserve health for commodity tokens on four ledgers',
-    title: 'Four ledgers, listed separately · ReserveWatch',
+    title: 'Commodity tokens, four ledgers, separate · ReserveWatch',
     description: 'XRPL, Solana, Stellar, and Ethereum commodity tokens, each named by ledger. Figures are not added across ledgers. Not a vault check.',
     lede: 'Public readings for commodity tokens on XRPL, Solana, Stellar, and Ethereum. Each card names its ledger. Supplies and volumes are not added together. Not a buy or sell list.',
   },
@@ -1148,7 +1148,7 @@ const legalPage = (title: string, path: string, description: string, html: strin
 const mail = () => `<a href="mailto:${esc(CONTACT_EMAIL)}">${esc(CONTACT_EMAIL)}</a>`;
 
 const DISCLAIMER = `
-<p><b>${SITE_NAME} publishes automated readings of public XRPL, Solana and Stellar data. It is not investment, financial, legal, accounting, or tax advice, and it is not a recommendation to buy, sell, or hold any token.</b></p>
+<p><b>${SITE_NAME} publishes automated readings of public XRPL, Solana, Stellar, and Ethereum data. Supplies are listed per ledger and never added together. It is not investment, financial, legal, accounting, or tax advice, and it is not a recommendation to buy, sell, or hold any token.</b></p>
 <ul>
 <li><b>On-ledger data only.</b> Supply, holders, issuer flags, AMM pools, and order books come from public XRPL servers. Spot prices for gold, silver, platinum and palladium come from a public third-party price API; other commodity classes are not compared with a spot price. ${SITE_NAME} does not audit, inspect, or attest to any vault, custodian, or reserve, and on-ledger supply is not proof of reserves.</li>
 <li><b>Labels are automated readings, not recommendations.</b> The comparison separates measured facts, issuer features (such as clawback or restricted access), and information gaps from active problems. The legacy "OK", "WARN", and "CRITICAL" overall is the worst raw check. A measured reading is not a statement that a token is safe or fully backed. None of these are credit ratings, buy or sell signals, opinions on solvency, or statements about anyone's conduct.</li>
@@ -1308,10 +1308,10 @@ ${methodNote()}
 <p>This section is not live yet. A public status page at <a href="${VAULTS_PATH}">/vaults</a> reports amendment majority and the earliest activation times, which hold only if the majority holds. XRPL lending loans carry no on-ledger collateral: <a href="${LEARN_LOANS_PATH}">explainer</a>.</p>` : ''}`;
 
 const ABOUT = () => `
-<p><b>${SITE_NAME}. ${TAGLINE}.</b> It reads public XRPL, Solana and Stellar data for tokenized commodities — on the XRP Ledger today ${trackedClassList()} — and compares issuer controls, liquidity, and public verification. The legacy OK / WARN / CRITICAL overall is still published, separately, as the worst raw check.</p>
+<p><b>${SITE_NAME}. ${TAGLINE}.</b> It reads public XRPL, Solana, Stellar, and Ethereum data for tokenized commodities — on the XRP Ledger today ${trackedClassList()} — and compares issuer controls, liquidity, and public verification. Supplies are listed per ledger and never added together. The legacy OK / WARN / CRITICAL overall is still published, separately, as the worst raw check.</p>
 
 <h2>What it watches</h2>
-<p>Right now ${SITE_NAME} tracks tokenized commodities on XRPL, Solana and Stellar. The XRP Ledger list has ${TOKENS.length} tokens:</p>
+<p>Right now ${SITE_NAME} tracks tokenized commodities on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together. The XRP Ledger list has ${TOKENS.length} tokens:</p>
 <ul>${TOKENS.map(t => `<li><a href="/token/${esc(t.id)}">${esc(t.name)}</a> <span class="muted">— ${esc(METAL_NAME[t.metal] ?? t.metal)}${t.label ? ` · ${esc(t.label)}` : ''}</span></li>`).join('')}</ul>
 <p>Solana and Stellar gold commodity tokens have their own pages, linked from <a href="/gold">gold</a>. No silver commodity token is tracked on those ledgers. A Solana or Stellar reading is not a vault check.</p>
 <ul>${CHAIN_TOKENS.map(t => `<li><a href="/token/${esc(t.id)}">${esc(t.name)}</a> <span class="muted">— ${t.ledger === 'solana' ? 'Solana' : 'Stellar'}${t.bridged ? ' · bridged' : ''}</span></li>`).join('')}</ul>
@@ -1333,7 +1333,7 @@ const ABOUT = () => `
 <p>Issuers, data users and press can reach us at ${mail()}. See the <a href="/contact">contact page</a> for what to include with a correction or verification request.</p>`;
 
 const INDEPENDENT = () => `
-<p class="notice"><b>${SITE_NAME}. ${TAGLINE}.</b> We read public XRPL, Solana and Stellar data about tokenized commodities and explain what it shows, in plain language. We are <b>not a custodian, not an issuer, not a vault auditor, and not investment advice.</b></p>
+<p class="notice"><b>${SITE_NAME}. ${TAGLINE}.</b> We read public XRPL, Solana, Stellar, and Ethereum data about tokenized commodities and explain what it shows, in plain language. Supplies are listed per ledger and never added together. We are <b>not a custodian, not an issuer, not a vault auditor, and not investment advice.</b></p>
 
 <h2>What we are</h2>
 <ul>
@@ -1376,7 +1376,7 @@ const PRIVACY = () => `
 <p class="notice"><b>Short version:</b> ${SITE_NAME} has no accounts, no wallets, and no login cookies. Our host keeps normal server logs. ${PLAUSIBLE_DOMAIN ? 'We count page views in aggregate with Plausible Analytics, which uses no cookies.' : 'Website analytics are currently <b>off</b>.'} We do not sell personal data.</p>
 
 <h2>What this site is</h2>
-<p>${SITE_NAME} is a public, read-only website and JSON API that shows automated readings of public XRPL, Solana and Stellar data for tokenized commodities. You do not need an account. We never ask for wallet seeds, private keys, or payments, and we do not set cookies to log anyone in.</p>
+<p>${SITE_NAME} is a public, read-only website and JSON API that shows automated readings of public XRPL, Solana, Stellar, and Ethereum data for tokenized commodities. Supplies are listed per ledger and never added together. You do not need an account. We never ask for wallet seeds, private keys, or payments, and we do not set cookies to log anyone in.</p>
 
 <h2>What we collect today</h2>
 <ul>
@@ -1752,7 +1752,7 @@ function commoditiesIndex() {
         hasPart: CLASS_PAGES.map(c => ({ '@type': 'WebPage', name: c.h1, url: SITE_URL + classHref(c.slug) })), publisher: orgRef() }],
     body: `<div class="legal"><h1>Tokenized commodities on the XRP Ledger</h1>
 <p class="notice"><b>Short version:</b> A commodity token is an IOU on the XRP Ledger that says it stands for something physical — gold, a megawatt-hour of electricity, a collection of diamonds, a silo of grain. The ledger can show how many tokens exist, who holds them and what the issuer is allowed to do (freeze, claw back). It <b>cannot</b> show that the physical goods exist. ReserveWatch reads the ledger part, honestly, for every class. Not investment advice; not an audit or proof of reserves.</p>
-<p>Today ReserveWatch runs live checks on <b>${TOKENS.length}</b> XRPL tokens across <b>${live.length}</b> classes (${esc(trackedClassList())}). Solana and Stellar gold commodity tokens are linked from <a href="/gold">gold</a>. No silver commodity token is tracked on those ledgers. Every other class below has an explainer page that says plainly when no public XRPL issuer is tracked yet.</p>
+<p>Today ReserveWatch runs live checks on <b>${TOKENS.length}</b> XRPL tokens across <b>${live.length}</b> classes (${esc(trackedClassList())}). Solana, Stellar, and Ethereum gold commodity tokens are linked from <a href="/gold">gold</a>. Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana or Stellar. Every other class below has an explainer page that says plainly when no public XRPL issuer is tracked yet.</p>
 ${groups}
 <h2>How every commodity token is checked</h2>
 <ul>
@@ -1870,7 +1870,7 @@ ${citeLine(localPath, snap?.updatedAt, locale)}</div>`,
         about: { '@type': 'Thing', name: meta.title } },
     ],
     body: `<div class="legal legal-wide"><h1>${esc(c.h1)}</h1><p class="muted">Last updated ${LEGAL_UPDATED} · <a href="/commodities">All commodities</a></p>
-${defs.length ? `<p class="answer">As of ${esc(readingDay())}, ReserveWatch tracks ${defs.length} ${esc(meta.name)} token${defs.length === 1 ? '' : 's'} on the XRP Ledger: ${esc(names)}.${chain.length ? ` Solana and Stellar add ${chain.length} ${esc(meta.name)} commodity token${chain.length === 1 ? '' : 's'}.` : c.slug === 'silver' ? ' No Solana or Stellar silver commodity token is tracked.' : ''} The figures below are public ledger readings, not a buy or sell list.</p>` : ''}
+${defs.length ? `<p class="answer">As of ${esc(readingDay())}, ReserveWatch tracks ${defs.length} ${esc(meta.name)} token${defs.length === 1 ? '' : 's'} on the XRP Ledger: ${esc(names)}.${chain.length ? ` Solana and Stellar list ${chain.length} more ${esc(meta.name)} commodity token${chain.length === 1 ? '' : 's'} on their own ledgers.` : c.slug === 'silver' ? ' No Solana or Stellar silver commodity token is tracked.' : ''}${c.slug === 'gold' ? ` Ethereum lists ${ETH_TOKENS.length} more. Supplies are listed per ledger and never added together.` : ''} The figures below are public ledger readings, not a buy or sell list.</p>` : ''}
 ${c.slug === 'diamonds' ? `<h2>How does diamond tokenization work?</h2><p>A diamond token is a record on a ledger that says it stands for a certified stone, or a share of a collection of stones. The ledger can show how many tokens exist and who holds them. It does not show that a stone is in a vault, and ReserveWatch does not check that. Longer explainer: <a href="/learn/how-diamond-tokenization-works">how diamond tokenization works</a>.</p>` : ''}
 <p class="notice"><b>Automated ledger readings, not advice.</b> ReserveWatch is not an audit, not proof of reserves and not investment advice. It does not tell anyone to buy, sell or hold a token.</p>
 <h2>What is a tokenized ${esc(c.noun ?? classLabel(c))} token?</h2><p>${c.what}</p>
@@ -1956,7 +1956,7 @@ const FAQ_UPDATED = 'November 24, 2026';
 const FAQ_BLOCKS = (): { q: string; a: string; more: string }[] => [
   {
     q: 'What is ReserveWatch?',
-    a: `${SITE_NAME} is an independent, issuer-neutral monitor of tokenized commodities on XRPL, Solana and Stellar — gold, silver, platinum, energy, diamonds and more. It reads public ledger data and compares three things: issuer controls, liquidity and peg, and public verification of the issuer account. Measured facts, issuer features, and information gaps are labeled separately from active problems. A legacy OK, WARN, or CRITICAL overall is still published as the worst raw check. The same published rules apply to every issuer. It does not tell anyone to buy, sell, or hold a token.`,
+    a: `${SITE_NAME} is an independent, issuer-neutral monitor of tokenized commodities on XRPL, Solana, Stellar, and Ethereum — gold, silver, platinum, energy, diamonds and more. Supplies are listed per ledger and never added together. It reads public ledger data and compares three things: issuer controls, liquidity and peg, and public verification of the issuer account. Measured facts, issuer features, and information gaps are labeled separately from active problems. A legacy OK, WARN, or CRITICAL overall is still published as the worst raw check. The same published rules apply to every issuer. It does not tell anyone to buy, sell, or hold a token.`,
     more: '<a href="/about">About</a> · <a href="/independent">Independence</a> · <a href="/methodology">Methodology</a>',
   },
   {
@@ -2001,12 +2001,12 @@ const FAQ_BLOCKS = (): { q: string; a: string; more: string }[] => [
   },
   {
     q: 'Which commodity tokens does ReserveWatch read on Solana and Stellar?',
-    a: 'Solana gold: PAX Gold (PAXG), Tether Gold (XAUT0, labeled bridged), Matrixdock Gold (XAUm), DGLD, and VNX Gold (VNXAU). Stellar gold: Matrixdock Gold (XAUm) and VNX Gold (VNXAU). No silver commodity token is tracked on Solana or Stellar. Holder counts, when the endpoint does not return them, plus AMM pool tables, order books, xrp-ledger.toml, and the legacy overall are not available on those ledgers. 7-day volume is labeled separately for each ledger and is not added into one total. None of these readings is a vault check.',
+    a: 'Solana gold: PAX Gold (PAXG), Tether Gold (XAUT0, labeled bridged), Matrixdock Gold (XAUm), DGLD, and VNX Gold (VNXAU). Stellar gold: Matrixdock Gold (XAUm) and VNX Gold (VNXAU). Ethereum gold: PAX Gold (PAXG) and Tether Gold (XAUT). Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana or Stellar. Holder counts, when the endpoint does not return them, plus AMM pool tables, order books, xrp-ledger.toml, and the legacy overall are not available on Solana or Stellar. 7-day volume is labeled separately for each ledger and is not added into one total. Ethereum 7-day volume is not measured. None of these readings is a vault check.',
     more: '<a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/gold">Gold</a> · <a href="/silver">Silver</a>',
   },
   {
     q: 'How should I cite a Solana or Stellar reading?',
-    a: `Attribute "${SITE_NAME}", the date on the page, and the page URL. JSON for one ledger is ${SITE_URL}/api/tokens?ledger=solana or ${SITE_URL}/api/tokens?ledger=stellar. All three ledgers: ${SITE_URL}/api/tokens?ledger=all. Per-token JSON is ${SITE_URL}/api/tokens/{id}. Cache responses. Do not describe a reading as an audit, proof of reserves, a credit rating, or investment advice.`,
+    a: `Attribute "${SITE_NAME}", the date on the page, and the page URL. JSON for one ledger is ${SITE_URL}/api/tokens?ledger=solana, ${SITE_URL}/api/tokens?ledger=stellar, or ${SITE_URL}/api/tokens?ledger=ethereum. All four ledgers, still separate: ${SITE_URL}/api/tokens?ledger=all. Supplies are never added together. Per-token JSON is ${SITE_URL}/api/tokens/{id}. Cache responses. Do not describe a reading as an audit, proof of reserves, a credit rating, or investment advice.`,
     more: '<a href="/api/tokens?ledger=solana">Solana JSON</a> · <a href="/api/tokens?ledger=stellar">Stellar JSON</a> · <a href="/llms.txt">llms.txt</a>',
   },
 ];
@@ -2023,7 +2023,7 @@ function faqPage() {
     ],
     body: `<div class="legal"><h1>Frequently asked questions</h1>
 <p class="muted">Last updated ${FAQ_UPDATED}</p>
-<p class="notice"><b>Short version:</b> ${SITE_NAME} publishes automated readings of public XRPL, Solana and Stellar data. These answers use the same plain words as the <a href="/methodology">methodology</a> and <a href="/learn">learn</a> guides. They are not investment advice, not a vault audit, and not proof of reserves.</p>
+<p class="notice"><b>Short version:</b> ${SITE_NAME} publishes automated readings of public XRPL, Solana, Stellar, and Ethereum data. Supplies are listed per ledger and never added together. These answers use the same plain words as the <a href="/methodology">methodology</a> and <a href="/learn">learn</a> guides. They are not investment advice, not a vault audit, and not proof of reserves.</p>
 ${blocks.map(b => `<h2>${esc(b.q)}</h2><p>${esc(b.a)}</p><p class="muted">More: ${b.more}</p>`).join('\n')}
 <p class="muted">Related: <a href="/methodology">Methodology</a> · <a href="/briefs">Briefs</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze and trust lines</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn">All guides</a> · <a href="/api/tokens">JSON API</a> · <a href="/disclaimer">Disclaimer</a></p></div>` });
 }
@@ -2382,7 +2382,7 @@ function llmsFullPages(): LlmsPage[] {
   };
   return [
     { title: 'How readings are labeled', path: '/methodology', html: `<p>ReserveWatch separates measured facts, issuer features, and missing data from active problems. The legacy OK, WARN, or CRITICAL overall is the worst raw check. It is not a buy or sell rating and not proof of reserves.</p>${METHODOLOGY()}` },
-    { title: 'Frequently asked questions', path: '/faq', html: `<p>ReserveWatch publishes automated readings of public XRPL, Solana and Stellar data. These answers use the same plain words as the methodology and learn guides. They are not investment advice, not a vault audit, and not proof of reserves.</p>${FAQ_BLOCKS().map(b => `<h2>${b.q}</h2><p>${b.a}</p>`).join('')}` },
+    { title: 'Frequently asked questions', path: '/faq', html: `<p>ReserveWatch publishes automated readings of public XRPL, Solana, Stellar, and Ethereum data. Supplies are listed per ledger and never added together. These answers use the same plain words as the methodology and learn guides. They are not investment advice, not a vault audit, and not proof of reserves.</p>${FAQ_BLOCKS().map(b => `<h2>${b.q}</h2><p>${b.a}</p>`).join('')}` },
     { title: 'About ReserveWatch', path: '/about', html: ABOUT() },
     { title: 'Independence', path: '/independent', html: INDEPENDENT() },
     { title: 'Disclaimer', path: '/disclaimer', html: DISCLAIMER },
@@ -2653,7 +2653,7 @@ app.get('/alerts', (_q, r) => {
 });
 app.get('/methodology', (_q, r) => { r.send(infoPage('How readings are labeled · ReserveWatch', 'How readings are labeled', '/methodology', 'How measured facts, issuer controls, and missing data differ from active problems. Not a rating or proof of reserves.', `<p class="answer">ReserveWatch separates measured facts, issuer features, and missing data from active problems. The legacy OK, WARN, or CRITICAL overall is the worst raw check. It is not a buy or sell rating and not proof of reserves.</p>${METHODOLOGY()}${citeLine('/methodology', COMPARE_UPDATED_ISO)}`, COMPARE_UPDATED)); });
 app.get('/faq', (_q, r) => { r.send(faqPage()); });
-app.get('/about', (_q, r) => { r.send(infoPage('About ReserveWatch · ReserveWatch', 'About ReserveWatch', '/about', 'What ReserveWatch watches on XRPL, Solana and Stellar, and what it does not do. Not advice.', ABOUT(), COMPARE_UPDATED)); });
+app.get('/about', (_q, r) => { r.send(infoPage('About ReserveWatch · ReserveWatch', 'About ReserveWatch', '/about', 'What ReserveWatch watches on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together.', ABOUT(), COMPARE_UPDATED)); });
 app.get('/independent', (_q, r) => { r.send(page({
   title: 'Independence · ReserveWatch', description: INDEPENDENT_DESC, path: '/independent', ogType: 'article',
   jsonLd: [breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Independence', path: '/independent' }]), {
@@ -3030,9 +3030,9 @@ function rewriteHrefs(html: string, locale: Locale): string {
     return full;
   });
 }
-function localeShell(locale: Locale, path: string, title: string, description: string, h1: string, lead: string, body: string, noindex = false): string {
+function localeShell(locale: Locale, path: string, title: string, description: string, h1: string, lead: string, body: string, noindex = false, jsonLd?: object[]): string {
   return page({
-    title, description, path: localizedHref(locale, path), locale, noindex,
+    title, description, path: localizedHref(locale, path), locale, noindex, jsonLd,
     alternates: alternatePathsFor(path),
     body: `<div class="legal"><h1>${esc(h1)}</h1><p class="answer">${esc(lead)}</p>${rewriteHrefs(body, locale)}${citeLine(localizedHref(locale, path), undefined, locale)}</div>`,
   });
@@ -3145,7 +3145,7 @@ for (const lang of ['es', 'ja', 'ko'] as const) {
     const model = reportPageModel(report);
     const u = ui(lang);
     const title = `${report.id} · ${u.reportsTitle}`;
-    r.send(localeShell(lang, model.path, title.length <= 60 ? title : u.reportsTitle, u.reportsDesc, model.h1, u.reportsLead, applyLabels(model.bodyInner, lang)));
+    r.send(localeShell(lang, model.path, title.length <= 60 ? title : u.reportsTitle, u.reportsDesc, model.h1, u.reportsLead, applyLabels(model.bodyInner, lang), false, model.jsonLd));
   });
   app.get(`/${lang}/commodities`, (_q, r) => { r.send(localeCommodities(lang)); });
   app.get(`/${lang}/commodities/:slug`, (q, r) => {
@@ -3450,7 +3450,9 @@ function localeCommodities(locale: ProseLocale): string {
 function localeLedger(id: string, locale: ProseLocale): string | null {
   if (id !== 'solana' && id !== 'stellar' && id !== 'ethereum' && id !== 'all') return null;
   const which = id as LedgerTab;
-  const title = `${id} · ReserveWatch`;
+  const title = id === 'all'
+    ? (locale === 'es' ? 'Tokens commodity, cuatro libros, aparte · ReserveWatch' : locale === 'ja' ? '4台帳のコモディティ、別々に表示 · ReserveWatch' : '네 원장의 커머디티 토큰, 따로 · ReserveWatch')
+    : `${id} · ReserveWatch`;
   const path = `/ledger/${id}`;
   const board = id === 'ethereum'
     ? `<div class="board">${ETH_TOKENS.map(t => `<article class="token-card"><h2><a href="${esc(localizedHref(locale, `/token/${t.id}`))}">${esc(t.name)}</a></h2><p class="muted">${esc(t.project)} · Ethereum</p><p>${esc(pageNotice(locale, 'ledger'))}</p></article>`).join('')}</div>`

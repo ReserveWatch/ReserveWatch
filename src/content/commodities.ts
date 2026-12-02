@@ -34,7 +34,7 @@ export const CLASS_PAGES: ClassPage[] = [
     slug: 'gold', codes: ['XAU'],
     title: 'Gold commodity tokens · ReserveWatch',
     h1: 'Tokenized gold on the XRP Ledger',
-    description: 'Gold commodity tokens on XRPL, Solana, and Stellar: supply and issuer controls. Not a vault check.',
+    description: 'Gold commodity tokens on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together. Not a vault check.',
     what: 'A tokenized gold token is a digital IOU that says it stands for a set amount of gold — often 1 gram or 1 troy ounce — held by the issuer or a vault partner. On the XRP Ledger you hold it through a trust line to the issuer\u2019s account. The token is only as good as the issuer\u2019s promise to redeem it; the ledger shows the token, not the metal.',
     pricing: SPOT_METAL('gold'),
     xrplStatus: '<p>Gold has the most XRPL issuers of any commodity class, but most trading is thin: no tracked gold token had a deep AMM pool against XRP or RLUSD in our first <a href="/snapshots">weekly snapshot</a>. Since October 31, 2026 ReserveWatch also reads pools against USDV (Valtorum USD), where Assetiko XAUa does most of its on-ledger trading; see each token page for live depth. One former gold token (BPG / GateHub XAU) was discontinued and frozen in 2025 and stays listed as a control case.</p><p><b>Regolda</b> (recycled gold, Swiss custody) uses XRPL Digital Product Passports and an MPT (multi-purpose token) issuance rather than a classic trust-line token. Public explorers (xrpldashboard, Bithomp) showed that MPT with zero outstanding supply on October 30, 2026, so it is not tracked here yet.</p>',

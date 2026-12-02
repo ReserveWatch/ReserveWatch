@@ -146,6 +146,20 @@ test('chain pages match the XRPL metadata, FAQ, and cross-link standard', async 
     assert.equal(badge.status, 200);
     assert.match(badge.type, /image\/svg\+xml/);
     assert.match(badge.html, /XAUm/);
+
+    const ledgerLists = ['/', '/es', '/ja', '/ko', '/developers', '/about', '/gold'];
+    for (const path of ledgerLists) {
+      const page = await get(path);
+      const descriptions = [...page.html.matchAll(/name="description" content="([^"]*)"/g)].map(m => m[1]);
+      for (const description of descriptions) {
+        const namesLedgers = /XRPL/.test(description) && /Solana/.test(description) && /Stellar/.test(description);
+        if (namesLedgers) assert.match(description, /Ethereum/, `${path} meta lists ledgers without Ethereum: ${description}`);
+      }
+    }
+    const llmsText = await (await get('/llms.txt')).html;
+    const opening = llmsText.split('\n').slice(0, 12).join('\n');
+    assert.match(opening, /Ethereum/);
+    assert.equal(/XRPL, Solana, and Stellar(?!, and Ethereum)/.test(opening), false);
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
