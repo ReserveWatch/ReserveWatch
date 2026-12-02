@@ -119,3 +119,7 @@ data/                 latest.json, alerts.log, alert-state.json (gitignored)
 - On-ledger supply ≠ reserves. Off-ledger reserve attestations are not yet ingested.
 - Public XRPL servers may rate-limit; keep `POLL_INTERVAL_SEC` ≥ 60.
 - Facts and flags only — not investment advice and not an allegation against any issuer.
+
+## License
+
+Code in this repository is licensed under the Apache License 2.0 (see LICENSE and NOTICE). The ReserveWatch dataset is licensed separately under CC BY 4.0 (doi:10.5281/zenodo.24724230). The ReserveWatch name and logo are not licensed under either license; see Apache-2.0 section 6.
