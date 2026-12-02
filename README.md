@@ -6,6 +6,13 @@ Source for [https://thereservewatch.com](https://thereservewatch.com).
 
 [ReserveWatch on Glama](https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch)
 
+The hosted connector above is the public website. A separate keyless stdio server, for a Glama server listing, is `Dockerfile.glama`. It does not start the site and does not need `REFRESH_TOKEN`, `CONTACT_EMAIL`, `SNAPSHOT_SIGNING_KEY`, or `SAME_AS_URLS`. The Fly image stays `Dockerfile`.
+
+```bash
+docker build -f Dockerfile.glama -t reservewatch-mcp .
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"glama","version":"0"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | docker run --rm -i --network none reservewatch-mcp
+```
+
 MVP — gold focus.
 
 Reads public ledger data for tokenized metals, diamonds, energy and other real-world assets on XRPL, Solana and Stellar.
