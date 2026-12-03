@@ -7,7 +7,12 @@ import { CLASS_PAGES } from '../src/content/commodities.ts';
 import { LEARN_GUIDES } from '../src/content/learn.ts';
 import { NEWS_LEDGERS, NEWS_TAGS, loadNews } from '../src/content/news.ts';
 import { SNAPSHOTS } from '../src/content/snapshots.ts';
+import { TOKENS } from '../src/config/tokens.ts';
+import { ETH_TOKENS } from '../src/ledgers/ethereum.ts';
+import { CHAIN_TOKENS } from '../src/ledgers/registry.ts';
+import { localizedHref } from '../src/i18n/locales.ts';
 import { localeBriefCopy, localeCommodityCopy, localeLearnCopy, localeLedgerCopy, localeNewsLedgerCopy, localeNewsTagCopy, localeNewsWeekCopy, localeSnapshotCopy } from '../src/i18n/page-titles.ts';
+import { fill, ui } from '../src/i18n/ui.ts';
 import { classPublicPath } from '../src/seo.ts';
 import { app } from '../src/server.ts';
 
@@ -134,6 +139,119 @@ test('locale report downloads match the English files and locale pages do not us
     assert.match(redeem, /How commodity token redemption works/);
     const diamond = (await get('/learn/how-diamond-tokenization-works')).text;
     assert.match(diamond, /How diamond commodity tokens work/);
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+const PHRASE = {
+  es: 'reservas de materias primas',
+  ja: 'コモディティ準備金',
+  ko: '원자재 준비금',
+} as const;
+
+/** English token pages keep these titles. Locale pages must not copy them. */
+function englishTokenTitle(code: string, ledger: string): string {
+  if (ledger === 'XRPL') return `${code} on XRPL · ReserveWatch`;
+  return `${code} gold commodity token on ${ledger} · ReserveWatch`;
+}
+
+function headTitles(html: string) {
+  const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '';
+  const og = html.match(/<meta property="og:title" content="([^"]*)"/)?.[1] ?? '';
+  const twitter = html.match(/<meta name="twitter:title" content="([^"]*)"/)?.[1] ?? '';
+  return { title, og, twitter };
+}
+
+test('es, ja, and ko token titles differ from each other and from English', async () => {
+  const rows = [
+    ...TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: 'XRPL' as const })),
+    ...CHAIN_TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: t.ledger === 'solana' ? 'Solana' as const : 'Stellar' as const })),
+    ...ETH_TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: 'Ethereum' as const })),
+  ];
+  assert.ok(rows.length >= 26);
+  assert.deepEqual([...new Set(rows.map(r => r.ledger))].sort(), ['Ethereum', 'Solana', 'Stellar', 'XRPL']);
+  assert.equal(ui('en').tokenTitle, '{code} · {ledger} · ReserveWatch');
+  assert.equal(fill(ui('es').tokenTitle, { code: 'PAXG', ledger: 'Solana' }), 'PAXG · Solana · reservas de materias primas · ReserveWatch');
+  assert.equal(fill(ui('ja').tokenTitle, { code: 'PAXG', ledger: 'Solana' }), 'PAXG · Solanaのコモディティ準備金 · ReserveWatch');
+  assert.equal(fill(ui('ko').tokenTitle, { code: 'PAXG', ledger: 'Solana' }), 'PAXG · Solana 원자재 준비금 · ReserveWatch');
+
+  for (const row of rows) {
+    const en = englishTokenTitle(row.code, row.ledger);
+    const titles = {
+      es: fill(ui('es').tokenTitle, row),
+      ja: fill(ui('ja').tokenTitle, row),
+      ko: fill(ui('ko').tokenTitle, row),
+    };
+    assert.notEqual(titles.es, titles.ja, row.id);
+    assert.notEqual(titles.es, titles.ko, row.id);
+    assert.notEqual(titles.ja, titles.ko, row.id);
+    for (const locale of LOCALES) {
+      const title = titles[locale];
+      assert.notEqual(title, en, `${locale} ${row.id}`);
+      assert.notEqual(title, `${row.code} · ${row.ledger} · ReserveWatch`, `${locale} ${row.id}`);
+      assert.ok(title.startsWith(`${row.code} · ${row.ledger}`), title);
+      assert.ok(title.endsWith(' · ReserveWatch'), title);
+      assert.ok(title.includes(PHRASE[locale]), title);
+      const limit = row.code.length <= 8 ? 60 : 70;
+      assert.ok(title.length > 0 && title.length <= limit, `${locale} ${row.id} ${title.length}: ${title}`);
+    }
+  }
+
+  const server = http.createServer(app);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
+  const port = (server.address() as AddressInfo).port;
+  const get = async (path: string) => {
+    const res = await fetch(`http://127.0.0.1:${port}${path}`);
+    return { status: res.status, text: await res.text() };
+  };
+  try {
+    for (const row of rows) {
+      const en = englishTokenTitle(row.code, row.ledger);
+      const english = await get(`/token/${row.id}`);
+      assert.ok(english.status === 200 || english.status === 503, `/token/${row.id} ${english.status}`);
+      const enHead = headTitles(english.text);
+      assert.equal(enHead.title, en, row.id);
+      assert.equal(enHead.og, en, row.id);
+      assert.equal(enHead.twitter, en, row.id);
+      for (const locale of LOCALES) {
+        const expected = fill(ui(locale).tokenTitle, row);
+        const page = await get(localizedHref(locale, `/token/${row.id}`));
+        assert.ok(page.status === 200 || page.status === 503, `/${locale}/token/${row.id} ${page.status}`);
+        const head = headTitles(page.text);
+        assert.equal(head.title, expected, `/${locale}/token/${row.id}`);
+        assert.equal(head.og, expected, `/${locale}/token/${row.id} og:title`);
+        assert.equal(head.twitter, expected, `/${locale}/token/${row.id} twitter:title`);
+        assert.notEqual(head.title, enHead.title);
+      }
+    }
+
+    const extra = [
+      '/',
+      '/attestations',
+      '/compare/paxg-vs-xaut',
+      '/learn/attestation-vs-audit-vs-proof-of-reserves',
+      '/methodology',
+      '/faq',
+      '/about',
+      '/developers',
+      '/reports',
+      '/reports/2026-11',
+      '/news',
+      '/news/archive',
+      '/news/2026-11-20',
+      '/alerts',
+      '/vaults',
+    ];
+    for (const path of extra) {
+      const found: string[] = [];
+      for (const locale of LOCALES) {
+        const page = await get(localizedHref(locale, path));
+        assert.equal(page.status, 200, `${locale} ${path} ${page.status}`);
+        found.push(headTitles(page.text).title);
+      }
+      assert.equal(new Set(found).size, 3, `${path} shares a title across es/ja/ko: ${found.join(' | ')}`);
+    }
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
