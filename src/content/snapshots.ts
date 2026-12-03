@@ -1,5 +1,9 @@
-// Frozen weekly ledger snapshots. Each entry is copied verbatim from the live /api/tokens feed at
-// capture time so the archive page never changes after publishing. Add new weeks to the TOP of SNAPSHOTS.
+// Frozen weekly ledger snapshots. Each entry is copied from the live readings at capture time so the
+// archive page never changes after publishing. Add new weeks to the TOP of SNAPSHOTS.
+// The committed file is a placeholder. Production swaps in the live file at deploy; do not commit that file.
+//
+// Top-level fields are the XRP Ledger section, so older entries still render. `ledgers` adds Solana and
+// Stellar when that week included them. Supplies and dollar figures are never added across ledgers.
 import type { Severity } from '../monitor.js';
 import type { Commodity } from '../config/tokens.js';
 
@@ -11,6 +15,71 @@ export interface SnapToken {
   hasPool: boolean; ammTvlUsd: number; spotUsdPerToken: number | null; pegReliable: boolean; pegRawPct: number | null;
   domain: string | null; domainVerified: boolean | null; checks: SnapCheck[];
 }
+
+/** One Solana or Stellar commodity token, frozen from the same reading the ledger page shows. */
+export interface SnapChainToken {
+  id: string;
+  name: string;
+  displayCode: string;
+  /** Commodity class. Solana and Stellar listings are gold. */
+  metal: 'gold';
+  /** Factual label from the ledger page, such as "bridged" or "0 issued on Stellar". Not a grade. */
+  label: string | null;
+  /** Reported supply. null means Not measured. 0 is a measured zero. */
+  supply: number | null;
+  holders: number | null;
+  /** Mint address, contract id, or classic asset code. */
+  address: string;
+  issuer: string | null;
+  kind: 'mint' | 'sep41' | 'classic';
+  bridged: boolean;
+  mintAuthority: string | null;
+  freezeAuthority: string | null;
+  authRequired: boolean | null;
+  revocable: boolean | null;
+  clawback: boolean | null;
+  /** Quoted USD per token. null means Not measured. */
+  priceUsd: number | null;
+  /** Quoted USD per troy ounce. null means Not measured. */
+  pricePerOz: number | null;
+  /** Quoted liquidity in USD. null means Not measured. 0 is a measured zero. Not an AMM pool. */
+  liquidityUsd: number | null;
+  /** Quote assets the site used for this token's price path. */
+  quoteAssets: string[];
+  pegNote: string;
+  spotUsd: number | null;
+  spotSource: string;
+  notes: string[];
+}
+
+export interface SnapXrplSection {
+  ledger: 'xrpl';
+  capturedAt: string;
+  ledgerIndex: number;
+  xrpUsd: number | null;
+  quoteAssets: string[];
+  tokens: SnapToken[];
+}
+
+export interface SnapChainSection {
+  ledger: 'solana' | 'stellar';
+  capturedAt: string;
+  /** Solana slot or Stellar ledger sequence. null when that endpoint did not return one. capturedAt is the timestamp the site has. */
+  cursor: number | null;
+  cursorKind: 'slot' | 'ledgerSequence';
+  spotUsd: number | null;
+  spotSource: string;
+  quoteAssets: string[];
+  tokens: SnapChainToken[];
+}
+
+export interface WeeklyLedgers {
+  xrpl: SnapXrplSection;
+  /** Omitted when that ledger was not part of the week's snapshot. */
+  solana?: SnapChainSection;
+  stellar?: SnapChainSection;
+}
+
 export interface WeeklySnapshot {
   week: string; isoWeek: string; capturedAt: string; ledgerIndex: number; xrpUsd: number | null;
   /** AMM quote assets whose pools counted toward liquidity/peg at capture time. Omitted = XRP + RLUSD (before USDV pools were read). */
@@ -18,6 +87,11 @@ export interface WeeklySnapshot {
   /** Short editorial context written at capture time (measurement changes, additions). Plain facts only. */
   notes?: string[];
   tokens: SnapToken[];
+  /**
+   * Per-ledger sections. Absent on snapshots saved before Solana and Stellar were included.
+   * A missing solana or stellar key means that ledger was not part of that week.
+   */
+  ledgers?: WeeklyLedgers;
 }
 
 export const SNAPSHOTS: WeeklySnapshot[] = [

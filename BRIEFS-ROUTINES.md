@@ -13,6 +13,12 @@ Content sink: `src/content/briefs.ts` (`BRIEFS` array, newest first). Routes: `/
 3. Redeploy. Request GSC URL inspection for `/briefs/{slug}` after first publish if indexing is slow.
 
 ## Thursday cadence
+Build that Thursday's commodity snapshot from the live readings (XRPL, Solana, and Stellar stay in separate sections). Do not commit the live `src/content/snapshots.ts`. From the repo root:
+
+`npx tsx scripts/build-weekly-snapshot.ts --date YYYY-MM-DD --out src/content/snapshots.ts`
+
+`YYYY-MM-DD` is the Thursday UTC day. The next one after 2026-12-03 is 2026-12-10. Omitting `--date` uses today's UTC date. A week already in the file is refused.
+
 Optional: if Monday scan found nothing but a weekly snapshot notes a material measurement change (e.g. new quote asset depth), publish a short `measurement` brief pointing at that week's `/snapshots/{date}`.
 
 Empty state: if `BRIEFS` is `[]`, `/briefs` shows an honest empty notice (pipeline still live).

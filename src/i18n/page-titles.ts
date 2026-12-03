@@ -268,7 +268,7 @@ export function localeNewsTagCopy(locale: ProseLocale, tag: string): LocaleHeadi
 }
 
 export function localeSnapshotCopy(locale: ProseLocale, week: string): LocaleHeading {
-  const h1 = locale === 'es' ? `Instantánea XRPL ${week}` : locale === 'ja' ? `XRPLスナップショット ${week}` : `XRPL 스냅숏 ${week}`;
+  const h1 = locale === 'es' ? `Instantánea commodity ${week}` : locale === 'ja' ? `コモディティスナップショット ${week}` : `원자재 스냅숏 ${week}`;
   return pack({ h1 }, locale);
 }
 

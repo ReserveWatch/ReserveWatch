@@ -54,6 +54,7 @@ import { amendmentsForPage, refreshAmendments, cachedAmendments } from './vaults
 import { statusHomeTile, vaultsStatusPage, STATUS_FAQ, LEARN_LOANS_PATH } from './vaults/status.js';
 import { SNAPSHOT_KEY_PATH, snapshotPublicKeyDocument, signingKeyFromEnv } from './signing.js';
 import { weeklySnapshotOf, weeklySnapshotSha256, weeklySnapshotSig, weeklySnapshotText } from './weekly-snapshots.js';
+import { chainBlocksHtml, snapshotIndexClause, snapshotLedgerIntro } from './snapshot-build.js';
 import { COMPARE_PATH, COMPARE_H1, comparePageModel, compareTableHtml, compareArticleHtml } from './content/compare-paxg-xaut.js';
 import { LEARN_ATTESTATION_PATH, LEARN_ATTESTATION_SLUG, registryTableHtml, learnAttestationBody, learnAttestationJsonLd } from './content/learn-attestation.js';
 import { tokenProductFaqs, attestationsFaqs, faqBlockHtml, compareFaqs, learnAttestationFaqs } from './content/token-faqs.js';
@@ -1426,8 +1427,8 @@ const SEV_ORDER: Severity[] = ['critical', 'warn', 'ok'];
 const snapNo = (s: WeeklySnapshot) => SNAPSHOTS.length - SNAPSHOTS.indexOf(s);
 const snapQuotes = (s: WeeklySnapshot) => s.quoteAssets ?? ['XRP', 'RLUSD'];
 const orList = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}` : xs.join('');
-const snapTitle = (s: WeeklySnapshot) => `XRPL snapshot ${s.week} · ReserveWatch`;
-const snapDescription = (s: WeeklySnapshot) => `Frozen XRPL commodity-token readings for ${s.week}: labels, supply, and liquidity. Not rewritten later. Not advice.`;
+const snapTitle = (s: WeeklySnapshot) => `Commodity snapshot ${s.week} · ReserveWatch`;
+const snapDescription = (s: WeeklySnapshot) => `Frozen commodity-token readings for ${s.week}, one section per ledger. Not added across ledgers. Not rewritten later. Not advice.`;
 
 function snapshotHighlights(s: WeeklySnapshot): string[] {
   const names = (ts: SnapToken[]) => ts.map(t => `<a href="/token/${esc(t.id)}">${esc(t.name)}</a>`).join(', ');
@@ -1520,7 +1521,7 @@ ${why.length ? `<p style="margin:8px 0 0"><b>Why:</b></p><ul>${why.map(c => `<li
     }).join('');
   }).join('');
   const table = s.tokens.map(t => `<tr><td><a href="/token/${esc(t.id)}">${esc(t.name)}</a></td><td>${badge(t.status)}</td><td>${fmt(t.circulating, 2)}</td><td>${usd(t.spotUsdPerToken)}</td><td>${t.hasPool ? usd(t.ammTvlUsd, 0) : '<span class="muted">none</span>'}</td><td>${t.pegReliable ? fmt(t.pegRawPct, 2) + '%' : '<span class="muted">not measurable</span>'}</td><td>${t.clawback ? 'yes' : 'no'}</td><td>${t.globalFreeze ? '<b>yes</b>' : 'no'}</td></tr>`).join('');
-  const title = `Ledger snapshot #${snapNo(s)}: ${longDate(s.week)}`;
+  const title = `Commodity snapshot #${snapNo(s)}: ${longDate(s.week)}`;
   return page({
     title: snapTitle(s), description: snapDescription(s), path: snapPath(s), ogType: 'article',
     jsonLd: [
@@ -1531,30 +1532,32 @@ ${why.length ? `<p style="margin:8px 0 0"><b>Why:</b></p><ul>${why.map(c => `<li
     body: `<div class="legal" style="max-width:980px"><h1>${esc(title)}</h1>
 <p class="muted">ISO week ${esc(s.isoWeek)} · readings captured ${esc(s.capturedAt)} (${esc(etTime(s.capturedAt))}) · XRPL ledger ~${esc(s.ledgerIndex)} · XRP/USD ${usd(s.xrpUsd, 4)}</p>
 <p class="notice"><b>Automated readings, not advice.</b> This page is a frozen copy of the <b>legacy worst-check labels</b> (OK / WARN / CRITICAL) as saved on this date. Those words are not rewritten to the live comparison menu. A WARN here may be only an issuer control or a missing measurement. Trading volume was not recorded in this copy; the newest exchange page cannot be paged back to this week, so the number was not reconstructed. Live volume is on the <a href="/">home page</a>. It is not investment advice, not an audit, and not proof of reserves. See each token page for the current comparison, and the <a href="/methodology">methodology</a> for both models.</p>
+${snapshotLedgerIntro()}
 ${s.notes?.length ? `<h2>Context for this snapshot</h2><ul>${s.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-<h2>At a glance</h2>
-<p>We tracked <b>${s.tokens.length}</b> commodity tokens: <b>${count('critical')}</b> ${badge('critical')}, <b>${count('warn')}</b> ${badge('warn')}, <b>${count('ok')}</b> ${badge('ok')}.</p>
+<h2>XRPL at a glance</h2>
+<p>On the XRP Ledger this snapshot tracked <b>${s.tokens.length}</b> commodity tokens: <b>${count('critical')}</b> ${badge('critical')}, <b>${count('warn')}</b> ${badge('warn')}, <b>${count('ok')}</b> ${badge('ok')}. That count is XRPL only.</p>
 <ul>${snapshotHighlights(s).map(h => `<li>${h}</li>`).join('')}</ul>
-<h2>What changed since the previous snapshot</h2>${snapshotChanges(s, prev)}
-<h2>Each token and why</h2>${groups}
-<h2>Summary table</h2>
+<h2>What changed on XRPL since the previous snapshot</h2>${snapshotChanges(s, prev)}
+<h2>Each XRPL token and why</h2>${groups}
+<h2>XRPL summary</h2>
 <table><tr><th>Token</th><th>Label</th><th>Circulating</th><th>Spot / token</th><th>AMM TVL</th><th>Peg vs spot</th><th>Clawback</th><th>Global freeze</th></tr>${table}</table>
-<p class="muted">Canonical JSON: <a href="/snapshots/${esc(s.week)}.json">/snapshots/${esc(s.week)}.json</a>${signingKeyFromEnv() ? ` · signature <a href="/snapshots/${esc(s.week)}.json.sig">.sig</a>` : ''} · <a href="/developers#verify-signatures">how to verify</a>. Source: <a href="/api/tokens">/api/tokens</a> at capture time. AMM pools counted: ${esc(snapQuotes(s).join(', '))}. Spot metal prices from a public price API (metals only). ${prev ? `Previous: <a href="${snapPath(prev)}">snapshot #${snapNo(prev)}, ${longDate(prev.week)}</a>. ` : ''}${next ? `Next: <a href="${snapPath(next)}">snapshot #${snapNo(next)}, ${longDate(next.week)}</a>. ` : ''}<a href="/snapshots">All weekly snapshots</a>.</p></div>` });
+${chainBlocksHtml(s, prev)}
+<p class="muted">Canonical JSON: <a href="/snapshots/${esc(s.week)}.json">/snapshots/${esc(s.week)}.json</a>${signingKeyFromEnv() ? ` · signature <a href="/snapshots/${esc(s.week)}.json.sig">.sig</a>` : ''} · <a href="/developers#verify-signatures">how to verify</a>. XRPL source: <a href="/api/tokens">/api/tokens</a> at capture time. Solana and Stellar, when this week includes them, use <a href="/api/tokens?ledger=solana">/api/tokens?ledger=solana</a> and <a href="/api/tokens?ledger=stellar">/api/tokens?ledger=stellar</a>. AMM pools counted on XRPL: ${esc(snapQuotes(s).join(', '))}. Spot metal prices from a public price API (metals only). ${prev ? `Previous: <a href="${snapPath(prev)}">snapshot #${snapNo(prev)}, ${longDate(prev.week)}</a>. ` : ''}${next ? `Next: <a href="${snapPath(next)}">snapshot #${snapNo(next)}, ${longDate(next.week)}</a>. ` : ''}<a href="/snapshots">All weekly snapshots</a>.</p></div>` });
 }
 
 function snapshotsIndex() {
   const rows = SNAPSHOTS.map(s => {
     const c = (v: Severity) => s.tokens.filter(t => t.status === v).length;
-    return `<li><a href="${snapPath(s)}"><b>Snapshot #${snapNo(s)} — ${esc(longDate(s.week))}</b></a> <span class="muted">(${esc(s.isoWeek)})</span> — ${s.tokens.length} tokens: ${c('critical')} CRITICAL, ${c('warn')} WARN, ${c('ok')} OK</li>`;
+    return `<li><a href="${snapPath(s)}"><b>Snapshot #${snapNo(s)} — ${esc(longDate(s.week))}</b></a> <span class="muted">(${esc(s.isoWeek)})</span> — ${esc(snapshotIndexClause(s, { critical: c('critical'), warn: c('warn'), ok: c('ok') }))}</li>`;
   }).join('');
   return page({
-    title: 'Weekly XRPL snapshots · ReserveWatch',
-    description: 'Frozen weekly copies of XRPL commodity-token readings. Labels stay as published. Not rewritten later. Not advice.',
+    title: 'Weekly commodity snapshots · ReserveWatch',
+    description: 'Frozen weekly commodity-token readings by ledger. Solana and Stellar only when that week included them. Not added across ledgers. Not advice.',
     path: '/snapshots', ogType: 'website',
     jsonLd: [breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Weekly snapshots', path: '/snapshots' }]), snapshotsDatasetLd()],
-    body: `<div class="legal"><h1>Weekly ledger snapshots</h1>
-<p class="answer">These pages are frozen weekly copies of the legacy worst-check labels. They are not rewritten when the live comparison changes. The current reading is on the <a href="/state">state page</a>.</p>
-<p>Once a week we save a frozen copy of ReserveWatch's raw checks for every tracked XRPL commodity token: the legacy OK, WARN, or CRITICAL overall, why, and what changed since the week before. Those archived labels are not relabeled when the live site's comparison menu changes. Live comparison is on the <a href="/">home page</a>; every legacy-label change between snapshots is in the <a href="/alerts">alert log</a>. Each week also has a canonical JSON file at <code>/snapshots/YYYY-MM-DD.json</code> and, when a signing key is configured, a detached Ed25519 signature at <code>.json.sig</code>. <a href="/developers#verify-signatures">How to verify</a>.</p>
+    body: `<div class="legal"><h1>Weekly commodity snapshots</h1>
+<p class="answer">These pages are frozen weekly copies of commodity-token readings. Each ledger is listed on its own. Supplies and dollar figures are not added across ledgers. They are not rewritten when the live comparison changes. The current XRPL reading is on the <a href="/state">state page</a>.</p>
+<p>Once a week we save a frozen copy of the XRP Ledger raw checks for every tracked commodity token: the legacy OK, WARN, or CRITICAL overall, why, and what changed since the week before. Those archived labels are not relabeled when the live site's comparison menu changes. Weeks that include Solana and Stellar also freeze the supply, issuer, mint, or contract fields those ledger pages show. Older weeks say so instead of inventing a section. Live comparison is on the <a href="/">home page</a>, <a href="/ledger/solana">Solana</a>, and <a href="/ledger/stellar">Stellar</a>. Every XRPL legacy-label change between snapshots is in the <a href="/alerts">alert log</a>. Each week also has a canonical JSON file at <code>/snapshots/YYYY-MM-DD.json</code> and, when a signing key is configured, a detached Ed25519 signature at <code>.json.sig</code>. <a href="/developers#verify-signatures">How to verify</a>.</p>
 <ul>${rows}</ul>
 <p class="notice">Automated readings of public ledger data, not investment advice, not an audit, and not proof of reserves. See the <a href="/methodology">methodology</a>.</p>
 ${citeLine('/snapshots')}</div>` });
@@ -3487,8 +3490,11 @@ function localeLedger(id: string, locale: ProseLocale): string | null {
   });
 }
 function localeSnapshots(locale: ProseLocale): string {
-  const title = locale === 'es' ? 'Instantáneas semanales · ReserveWatch' : locale === 'ja' ? '週次スナップショット · ReserveWatch' : '주간 스냅숏 · ReserveWatch';
-  const rows = SNAPSHOTS.map(s => `<li><a href="${esc(localizedHref(locale, `/snapshots/${s.week}`))}">${esc(s.week)}</a></li>`).join('');
+  const title = locale === 'es' ? 'Instantáneas commodity · ReserveWatch' : locale === 'ja' ? '週次コモディティスナップショット · ReserveWatch' : '주간 원자재 스냅숏 · ReserveWatch';
+  const rows = SNAPSHOTS.map(s => {
+    const c = (v: Severity) => s.tokens.filter(t => t.status === v).length;
+    return `<li><a href="${esc(localizedHref(locale, `/snapshots/${s.week}`))}">${esc(s.week)}</a> <span class="muted">${esc(snapshotIndexClause(s, { critical: c('critical'), warn: c('warn'), ok: c('ok') }))}</span></li>`;
+  }).join('');
   return page({
     title: title.slice(0, 60), description: pageNotice(locale, 'snapshot').slice(0, 155), path: localizedHref(locale, '/snapshots'), locale,
     alternates: alternatePathsFor('/snapshots'),
@@ -3501,10 +3507,11 @@ function localeSnapshot(week: string, locale: ProseLocale): string | null {
   const titled = localeSnapshotCopy(locale, week);
   const rows = s.tokens.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(legacyStatusWord(t.status, locale))}</td><td>${t.circulating == null ? esc(ui(locale).notMeasured) : esc(new Intl.NumberFormat(locale).format(t.circulating))}</td></tr>`).join('');
   const head = locale === 'es' ? '<th>Token</th><th>Etiqueta legada</th><th>Circulante</th>' : locale === 'ja' ? '<th>トークン</th><th>従来のラベル</th><th>流通</th>' : '<th>토큰</th><th>이전 라벨</th><th>유통</th>';
+  const i = SNAPSHOTS.indexOf(s);
   return page({
     title: titled.title, description: pageNotice(locale, 'snapshot').slice(0, 155), path: localizedHref(locale, `/snapshots/${week}`), locale,
     alternates: alternatePathsFor(`/snapshots/${week}`),
-    body: `<div class="legal"><h1>${esc(titled.h1)}</h1><p class="notice">${esc(pageNotice(locale, 'snapshot'))}</p><table><tr>${head}</tr>${rows}</table></div>`,
+    body: `<div class="legal"><h1>${esc(titled.h1)}</h1><p class="notice">${esc(pageNotice(locale, 'snapshot'))}</p>${snapshotLedgerIntro()}<h2>XRPL</h2><table><tr>${head}</tr>${rows}</table>${chainBlocksHtml(s, SNAPSHOTS[i + 1])}</div>`,
   });
 }
 function localeBriefs(locale: ProseLocale): string {

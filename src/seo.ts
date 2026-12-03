@@ -123,16 +123,20 @@ export function tokenThingLd(t: { id: string; name: string; description: string;
   };
 }
 
-/** The weekly snapshot archive as a dataset. Each frozen page is one distribution. */
+/** The weekly snapshot archive as a dataset. Each frozen page and its JSON file is one distribution. */
 export function snapshotsDatasetLd() {
   return {
     '@context': 'https://schema.org', '@type': 'Dataset', '@id': abs('/snapshots') + '#dataset',
-    name: 'ReserveWatch weekly XRPL commodity token snapshots',
-    description: 'Frozen weekly copies of automated XRP Ledger readings for tracked commodity tokens. Legacy OK, WARN, and CRITICAL labels are the worst raw check from that week. They are not rewritten later, and they are not audits or proof of reserves.',
+    name: 'ReserveWatch weekly commodity token snapshots',
+    description: 'Frozen weekly copies of commodity-token readings. Each week lists the XRP Ledger, and Solana and Stellar when that week included them. Older weeks without those ledgers stay as published. Supplies and dollar figures are not added across ledgers. Legacy OK, WARN, and CRITICAL labels are the XRPL worst raw check from that week. They are not rewritten later, and they are not audits or proof of reserves.',
     url: abs('/snapshots'), isAccessibleForFree: true, inLanguage: 'en',
     license: abs(DATA_LICENSE_PATH),
     creator: orgRef(), publisher: orgRef(),
-    distribution: SNAPSHOTS.map(s => ({ '@type': 'DataDownload', encodingFormat: 'text/html', contentUrl: abs(`/snapshots/${s.week}`) })),
+    measurementTechnique: 'XRPL account, trust-line, and AMM reads, plus the same Solana RPC and Stellar Horizon or Soroban reads as the ledger pages. Each ledger is stored in its own section. Figures are not added across ledgers.',
+    distribution: SNAPSHOTS.flatMap(s => ([
+      { '@type': 'DataDownload', encodingFormat: 'text/html', contentUrl: abs(`/snapshots/${s.week}`) },
+      { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: abs(`/snapshots/${s.week}.json`) },
+    ])),
   };
 }
 
@@ -239,7 +243,7 @@ ${learn.map(l => `- [${l.title}](${l.href}): ${l.note}`).join('\n')}
 - [Commodities](${abs('/commodities')}): asset classes on the XRP Ledger, including classes with no public issuer tracked yet.
 - [State of XRPL commodity tokens](${abs('/state')}): issuers, tokens, AMM depth, 7-day volume, and legacy counts from the current reading.
 ${CLASS_PAGES.filter(c => TOKENS.some(t => c.codes.includes(t.metal))).map(c => `- [${c.h1}](${abs(classPublicPath(c.slug))}): tracked ${c.slug} tokens with live readings.`).join('\n')}
-- [Weekly snapshots](${abs('/snapshots')}): frozen weekly copies of the automated checks. Each week: ${abs('/snapshots')}/{YYYY-MM-DD}.
+- [Weekly snapshots](${abs('/snapshots')}): frozen weekly copies of commodity-token readings. Each week lists XRPL, and Solana and Stellar when that week included them. Supplies are not added across ledgers. Each week: ${abs('/snapshots')}/{YYYY-MM-DD}. JSON: ${abs('/snapshots')}/{YYYY-MM-DD}.json.
 - [Briefs](${abs('/briefs')}): short dated notes when a new commodity issuer appears or a CRITICAL / soft-label situation is worth documenting. Each brief: ${abs('/briefs')}/{slug}.
 News: /news (daily summaries with sources), RSS /news/feed.xml, JSON /api/news
 - [About](${abs('/about')}): what ${SITE_NAME} watches and what it does not do.
