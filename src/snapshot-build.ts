@@ -2,6 +2,7 @@
 // XRPL, Solana, and Stellar stay in separate sections. This module never adds
 // supplies or dollar figures across ledgers, tokens, or quote assets.
 import { QUOTE_ASSETS } from './config/tokens.js';
+import type { Locale } from './i18n/locales.js';
 import type { ChainReading } from './ledgers/read.js';
 import type { Snapshot, TokenReport } from './monitor.js';
 import type { SnapChainSection, SnapChainToken, SnapToken, WeeklySnapshot } from './content/snapshots.js';
@@ -239,13 +240,37 @@ export function snapshotArchiveClause(s: WeeklySnapshot): string {
   return `XRPL: ${s.tokens.length} tokens. ${solana}. ${stellar}. ${LEDGER_SEPARATION}`;
 }
 
-function cursorLine(section: SnapChainSection): string {
-  const name = section.ledger === 'solana' ? 'Solana slot' : 'Stellar ledger sequence';
-  const cursor = section.cursor == null ? 'Not measured' : section.cursor.toLocaleString('en-US');
+const READING: Record<Locale, { captured: string; xrpl: string; solana: string; stellar: string; notMeasured: string }> = {
+  en: { captured: 'readings captured', xrpl: 'XRPL ledger', solana: 'Solana slot', stellar: 'Stellar ledger sequence', notMeasured: 'Not measured' },
+  es: { captured: 'lecturas capturadas', xrpl: 'libro XRPL', solana: 'ranura de Solana', stellar: 'secuencia del libro de Stellar', notMeasured: 'No medido' },
+  ja: { captured: '取得した読取り', xrpl: 'XRPL台帳', solana: 'Solanaスロット', stellar: 'Stellar台帳番号', notMeasured: '測定されていない' },
+  ko: { captured: '가져온 판독', xrpl: 'XRPL 원장', solana: 'Solana 슬롯', stellar: 'Stellar 원장 시퀀스', notMeasured: '측정되지 않음' },
+};
+
+/** Eastern Time clock, same shape as the XRPL line on the English snapshot page. */
+function etClock(iso: string, locale: Locale): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const tag = locale === 'en' ? 'en-US' : locale;
+  return d.toLocaleString(tag, { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' }) + ' ET';
+}
+
+/**
+ * One ledger's reading point and capture time.
+ * English matches the page header: "readings captured {iso} ({ET}) · XRPL ledger ~{index}".
+ */
+export function ledgerReadingLine(kind: 'xrpl' | 'solana' | 'stellar', capturedAt: string, point: number | null, locale: Locale = 'en'): string {
+  const copy = READING[locale];
+  const label = kind === 'xrpl' ? copy.xrpl : kind === 'solana' ? copy.solana : copy.stellar;
+  const pointText = point == null || !Number.isFinite(point) ? `${label}: ${copy.notMeasured}` : `${label} ~${point}`;
+  return `${copy.captured} ${capturedAt} (${etClock(capturedAt, locale)}) · ${pointText}`;
+}
+
+function spotLine(section: SnapChainSection): string {
   const spot = section.spotUsd == null ? 'Gold spot: Not measured' : `Gold spot ${moneyText(section.spotUsd)}/troy oz`;
   const source = section.spotSource ? ` (${section.spotSource})` : '';
   const quotes = section.quoteAssets.length ? section.quoteAssets.join(', ') : 'Not measured';
-  return `${name}: ${cursor}. Reading time ${section.capturedAt}. ${spot}${source}. Quote asset: ${quotes}.`;
+  return `${spot}${source}. Quote asset: ${quotes}.`;
 }
 
 function flagText(value: boolean | null, on: string, off: string): string {
@@ -293,7 +318,7 @@ function chainChanges(current: SnapChainSection, previous: SnapChainSection | nu
   return `<ul>${lines.join('')}</ul>`;
 }
 
-function chainSectionHtml(section: SnapChainSection, previous: SnapChainSection | null): string {
+function chainSectionHtml(section: SnapChainSection, previous: SnapChainSection | null, locale: Locale): string {
   const name = section.ledger === 'solana' ? 'Solana' : 'Stellar';
   const href = `/ledger/${section.ledger}`;
   const rows = section.tokens.map(token => `<tr>
@@ -309,18 +334,19 @@ function chainSectionHtml(section: SnapChainSection, previous: SnapChainSection 
     ? `<details class="fold"><summary>Notes for this ${name} section</summary><div class="fold-body">${section.tokens.map(token => token.notes.length ? `<p><b>${esc(token.name)}</b></p><ul>${token.notes.map(note => `<li>${esc(note)}</li>`).join('')}</ul>` : '').join('')}</div></details>`
     : '';
   return `<h2>${name}</h2>
-<p class="muted">${esc(cursorLine(section))}</p>
+<p class="muted">${esc(ledgerReadingLine(section.ledger, section.capturedAt, section.cursor, locale))}</p>
+<p class="muted">${esc(spotLine(section))}</p>
 <p>${name} commodity-token readings from the same public fields as <a href="${href}">${href}</a>. AMM pool tables are not available on this ledger. These figures are not added to any other ledger. A missing mint or freeze authority is Not measured. It is not proof the authority is gone.</p>
 <table><tr><th>Token</th><th>Supply</th><th>Holders</th><th>Issuer, mint, or contract</th><th>Quoted liquidity</th><th>Quoted price</th><th>Price note</th></tr>${rows}</table>
 ${chainChanges(section, previous)}
 ${notes}`;
 }
 
-export function chainBlocksHtml(current: WeeklySnapshot, previous?: WeeklySnapshot): string {
+export function chainBlocksHtml(current: WeeklySnapshot, previous?: WeeklySnapshot, locale: Locale = 'en'): string {
   const blocks = (['solana', 'stellar'] as const).map(ledger => {
     const section = current.ledgers?.[ledger];
     if (!section) return `<h2>${ledger === 'solana' ? 'Solana' : 'Stellar'}</h2><p>${esc(NOT_IN_SNAPSHOT[ledger])}</p>`;
-    return chainSectionHtml(section, previous?.ledgers?.[ledger] ?? null);
+    return chainSectionHtml(section, previous?.ledgers?.[ledger] ?? null, locale);
   });
   return blocks.join('');
 }

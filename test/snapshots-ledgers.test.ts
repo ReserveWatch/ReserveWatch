@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { SNAPSHOTS } from '../src/content/snapshots.ts';
+import { SNAPSHOTS, type WeeklySnapshot } from '../src/content/snapshots.ts';
 import type { ChainReading } from '../src/ledgers/read.ts';
 import { llmsFullTxt, type LlmsFullInput } from '../src/llms-full.ts';
 import type { Snapshot, TokenReport } from '../src/monitor.ts';
@@ -56,15 +56,17 @@ function xrplSnap(): Snapshot {
 }
 
 function sample() {
+  const solana = chain({ updatedAt: '2026-12-10T15:02:00.000Z' });
   const stellar = chain({
     id: 'stellar-vnxau', ledger: 'stellar', name: 'VNX Gold (VNXAU)', project: 'VNX', displayCode: 'VNXAU',
     kind: 'classic', address: 'VNXAU', issuer: 'GCKIYYQVIFBIFDRN7BNDNHL3UZSFHT5NHDAISG2N3MWCZY3WNXL3LXN3',
     supply: 0, countInTotal: false, pegNote: 'Price vs spot is not available.',
+    updatedAt: '2026-12-10T15:04:00.000Z',
   });
   return buildWeeklySnapshot({
     week: '2026-12-10',
     xrpl: xrplSnap(),
-    chain: [chain(), stellar],
+    chain: [solana, stellar],
     solanaSlot: null,
     stellarLedger: 55001234,
   });
@@ -103,14 +105,29 @@ test('missing dollars render as Not measured and a Stellar zero stays measured',
   const stellar = html.split('<h2>Stellar</h2>')[1] ?? '';
   assert.match(solana, /Not measured/);
   assert.match(solana, /Solana slot: Not measured/);
+  assert.match(solana, /readings captured 2026-12-10T15:02:00\.000Z/);
+  assert.match(solana, /ET/);
   assert.match(solana, /commodity-token/);
   assert.equal(solana.includes('$0'), false);
   assert.equal(solana.includes('RLUSD'), false);
   assert.equal(solana.includes('333333'), false);
   assert.match(stellar, /0 issued on Stellar/);
   assert.match(stellar, /USDC/);
-  assert.match(stellar, /55,001,234/);
+  assert.match(stellar, /Stellar ledger sequence ~55001234/);
+  assert.match(stellar, /readings captured 2026-12-10T15:04:00\.000Z/);
   assert.match(stellar, /not added to any other ledger/);
+  const es = chainBlocksHtml(sample(), undefined, 'es');
+  assert.match(es, /lecturas capturadas/);
+  assert.match(es, /ranura de Solana: No medido/);
+  assert.match(es, /secuencia del libro de Stellar ~55001234/);
+  const ja = chainBlocksHtml(sample(), undefined, 'ja');
+  assert.match(ja, /取得した読取り/);
+  assert.match(ja, /Solanaスロット: 測定されていない/);
+  assert.match(ja, /Stellar台帳番号 ~55001234/);
+  const ko = chainBlocksHtml(sample(), undefined, 'ko');
+  assert.match(ko, /가져온 판독/);
+  assert.match(ko, /Solana 슬롯: 측정되지 않음/);
+  assert.match(ko, /Stellar 원장 시퀀스 ~55001234/);
   assert.equal(html.includes('111,211'), false);
   assert.equal(/Verified|safe to buy|Peak Academic|OnchainAccord/i.test(html), false);
   const priced = buildWeeklySnapshot({
@@ -122,23 +139,71 @@ test('missing dollars render as Not measured and a Stellar zero stays measured',
   });
   assert.equal(priced.ledgers?.solana?.tokens[0]?.liquidityUsd, 0);
   assert.equal(priced.ledgers?.solana?.cursor, 42);
-  assert.match(chainBlocksHtml(priced), /\$0\. Measured zero\./);
+  const pricedHtml = chainBlocksHtml(priced);
+  assert.match(pricedHtml, /\$0\. Measured zero\./);
+  assert.match(pricedHtml, /Solana slot ~42/);
+  assert.match(pricedHtml, /Stellar ledger sequence: Not measured/);
   const omitted = { ...priced, ledgers: { xrpl: priced.ledgers!.xrpl, solana: priced.ledgers!.solana } };
   assert.match(chainBlocksHtml(omitted), missingLedger('Stellar'));
 });
 
-test('older committed snapshots stay XRPL-only and still name the missing ledgers', () => {
+function withoutLedgers(s: WeeklySnapshot): WeeklySnapshot {
+  const copy: WeeklySnapshot = { ...s, tokens: s.tokens.slice() };
+  delete copy.ledgers;
+  return copy;
+}
+
+test('weeks without ledgers stay XRPL-only and a three-ledger week is allowed', () => {
   assert.ok(SNAPSHOTS.length >= 1);
+  const three = sample();
+  const older = withoutLedgers(SNAPSHOTS[SNAPSHOTS.length - 1]);
+  assert.ok(three.week > older.week);
+  assert.ok(three.ledgers?.xrpl && three.ledgers.solana && three.ledgers.stellar);
+  assert.equal(older.ledgers, undefined);
+
+  const oldHtml = chainBlocksHtml(older);
+  assert.match(oldHtml, missingLedger('Solana'));
+  assert.match(oldHtml, missingLedger('Stellar'));
+  assert.equal(oldHtml.includes('solana-paxg'), false);
+  assert.equal(oldHtml.includes('$0'), false);
+
+  const newHtml = chainBlocksHtml(three, older);
+  assert.equal(missingLedger('Solana').test(newHtml), false);
+  assert.equal(missingLedger('Stellar').test(newHtml), false);
+  assert.match(newHtml, /readings captured 2026-12-10T15:02:00\.000Z \(Dec 10, 2026, 10:02 AM ET\) · Solana slot: Not measured/);
+  assert.match(newHtml, /readings captured 2026-12-10T15:04:00\.000Z \(Dec 10, 2026, 10:04 AM ET\) · Stellar ledger sequence ~55001234/);
+  assert.match(newHtml, /Stellar ledger sequence ~55001234/);
+  const solana = newHtml.split('<h2>Solana</h2>')[1]?.split('<h2>Stellar</h2>')[0] ?? '';
+  assert.match(solana, /Not measured/);
+  assert.equal(solana.includes('$0'), false);
+  assert.equal(newHtml.includes('111,211'), false);
+  const packed = JSON.parse(weeklySnapshotText(three)) as Record<string, unknown>;
+  for (const key of ['crossChainTotal', 'combinedUsd', 'totalSupply', 'totalUsd']) assert.equal(key in packed, false, key);
+
   for (const snap of SNAPSHOTS) {
-    assert.equal(snap.ledgers, undefined, snap.week);
     assert.equal(typeof snap.ledgerIndex, 'number');
     assert.ok(snap.tokens.length > 0);
+    const html = chainBlocksHtml(snap);
+    const file = JSON.parse(weeklySnapshotText(snap)) as Record<string, unknown>;
+    for (const key of ['crossChainTotal', 'combinedUsd', 'totalSupply', 'totalUsd']) assert.equal(key in file, false, `${snap.week} ${key}`);
+    if (!snap.ledgers) {
+      assert.match(html, missingLedger('Solana'));
+      assert.match(html, missingLedger('Stellar'));
+      assert.equal(html.includes('solana-paxg'), false);
+      assert.equal(html.includes('$0'), false);
+      continue;
+    }
+    assert.ok(snap.ledgers.xrpl, snap.week);
+    for (const token of [...(snap.ledgers.solana?.tokens ?? []), ...(snap.ledgers.stellar?.tokens ?? [])]) {
+      if (token.liquidityUsd == null) assert.equal(moneyText(token.liquidityUsd), 'Not measured');
+      if (token.priceUsd == null) assert.equal(moneyText(token.priceUsd), 'Not measured');
+      if (token.liquidityUsd === 0) assert.match(moneyText(token.liquidityUsd), /\$0\. Measured zero\./);
+    }
+    if (snap.ledgers.solana) assert.match(html, new RegExp(snap.ledgers.solana.cursor == null ? 'Solana slot: Not measured' : `Solana slot ~${snap.ledgers.solana.cursor}`));
+    if (snap.ledgers.stellar) assert.match(html, new RegExp(snap.ledgers.stellar.cursor == null ? 'Stellar ledger sequence: Not measured' : `Stellar ledger sequence ~${snap.ledgers.stellar.cursor}`));
+    if (!snap.ledgers.solana) assert.match(html, missingLedger('Solana'));
+    if (!snap.ledgers.stellar) assert.match(html, missingLedger('Stellar'));
   }
-  const html = chainBlocksHtml(SNAPSHOTS[0], SNAPSHOTS[1]);
-  assert.match(html, missingLedger('Solana'));
-  assert.match(html, missingLedger('Stellar'));
-  assert.equal(html.includes('solana-paxg'), false);
-  assert.equal(html.includes('$0'), false);
 });
 
 test('the archive text, dataset, and llms file keep ledgers separate', () => {
@@ -195,9 +260,44 @@ test('old snapshot pages and JSON keep the XRPL copy and say Solana and Stellar 
     assert.equal(body.week, '2026-11-05');
     assert.equal(body.ledgers, undefined);
     assert.ok(body.tokens.length > 0);
+    const xrplLine = 'readings captured 2026-11-05T15:01:59.753Z (Nov 5, 2026, 10:01 AM ET) · XRPL ledger ~108133814';
+    assert.equal(html.split(xrplLine).length - 1, 2);
+    const glance = html.split('<h2>XRPL at a glance</h2>')[1]?.split('<h2>')[0] ?? '';
+    assert.match(glance, /readings captured 2026-11-05T15:01:59\.753Z \(Nov 5, 2026, 10:01 AM ET\) · XRPL ledger ~108133814/);
     const es = await (await get('/es/snapshots/2026-11-05')).text();
     assert.match(es, missingLedger('Solana'));
     assert.match(es, /commodity/);
+    const esXrpl = es.split('<h2>XRPL</h2>')[1]?.split('<h2>')[0] ?? '';
+    assert.match(esXrpl, /lecturas capturadas 2026-11-05T15:01:59\.753Z/);
+    assert.match(esXrpl, /libro XRPL ~108133814/);
+    const ja = await (await get('/ja/snapshots/2026-11-05')).text();
+    assert.match(ja.split('<h2>XRPL</h2>')[1]?.split('<h2>')[0] ?? '', /取得した読取り/);
+    assert.match(ja, /XRPL台帳 ~108133814/);
+    const ko = await (await get('/ko/snapshots/2026-11-05')).text();
+    assert.match(ko.split('<h2>XRPL</h2>')[1]?.split('<h2>')[0] ?? '', /가져온 판독/);
+    assert.match(ko, /XRPL 원장 ~108133814/);
+    const withLedgers = SNAPSHOTS.find(s => s.ledgers?.solana && s.ledgers?.stellar);
+    if (withLedgers) {
+      const live = await (await get(`/snapshots/${withLedgers.week}`)).text();
+      const solana = live.split('<h2>Solana</h2>')[1]?.split('<h2>Stellar</h2>')[0] ?? '';
+      const stellar = live.split('<h2>Stellar</h2>')[1] ?? '';
+      const sol = withLedgers.ledgers!.solana!;
+      const stel = withLedgers.ledgers!.stellar!;
+      assert.match(solana, new RegExp(sol.cursor == null ? 'Solana slot: Not measured' : `Solana slot ~${sol.cursor}`));
+      assert.match(solana, new RegExp(`readings captured ${sol.capturedAt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+      assert.match(stellar, new RegExp(stel.cursor == null ? 'Stellar ledger sequence: Not measured' : `Stellar ledger sequence ~${stel.cursor}`));
+      assert.match(stellar, new RegExp(`readings captured ${stel.capturedAt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+      assert.equal(solana.includes('111,211'), false);
+      const esLive = await (await get(`/es/snapshots/${withLedgers.week}`)).text();
+      assert.match(esLive, /ranura de Solana/);
+      assert.match(esLive, /secuencia del libro de Stellar/);
+      const jaLive = await (await get(`/ja/snapshots/${withLedgers.week}`)).text();
+      assert.match(jaLive, /Solanaスロット/);
+      assert.match(jaLive, /Stellar台帳番号/);
+      const koLive = await (await get(`/ko/snapshots/${withLedgers.week}`)).text();
+      assert.match(koLive, /Solana 슬롯/);
+      assert.match(koLive, /Stellar 원장 시퀀스/);
+    }
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }

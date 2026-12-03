@@ -54,7 +54,7 @@ import { amendmentsForPage, refreshAmendments, cachedAmendments } from './vaults
 import { statusHomeTile, vaultsStatusPage, STATUS_FAQ, LEARN_LOANS_PATH } from './vaults/status.js';
 import { SNAPSHOT_KEY_PATH, snapshotPublicKeyDocument, signingKeyFromEnv } from './signing.js';
 import { weeklySnapshotOf, weeklySnapshotSha256, weeklySnapshotSig, weeklySnapshotText } from './weekly-snapshots.js';
-import { chainBlocksHtml, snapshotIndexClause, snapshotLedgerIntro } from './snapshot-build.js';
+import { chainBlocksHtml, ledgerReadingLine, snapshotIndexClause, snapshotLedgerIntro } from './snapshot-build.js';
 import { COMPARE_PATH, COMPARE_H1, comparePageModel, compareTableHtml, compareArticleHtml } from './content/compare-paxg-xaut.js';
 import { LEARN_ATTESTATION_PATH, LEARN_ATTESTATION_SLUG, registryTableHtml, learnAttestationBody, learnAttestationJsonLd } from './content/learn-attestation.js';
 import { tokenProductFaqs, attestationsFaqs, faqBlockHtml, compareFaqs, learnAttestationFaqs } from './content/token-faqs.js';
@@ -1537,6 +1537,7 @@ ${why.length ? `<p style="margin:8px 0 0"><b>Why:</b></p><ul>${why.map(c => `<li
 ${snapshotLedgerIntro()}
 ${s.notes?.length ? `<h2>Context for this snapshot</h2><ul>${s.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
 <h2>XRPL at a glance</h2>
+<p class="muted">${esc(ledgerReadingLine('xrpl', s.ledgers?.xrpl.capturedAt ?? s.capturedAt, s.ledgers?.xrpl.ledgerIndex ?? s.ledgerIndex))}</p>
 <p>On the XRP Ledger this snapshot tracked <b>${s.tokens.length}</b> commodity tokens: <b>${count('critical')}</b> ${badge('critical')}, <b>${count('warn')}</b> ${badge('warn')}, <b>${count('ok')}</b> ${badge('ok')}. That count is XRPL only.</p>
 <ul>${snapshotHighlights(s).map(h => `<li>${h}</li>`).join('')}</ul>
 <h2>What changed on XRPL since the previous snapshot</h2>${snapshotChanges(s, prev)}
@@ -3548,7 +3549,7 @@ function localeSnapshot(week: string, locale: ProseLocale): string | null {
   return page({
     title: titled.title, description: pageNotice(locale, 'snapshot').slice(0, 155), path: localizedHref(locale, `/snapshots/${week}`), locale,
     alternates: alternatePathsFor(`/snapshots/${week}`),
-    body: `<div class="legal"><h1>${esc(titled.h1)}</h1><p class="notice">${esc(pageNotice(locale, 'snapshot'))}</p>${snapshotLedgerIntro()}<h2>XRPL</h2><table><tr>${head}</tr>${rows}</table>${chainBlocksHtml(s, SNAPSHOTS[i + 1])}</div>`,
+    body: `<div class="legal"><h1>${esc(titled.h1)}</h1><p class="notice">${esc(pageNotice(locale, 'snapshot'))}</p>${snapshotLedgerIntro()}<h2>XRPL</h2><p class="muted">${esc(ledgerReadingLine('xrpl', s.ledgers?.xrpl.capturedAt ?? s.capturedAt, s.ledgers?.xrpl.ledgerIndex ?? s.ledgerIndex, locale))}</p><table><tr>${head}</tr>${rows}</table>${chainBlocksHtml(s, SNAPSHOTS[i + 1], locale)}</div>`,
   });
 }
 function localeBriefs(locale: ProseLocale): string {
