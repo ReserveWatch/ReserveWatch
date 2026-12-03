@@ -44,7 +44,7 @@ import { DATE_RE, listDaily, publishDaily, readDaily, readDailySig, readingHash,
 import { NEUTRALITY, VAULTS_METHOD_PATH, VAULTS_METHOD_VERSION } from './vaults/method.js';
 import { licencePageVaultsHtml, scopeLineHtml, CC_BY_URL } from './vaults/licence.js';
 import { brokerPayload, calendarPayload, loansPayload, overviewPayload, snapshotsListPayload, vaultPayload, type VaultsDataCtx } from './vaults/tools.js';
-import { rateLimiter, RATE_LIMIT_PER_MIN } from './ratelimit.js';
+import { clientIp, rateLimiter, RATE_LIMIT_PER_MIN } from './ratelimit.js';
 import { paidLimitChoice } from './paid/access.js';
 import { paidSurfacePath, paidTierEnabled } from './paid/config.js';
 import { deliverChangeAlerts, deliverVaultStatuses } from './paid/dispatch.js';
@@ -65,10 +65,11 @@ import { languageSwitcher, localeSectionNav, attestationsLocaleIntro, compareLoc
 import { fill, formatCount, formatPct, formatUsd, formatWhen, legacyStatusWord, metalOunce, ui } from './i18n/ui.js';
 import { aboutHtml, applyLabels, faqItems, methodologyHtml, pageNotice, type ProseLocale } from './i18n/reference.js';
 import { localeBriefCopy, localeCommodityCopy, localeLearnCopy, localeLedgerCopy, localeNewsLedgerCopy, localeNewsTagCopy, localeNewsWeekCopy, localeSnapshotCopy } from './i18n/page-titles.js';
-
+import { analyticsAuthorized, analyticsReport, flushAnalytics, notePageView, parseDays, presentedToken, useAnalyticsDir } from './analytics.js';
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
 const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
+useAnalyticsDir(DATA_DIR);
 // Last Solana volume reading. Loaded for page renders. Fetches happen on the poll schedule, not on a page request.
 configureSolanaVolumeDir(DATA_DIR);
 // Static brand assets (logo, favicons). Resolved relative to this file so it works from src/ (tsx) and dist/ (node).
@@ -1380,14 +1381,14 @@ const infoPage = (title: string, h1: string, path: string, description: string, 
 
 // ---------- Privacy (honest description of what the site actually does) ----------
 const PRIVACY = () => `
-<p class="notice"><b>Short version:</b> ${SITE_NAME} has no accounts, no wallets, and no login cookies. Our host keeps normal server logs. ${PLAUSIBLE_DOMAIN ? 'We count page views in aggregate with Plausible Analytics, which uses no cookies.' : 'Website analytics are currently <b>off</b>.'} We do not sell personal data.</p>
+<p class="notice"><b>Short version:</b> ${SITE_NAME} has no accounts, no wallets, and no login cookies. Our host keeps normal server logs. The site counts page views without cookies or personal data.${PLAUSIBLE_DOMAIN ? ' We also count page views in aggregate with Plausible Analytics, which uses no cookies.' : ''} We do not sell personal data.</p>
 
 <h2>What this site is</h2>
 <p>${SITE_NAME} is a public, read-only website and JSON API that shows automated readings of public XRPL, Solana, Stellar, and Ethereum data for tokenized commodities. Supplies are listed per ledger and never added together. You do not need an account. We never ask for wallet seeds, private keys, or payments, and we do not set cookies to log anyone in.</p>
 
 <h2>What we collect today</h2>
 <ul>
-<li><b>Server access logs.</b> Like almost every website, our hosting provider (Fly.io) and our app record basic request details: IP address, browser user-agent, the page or API path requested, the time, and the response status. We use these logs to keep the site running, fix errors, and stop abuse. They are kept only as long as our host retains them and are not used to build profiles of people.</li>
+<li><b>Server access logs.</b> Like almost every website, our hosting provider (Fly.io) keeps ordinary server logs: IP address, browser user-agent, the page or API path requested, the time, and the response status. Those logs keep the site running, fix errors, and stop abuse. They are kept only as long as the host retains them and are not used to build profiles of people.</li>
 <li><b>Public API use.</b> Requests to <a href="/api/tokens">/api/tokens</a> are logged the same way. No API key is required, so we do not know who you are unless you tell us.</li>
 <li><b>Email.</b> If you write to us, we receive your email address and message and use them only to reply.</li>
 </ul>
@@ -1396,9 +1397,10 @@ const PRIVACY = () => `
 <p>If you subscribe, your email address is stored by our email provider Kit (ConvertKit) to send the weekly digest, with double opt-in. We don't sell it. Unsubscribe from any email or write to <a href="mailto:josh@thereservewatch.com">josh@thereservewatch.com</a>.</p>
 
 <h2>Analytics</h2>
+<p>The site counts page views on the server, in daily totals by path, without cookies and without storing IP addresses or full browser identifiers.</p>
 ${PLAUSIBLE_DOMAIN
   ? `<p>We use <a href="https://plausible.io/data-policy" target="_blank" rel="noopener">Plausible Analytics</a> to count visits in aggregate (for example, how many people viewed a page and which site sent them). Plausible does not use cookies, does not build personal profiles, and does not track you across other websites. It does not store your IP address; it uses a daily rotating, anonymous identifier to count unique visitors. We see only totals. You can read how it works in <a href="https://plausible.io/data-policy" target="_blank" rel="noopener">Plausible's data policy</a>. Blocking the script (for example with a content blocker) does not affect how the site works.</p>`
-  : `<p>Website analytics are <b>off</b> right now. No analytics script loads on any page. If we turn analytics on later, we plan to use a privacy-friendly, cookie-free service (Plausible Analytics) that counts page views in aggregate only, and we will update this page with the date and the details before or when it goes live.</p>`}
+  : ''}
 
 <h2>Cookies</h2>
 <p>${SITE_NAME} does not set cookies for logins, ads, or tracking. ${PLAUSIBLE_DOMAIN ? 'Our analytics provider is cookie-free.' : ''}</p>
@@ -2355,6 +2357,22 @@ function publicSnap(s: Snapshot) {
 // ---------- Routes ----------
 const app = express();
 app.disable('x-powered-by');
+// Count after the response is finished so the status and content type are final, and the visitor is not waiting on it.
+app.use((q, r, next) => {
+  r.on('finish', () => {
+    notePageView({
+      method: q.method,
+      path: q.originalUrl || q.path,
+      status: r.statusCode,
+      contentType: r.getHeader('content-type'),
+      userAgent: q.get('user-agent') ?? '',
+      referrer: q.get('referer') ?? '',
+      ip: clientIp(q),
+      purpose: q.get('sec-purpose') || q.get('purpose') || '',
+    });
+  });
+  next();
+});
 // Consolidate ranking signals on the custom domain: 301 the fly.dev hostname to the canonical host
 // (health checks and the JSON API stay reachable on any host).
 const CANONICAL_HOST = new URL(SITE_URL).host;
@@ -2364,12 +2382,12 @@ app.use((q, r, next) => {
   // /mcp is the same kind of machine endpoint. A crawler GET is 405; that error must carry the same tag
   // so it is not recorded as an indexable page. The tag is set before any method handler, including
   // POST, HEAD, OPTIONS, and other method-not-allowed responses.
-  if (q.path === '/api' || q.path.startsWith('/api/') || q.path === '/healthz' || q.path === '/mcp' || q.path.startsWith('/mcp/')) {
+  if (q.path === '/api' || q.path.startsWith('/api/') || q.path === '/healthz' || q.path === '/mcp' || q.path.startsWith('/mcp/') || q.path === '/internal' || q.path.startsWith('/internal/')) {
     r.set('X-Robots-Tag', 'noindex');
   }
   const host = q.hostname;
   if ((q.method === 'GET' || q.method === 'HEAD') && (host === 'reservewatch.fly.dev' || host === 'www.' + CANONICAL_HOST)
-    && q.path !== '/healthz' && !q.path.startsWith('/api/')) return void r.redirect(301, SITE_URL + q.originalUrl);
+    && q.path !== '/healthz' && !q.path.startsWith('/api/') && !q.path.startsWith('/internal/')) return void r.redirect(301, SITE_URL + q.originalUrl);
   next();
 });
 // Paid surfaces 404 before the free limiter so a disabled route cannot spend the anonymous quota.
@@ -2677,7 +2695,7 @@ app.get('/disclaimer', (_q, r) => { r.send(legalPage('Disclaimer', '/disclaimer'
 app.get('/terms', (_q, r) => { r.send(legalPage('Terms of use', '/terms', 'Terms for the ReserveWatch site and JSON API. Informational service, no warranty, credit when you reuse a reading.', TERMS + (paidTierEnabled() ? paidTermsBlock() : ''))); });
 mountPaidRoutes(app, { dataDir: DATA_DIR, siteUrl: SITE_URL, page: o => page({ title: o.title, description: o.description, path: o.path, body: o.body }) });
 app.get('/contact', (_q, r) => { r.send(legalPage('Contact', '/contact', 'Contact ReserveWatch about a correction, a data question, or a press inquiry.', CONTACT)); });
-app.get('/privacy', (_q, r) => { r.send(legalPage('Privacy', '/privacy', 'ReserveWatch has no accounts or login cookies. The host keeps ordinary server logs. Analytics are off.', PRIVACY())); });
+app.get('/privacy', (_q, r) => { r.send(legalPage('Privacy', '/privacy', 'ReserveWatch counts page views without cookies or personal data. No accounts or login cookies. The host keeps ordinary server logs.', PRIVACY(), 'December 3, 2026')); });
 app.get('/license', (_q, r) => { r.send(legalPage('Data license', '/license', 'Cite and reuse ReserveWatch readings with credit and a link back. No warranty. Not investment advice.', `${vaultsPublic() ? scopeLineHtml() : ''}
 ${vaultsPublic() ? '<h2 id="reuse-note">Other readings: ReserveWatch reuse note</h2>' : '<span id="reuse-note"></span>'}
 <p>ReserveWatch's published on-ledger facts and weekly snapshots may be cited and reused if you give a visible credit and a link back to <a href="https://thereservewatch.com">https://thereservewatch.com</a>.</p>
@@ -3406,6 +3424,22 @@ app.get('/api/tokens/:id', (q, r) => {
   const t = snap?.tokens.find(x => x.id === q.params.id);
   t ? r.json(publicToken(t)) : r.status(404).json({ error: 'not found' });
 });
+app.get('/internal/analytics', (q, r) => {
+  r.set('X-Robots-Tag', 'noindex');
+  r.set('Cache-Control', 'private, no-store');
+  const expected = (process.env.ANALYTICS_TOKEN || '').trim();
+  const provided = presentedToken(q.get('authorization'), q.get('x-analytics-token'));
+  if (!analyticsAuthorized(provided, expected)) {
+    r.status(404).type('text/plain; charset=utf-8').send('Not found');
+    return;
+  }
+  const days = parseDays(q.query.days);
+  if (days == null) {
+    r.status(400).json({ error: 'days must be a positive integer' });
+    return;
+  }
+  r.json(analyticsReport(days));
+});
 app.get('/healthz', (_q, r) => {
   const ageSec = snap ? (Date.now() - Date.parse(snap.updatedAt)) / 1000 : null;
   const ok = ageSec != null && ageSec < POLL_SEC * 3 + 120;
@@ -3433,6 +3467,9 @@ app.use((q, r, next) => {
 
 const entry = process.argv[1] ? path.resolve(process.argv[1]) : '';
 if (entry === fileURLToPath(import.meta.url)) {
+  const stop = () => { flushAnalytics(); process.exit(0); };
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
   app.listen(PORT, () => {
     console.log(`[server] http://localhost:${PORT}  (poll every ${POLL_SEC}s)`);
     void attachVolume(true);
