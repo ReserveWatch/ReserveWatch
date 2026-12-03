@@ -65,14 +65,23 @@ async function loadSnapshots(modulePath: string): Promise<WeeklySnapshot[]> {
   return mod.SNAPSHOTS;
 }
 
-function bestXrplRow(snapshots: WeeklySnapshot[], tokenId: string, start: string, end: string) {
-  const inMonth = snapshots.filter(s => inPeriod(s.week, start, end) || inPeriod(s.capturedAt, start, end))
+function periodSnaps(snapshots: WeeklySnapshot[], start: string, end: string): WeeklySnapshot[] {
+  return snapshots.filter(s => inPeriod(s.week, start, end) || inPeriod(s.capturedAt, start, end))
     .sort((a, b) => b.week.localeCompare(a.week) || b.capturedAt.localeCompare(a.capturedAt));
-  for (const snap of inMonth) {
+}
+
+function bestXrplRow(snapshots: WeeklySnapshot[], tokenId: string, start: string, end: string) {
+  for (const snap of periodSnaps(snapshots, start, end)) {
     const token = snap.tokens.find(t => t.id === tokenId);
-    if (token) {
-      return { token, snap };
-    }
+    if (token) return { token, snap };
+  }
+  return null;
+}
+
+function bestChainRow(snapshots: WeeklySnapshot[], tokenId: string, ledger: 'solana' | 'stellar', start: string, end: string) {
+  for (const snap of periodSnaps(snapshots, start, end)) {
+    const token = snap.ledgers?.[ledger]?.tokens.find(t => t.id === tokenId);
+    if (token) return { token, snap };
   }
   return null;
 }
@@ -84,9 +93,10 @@ async function main() {
   const snapshotsPath = arg('--snapshots') ?? path.resolve('src/content/snapshots.ts');
   const outPath = arg('--out') ?? path.resolve(`src/content/reports/${id}.json`);
   const snapshots = await loadSnapshots(snapshotsPath);
-  const xrplHits = snapshots.filter(s => inPeriod(s.week, start, end) || inPeriod(s.capturedAt, start, end))
-    .sort((a, b) => b.week.localeCompare(a.week));
-  const latestXrpl = xrplHits[0] ?? null;
+  const inPeriodSnaps = periodSnaps(snapshots, start, end);
+  const latestXrpl = inPeriodSnaps[0] ?? null;
+  const solanaWeeks = inPeriodSnaps.filter(s => s.ledgers?.solana).length;
+  const stellarWeeks = inPeriodSnaps.filter(s => s.ledgers?.stellar).length;
 
   const supplies: ReportSupplyRow[] = [];
 
@@ -120,23 +130,48 @@ async function main() {
   }
 
   for (const token of CHAIN_TOKENS) {
+    const ledgerName = ledgerOf(token.id);
+    const hit = token.ledger === 'solana' || token.ledger === 'stellar'
+      ? bestChainRow(snapshots, token.id, token.ledger, start, end)
+      : null;
+    if (!hit) {
+      supplies.push({
+        tokenId: token.id,
+        name: token.name,
+        displayCode: token.displayCode,
+        ledger: ledgerName,
+        commodity: commodityOf(token.id),
+        circulating: null,
+        asOf: null,
+        source: `Not measured — no weekly snapshot in this period includes a ${ledgerName} section for this token.`,
+      });
+      continue;
+    }
     supplies.push({
       tokenId: token.id,
       name: token.name,
       displayCode: token.displayCode,
-      ledger: ledgerOf(token.id),
+      ledger: ledgerName,
       commodity: commodityOf(token.id),
-      circulating: null,
-      asOf: null,
-      source: `Not measured — the weekly snapshot archive used for this issue is XRPL-only, so ${ledgerOf(token.id)} supply for this period is not on file.`,
+      circulating: hit.token.supply,
+      circulatingIsMeasuredZero: hit.token.supply === 0 || undefined,
+      asOf: hit.token.supply == null ? null : hit.snap.week,
+      source: hit.token.supply == null
+        ? `Not measured — the ${ledgerName} section of weekly snapshot ${hit.snap.week} has no supply figure for this token.`
+        : `Weekly ${ledgerName} snapshot ${hit.snap.week} (captured ${hit.snap.capturedAt.slice(0, 10)}).${hit.token.supply === 0 ? ' 0 is a measured zero.' : ''}`,
     });
   }
+
+  const chainNote = (name: string, weeks: number) => weeks === 0
+    ? `${name} circulating supply is Not measured in this issue because no weekly snapshot in the period includes a ${name} section.`
+    : `${name} circulating supply is taken from the ${name} section of the last weekly snapshot in the period that includes that token. It is not added to any other ledger. A null supply in that section stays Not measured. A recorded 0 stays a measured zero.`;
 
   const notes = [
     latestXrpl
       ? `XRPL circulating supply is taken from the last weekly snapshot in the period (${latestXrpl.week}, captured ${latestXrpl.capturedAt.slice(0, 10)}). Earlier snapshots in the same month were not used for the supply column.`
       : 'No weekly XRPL snapshot in this period was on file, so every XRPL supply cell is Not measured.',
-    'Solana and Stellar circulating supply is Not measured in this issue because those ledgers are not in the weekly snapshot archive used to generate the file.',
+    chainNote('Solana', solanaWeeks),
+    chainNote('Stellar', stellarWeeks),
     'Supply figures are never added across ledgers or unlike assets. A blank or missing reading is stored as null and shown as Not measured, not as 0, unless the snapshot itself recorded a measured zero.',
     'Report freshness and coverage are not frozen in this file. The report page computes them from the live attestation registry using the period-end date, so later registry corrections appear.',
   ];

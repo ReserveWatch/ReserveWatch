@@ -107,6 +107,7 @@ src/presentation.ts  comparison categories (does not rewrite status or checks)
 src/alerts.ts         file-based alerts (data/alerts.log JSONL) + Telegram/email stubs
 src/server.ts         Express SSR UI + JSON API + poller
 src/check.ts          one-shot CLI
+scripts/build-weekly-snapshot.ts  Thursday snapshot (XRPL, Solana, Stellar; no cross-ledger totals)
 data/                 latest.json, alerts.log, alert-state.json (gitignored)
 ```
 

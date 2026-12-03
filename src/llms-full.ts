@@ -4,6 +4,7 @@ import { TOKENS } from './config/tokens.js';
 import { CLASS_PAGES } from './content/commodities.js';
 import { BRIEFS } from './content/briefs.js';
 import { SNAPSHOTS } from './content/snapshots.js';
+import { snapshotArchiveClause } from './snapshot-build.js';
 import { newsDays, loadNews } from './content/news.js';
 import { presentAttestations, ATTESTATION_CHECKED, ATTESTATION_DISCLAIMER, COVERAGE_RULE, NEXT_REPORT_RULE, PUBLIC_RECORD_DISCLAIMER } from './content/attestations.js';
 import { endSentence } from './content/attestation-fields.js';
@@ -317,7 +318,7 @@ function newsAndSnapshots(): string {
   const news = days.length
     ? days.map(day => `- ${day.date}: ${abs('/news/' + day.date)} — ${day.items.map(item => item.headline).join('; ')}`).join('\n')
     : '- No news days on file.';
-  const snaps = SNAPSHOTS.map(snap => `- ${snap.week} (${snap.isoWeek}): ${abs('/snapshots/' + snap.week)} — ${snap.tokens.length} XRPL tokens in that frozen copy.`).join('\n');
+  const snaps = SNAPSHOTS.map(snap => `- ${snap.week} (${snap.isoWeek}): ${abs('/snapshots/' + snap.week)} — ${snapshotArchiveClause(snap)}`).join('\n');
   const briefs = BRIEFS.length
     ? BRIEFS.map(brief => `- ${brief.date}: ${brief.title} — ${abs('/briefs/' + brief.slug)}`).join('\n')
     : '- No briefs published yet.';
@@ -330,7 +331,7 @@ News RSS: ${abs('/news/feed.xml')}
 
 ## Weekly snapshots
 
-Frozen weekly copies of the XRPL readings. Labels stay as published. They are not rewritten later, and they are not audits.
+Frozen weekly copies of commodity-token readings. Each week lists XRPL, and Solana and Stellar when that week included them. Supplies are not added across ledgers. Labels stay as published. They are not rewritten later, and they are not audits.
 
 ${snaps}
 Index: ${abs('/snapshots')}

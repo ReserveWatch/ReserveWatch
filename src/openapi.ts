@@ -216,7 +216,7 @@ export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unkno
         get: {
           operationId: 'getWeeklySnapshot',
           summary: 'One weekly commodity-token snapshot (canonical JSON)',
-          description: 'Frozen weekly copy of XRPL commodity-token readings. Canonical JSON (sorted keys). A detached Ed25519 signature, when published, is at the same URL with .sig appended. Public key: /.well-known/reservewatch-snapshot-key.',
+          description: 'Frozen weekly copy of commodity-token readings. XRPL is always included. Solana and Stellar sections are included when that week recorded them; older files omit those sections. Supplies are not added across ledgers. A missing figure is null (Not measured), not zero. Canonical JSON (sorted keys). A detached Ed25519 signature, when published, is at the same URL with .sig appended. Public key: /.well-known/reservewatch-snapshot-key.',
           parameters: [{ name: 'week', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } }],
           responses: { '200': json({ type: 'object', additionalProperties: true }, 'Weekly snapshot.'), '404': err('No weekly snapshot for that date.') },
         },

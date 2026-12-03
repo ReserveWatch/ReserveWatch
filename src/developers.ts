@@ -109,7 +109,7 @@ ${howToVerifySnapshotsHtml(u)}
 <h2 id="license">Licence</h2>
 ${developersLicenceHtml(live)}
 <h2 id="cite">How to cite ReserveWatch</h2>
-<p>Name ReserveWatch, the reading date (UTC) and the canonical URL from the page or the tool result, for example: <code>ReserveWatch, 2026-12-01, ${esc(u)}/token/solana-paxg</code>. Weekly token snapshots have fixed URLs at <a href="/snapshots">/snapshots</a>, and a signed JSON form at <code>/snapshots/YYYY-MM-DD.json</code>.${live ? ` For Vault reserves we ask that you credit a daily snapshot file with its permalink and SHA-256 (<a href="#cite-vaults">see above</a>); that is a request, not a licence condition.` : ''}</p>
+<p>Name ReserveWatch, the reading date (UTC) and the canonical URL from the page or the tool result, for example: <code>ReserveWatch, 2026-12-01, ${esc(u)}/token/solana-paxg</code>. Weekly commodity-token snapshots have fixed URLs at <a href="/snapshots">/snapshots</a>, and a signed JSON form at <code>/snapshots/YYYY-MM-DD.json</code>. Each file lists XRPL, and Solana and Stellar when that week included them. Supplies are not added across ledgers.${live ? ` For Vault reserves we ask that you credit a daily snapshot file with its permalink and SHA-256 (<a href="#cite-vaults">see above</a>); that is a request, not a licence condition.` : ''}</p>
 <p class="meter-cap">Corrections and data questions: <a href="/contact">contact</a>.</p></div>`;
   return { title, description, noindex: test, body, path: DEVELOPERS_PATH };
 }
