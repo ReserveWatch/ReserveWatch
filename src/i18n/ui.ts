@@ -256,6 +256,11 @@ export interface Ui {
   vaultPageDesc: string;
   vaultPageH1: string;
   vaultPageLead: string;
+  /**
+   * Document title template. {code} and {ledger} stay as published (ticker and ledger name).
+   * Spanish, Japanese, and Korean each add their own short commodity-reserve phrase so those
+   * titles are not copies of one another. English token pages do not use this string.
+   */
   tokenTitle: string;
   tokenDesc: string;
   tokenAnswer: string;
@@ -845,7 +850,7 @@ const es: Ui = {
   vaultPageDesc: 'Lecturas públicas de bóvedas de préstamo en XRPL. Los préstamos no llevan colateral en el libro. No es una inspección ni asesoramiento.',
   vaultPageH1: 'Reservas de bóvedas',
   vaultPageLead: 'Son lecturas públicas del libro de bóvedas de préstamo en XRPL. Los préstamos no llevan colateral en el libro. ReserveWatch no ha auditado ninguna bóveda.',
-  tokenTitle: '{code} · {ledger} · ReserveWatch',
+  tokenTitle: '{code} · {ledger} · reservas de materias primas · ReserveWatch',
   tokenDesc: '{code} en {ledger}: suministro público y controles del emisor. No es una inspección de bóveda.',
   tokenAnswer: 'A fecha {day}, {name} muestra {supply} {code} en esta lectura pública. La palabra legada {status} es la peor comprobación bruta, no una recomendación de compra o venta.',
   legalGoverns: 'El texto en inglés del aviso, los términos, la privacidad, la licencia de datos, el contacto y la independencia es la versión que rige.',
@@ -1140,7 +1145,7 @@ const ja: Ui = {
   vaultPageDesc: 'XRPL貸付ボールトの公開読取り。ローンに台帳上の担保はありません。保管庫の検査でも助言でもありません。',
   vaultPageH1: 'ボールト準備金',
   vaultPageLead: 'XRPL貸付ボールトの公開台帳の読取りです。ローンに台帳上の担保はありません。ReserveWatchは保管庫を監査していません。',
-  tokenTitle: '{code} · {ledger} · ReserveWatch',
+  tokenTitle: '{code} · {ledger}のコモディティ準備金 · ReserveWatch',
   tokenDesc: '{ledger}の{code}：公開の供給と発行者の権限。保管庫の検査ではありません。',
   tokenAnswer: '{day}時点の{name}は、この公開読取りで{supply} {code}です。従来の語{status}は最も重い生の点検であり、売買の評価ではありません。',
   legalGoverns: '免責、利用条件、プライバシー、データライセンス、連絡先、独立性のページは英語の文面が優先します。',
@@ -1435,7 +1440,7 @@ const ko: Ui = {
   vaultPageDesc: 'XRPL 대출 볼트의 공개 판독. 대출에는 원장상 담보가 없습니다. 금고 검사도 자문도 아닙니다.',
   vaultPageH1: '볼트 준비금',
   vaultPageLead: 'XRPL 대출 볼트의 공개 원장 판독입니다. 대출에는 원장상 담보가 없습니다. ReserveWatch는 금고를 감사하지 않았습니다.',
-  tokenTitle: '{code} · {ledger} · ReserveWatch',
+  tokenTitle: '{code} · {ledger} 원자재 준비금 · ReserveWatch',
   tokenDesc: '{ledger}의 {code}: 공개 공급과 발행자 권한. 금고 검사가 아닙니다.',
   tokenAnswer: '{day} 기준 {name}은 이 공개 판독에서 {supply} {code}입니다. 이전 낱말 {status}는 가장 나쁜 원시 점검이며 매수·매도 평가가 아닙니다.',
   legalGoverns: '고지, 약관, 개인정보, 데이터 라이선스, 연락처, 독립성 페이지는 영어 문안이 기준입니다.',
