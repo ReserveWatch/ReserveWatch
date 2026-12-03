@@ -3108,7 +3108,7 @@ function localeNewsIndex(locale: Locale): string {
   return page({
     title: u.newsTitle, description: u.newsDesc, path: localizedHref(locale, '/news'), locale, rss: true,
     alternates: alternatePathsFor('/news'),
-    body: `<div class="legal"><h1>${esc(u.newsH1)}</h1><p class="answer">${esc(u.newsLine)}</p>${days.map(day => `<h2><a href="${esc(localizedHref(locale, `/news/${day.date}`))}">${esc(day.date)}</a></h2>${day.items.map(item => newsCard(item, 'h3', locale)).join('')}`).join('') || ''}${citeLine('/news', undefined, locale)}</div>`,
+    body: `<div class="legal"><h1>${esc(u.newsH1)}</h1><p class="answer">${esc(u.newsLine)}</p>${newsSignupHtml(locale)}${days.map(day => `<h2><a href="${esc(localizedHref(locale, `/news/${day.date}`))}">${esc(day.date)}</a></h2>${day.items.map(item => newsCard(item, 'h3', locale)).join('')}`).join('') || ''}${citeLine('/news', undefined, locale)}</div>`,
   });
 }
 function localeNewsDay(locale: Locale, date: string): string | null {
@@ -3124,7 +3124,7 @@ function localeNewsDay(locale: Locale, date: string): string | null {
     description: u.newsDesc,
     path: localizedHref(locale, `/news/${date}`), locale, rss: true,
     alternates: alternatePathsFor(`/news/${date}`),
-    body: `<div class="legal"><h1>${esc(date)}</h1><p class="answer">${esc(u.newsLine)}</p>${nav ? `<p>${nav}</p>` : ''}${day.items.map(item => newsCard(item, 'h2', locale)).join('')}${citeLine(`/news/${date}`, date, locale)}</div>`,
+    body: `<div class="legal"><h1>${esc(date)}</h1><p class="answer">${esc(u.newsLine)}</p>${nav ? `<p>${nav}</p>` : ''}${day.items.map(item => newsCard(item, 'h2', locale)).join('')}${newsSignupHtml(locale)}${citeLine(`/news/${date}`, date, locale)}</div>`,
   });
 }
 function localeNewsArchive(locale: Locale): string {
@@ -3134,7 +3134,7 @@ function localeNewsArchive(locale: Locale): string {
   return page({
     title: u.newsArchiveTitle, description: u.newsDesc, path: localizedHref(locale, '/news/archive'), locale,
     alternates: alternatePathsFor('/news/archive'),
-    body: `<div class="legal"><h1>${esc(u.newsArchiveH1)}</h1><p class="answer">${esc(u.newsLine)}</p><ul>${days.map(day => `<li><a href="${esc(localizedHref(locale, `/news/${day.date}`))}">${esc(day.date)}</a></li>`).join('')}</ul>${citeLine('/news/archive', undefined, locale)}</div>`,
+    body: `<div class="legal"><h1>${esc(u.newsArchiveH1)}</h1><p class="answer">${esc(u.newsLine)}</p>${newsSignupHtml(locale)}<ul>${days.map(day => `<li><a href="${esc(localizedHref(locale, `/news/${day.date}`))}">${esc(day.date)}</a></li>`).join('')}</ul>${citeLine('/news/archive', undefined, locale)}</div>`,
   });
 }
 for (const lang of ['es', 'ja', 'ko'] as const) {
@@ -3250,7 +3250,7 @@ for (const lang of ['es', 'ja', 'ko'] as const) {
     const u = ui(lang);
     const titled = localeNewsWeekCopy(lang, id);
     const items = weekItems(week, doc);
-    r.send(page({ title: titled.title, description: u.newsDesc, path: localizedHref(lang, `/news/week/${id}`), locale: lang, alternates: alternatePathsFor(`/news/week/${id}`), body: `<div class="legal"><h1>${esc(titled.h1)}</h1>${items.map(item => newsCard(item, 'h2', lang)).join('')}</div>` }));
+    r.send(page({ title: titled.title, description: u.newsDesc, path: localizedHref(lang, `/news/week/${id}`), locale: lang, alternates: alternatePathsFor(`/news/week/${id}`), body: `<div class="legal"><h1>${esc(titled.h1)}</h1>${items.map(item => newsCard(item, 'h2', lang)).join('')}${newsSignupHtml(lang)}</div>` }));
   });
   app.get(`/${lang}/news/:date`, (q, r, next) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(q.params.date))) return next();

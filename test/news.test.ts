@@ -322,6 +322,37 @@ test('news pages, the feed, the archive, the homepage, and IndexNow', async () =
     assert.match(koHome.html, /확인 메일을 보냅니다/);
     assert.equal((await get('/news/archive')).html.includes('Get the Friday email'), false);
     assert.equal((await get('/news/tag/gold')).html.includes('<form'), false);
+    const localeSignup = {
+      es: { button: 'Recibir el correo del viernes', help: 'correo de confirmación' },
+      ja: { button: '金曜のメールを受け取る', help: '確認メールを送ります' },
+      ko: { button: '금요일 메일 받기', help: '확인 메일을 보냅니다' },
+    } as const;
+    for (const locale of ['es', 'ja', 'ko'] as const) {
+      for (const path of [`/${locale}/news`, `/${locale}/news/archive`, `/${locale}/news/2026-11-20`, `/${locale}/news/week/2026-W47`]) {
+        const page = await get(path);
+        assert.equal(page.status, 200, path);
+        assert.match(page.html, /class="news-signup"/, path);
+        assert.match(page.html, /method="post" action="https:\/\/example\.test\/subscribe"/, path);
+        assert.match(page.html, /name="friday"/, path);
+        assert.match(page.html, /name="email_address"/, path);
+        assert.match(page.html, new RegExp(localeSignup[locale].button), path);
+        assert.match(page.html, new RegExp(localeSignup[locale].help), path);
+        assert.equal(page.html.includes('Get the Friday email'), false, path);
+        if (path.endsWith('/news') || path.endsWith('/archive')) {
+          const formAt = page.html.indexOf('class="news-signup"');
+          const listAt = page.html.indexOf(path.endsWith('/archive') ? '<ul>' : '<h2>');
+          assert.ok(formAt > 0 && listAt > formAt, `${path} form sits before the list`);
+        }
+      }
+      const ledger = await get(`/${locale}/news/ledger/xrpl`);
+      assert.equal(ledger.robots, 'noindex');
+      assert.match(ledger.html, /noindex,follow/);
+      assert.equal(ledger.html.includes('<form'), false, locale);
+      const tag = await get(`/${locale}/news/tag/gold`);
+      assert.equal(tag.robots, 'noindex');
+      assert.match(tag.html, /noindex,follow/);
+      assert.equal(tag.html.includes('<form'), false, locale);
+    }
     assert.equal(signed.html.includes('KIT_API_KEY'), false);
   } finally {
     if (previousKey == null) delete process.env.INDEXNOW_KEY;
