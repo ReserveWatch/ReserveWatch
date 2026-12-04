@@ -145,7 +145,7 @@ test('locale report downloads match the English files and locale pages do not us
 });
 
 const PHRASE = {
-  es: 'reservas de materias primas',
+  es: 'materias primas',
   ja: 'コモディティ準備金',
   ko: '원자재 준비금',
 } as const;
@@ -172,7 +172,7 @@ test('es, ja, and ko token titles differ from each other and from English', asyn
   assert.ok(rows.length >= 26);
   assert.deepEqual([...new Set(rows.map(r => r.ledger))].sort(), ['Ethereum', 'Solana', 'Stellar', 'XRPL']);
   assert.equal(ui('en').tokenTitle, '{code} · {ledger} · ReserveWatch');
-  assert.equal(fill(ui('es').tokenTitle, { code: 'PAXG', ledger: 'Solana' }), 'PAXG · Solana · reservas de materias primas · ReserveWatch');
+  assert.equal(fill(ui('es').tokenTitle, { code: 'PAXG', ledger: 'Solana' }), 'PAXG · Solana · materias primas · ReserveWatch');
   assert.equal(fill(ui('ja').tokenTitle, { code: 'PAXG', ledger: 'Solana' }), 'PAXG · Solanaのコモディティ準備金 · ReserveWatch');
   assert.equal(fill(ui('ko').tokenTitle, { code: 'PAXG', ledger: 'Solana' }), 'PAXG · Solana 원자재 준비금 · ReserveWatch');
 
@@ -193,8 +193,7 @@ test('es, ja, and ko token titles differ from each other and from English', asyn
       assert.ok(title.startsWith(`${row.code} · ${row.ledger}`), title);
       assert.ok(title.endsWith(' · ReserveWatch'), title);
       assert.ok(title.includes(PHRASE[locale]), title);
-      const limit = row.code.length <= 8 ? 60 : 70;
-      assert.ok(title.length > 0 && title.length <= limit, `${locale} ${row.id} ${title.length}: ${title}`);
+      assert.ok(title.length > 0 && title.length <= 60, `${locale} ${row.id} ${title.length}: ${title}`);
     }
   }
 

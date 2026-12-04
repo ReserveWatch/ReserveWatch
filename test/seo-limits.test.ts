@@ -83,3 +83,41 @@ test('rendered titles and descriptions stay within search limits and stay unique
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
 });
+
+test('every sitemap HTML title is 60 characters or less and matches the share titles', async () => {
+  const server = http.createServer(app);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
+  const port = (server.address() as AddressInfo).port;
+  const origin = `http://127.0.0.1:${port}`;
+  try {
+    const xml = await (await fetch(`${origin}/sitemap.xml`)).text();
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => decode(match[1]));
+    assert.ok(locs.length > 40, `sitemap has ${locs.length} urls`);
+    const paths = [...new Set(locs.map(loc => new URL(loc).pathname))];
+    const titles = new Map<string, string>();
+    let cursor = 0;
+    const failures: string[] = [];
+    async function worker() {
+      while (cursor < paths.length) {
+        const path = paths[cursor++];
+        const res = await fetch(origin + path);
+        const type = res.headers.get('content-type') ?? '';
+        const html = await res.text();
+        if (!type.includes('text/html') || !html.includes('<title>')) continue;
+        const m = meta(html);
+        const twitter = decode(html.match(/<meta name="twitter:title" content="([^"]*)"/)?.[1] ?? '');
+        if (!(m.title.length > 0 && m.title.length <= 60)) failures.push(`${path} title ${m.title.length}: ${m.title}`);
+        if (m.ogTitle !== m.title) failures.push(`${path} og:title differs`);
+        if (twitter !== m.title) failures.push(`${path} twitter:title differs`);
+        const prev = titles.get(m.title);
+        if (prev) failures.push(`duplicate title "${m.title}" on ${path} and ${prev}`);
+        else titles.set(m.title, path);
+      }
+    }
+    await Promise.all(Array.from({ length: 8 }, () => worker()));
+    assert.deepEqual(failures, []);
+    assert.ok(titles.size > 40, `checked ${titles.size} html titles`);
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});

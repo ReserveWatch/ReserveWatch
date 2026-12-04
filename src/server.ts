@@ -66,7 +66,9 @@ import { languageSwitcher, localeSectionNav, attestationsLocaleIntro, compareLoc
 import { fill, formatCount, formatPct, formatUsd, formatWhen, legacyStatusWord, metalOunce, ui } from './i18n/ui.js';
 import { aboutHtml, applyLabels, faqItems, methodologyHtml, pageNotice, type ProseLocale } from './i18n/reference.js';
 import { localeBriefCopy, localeCommodityCopy, localeLearnCopy, localeLedgerCopy, localeNewsLedgerCopy, localeNewsTagCopy, localeNewsWeekCopy, localeSnapshotCopy } from './i18n/page-titles.js';
-import { analyticsAuthorized, analyticsReport, flushAnalytics, notePageView, parseDays, presentedToken, useAnalyticsDir } from './analytics.js';
+import { analyticsAuthorized, analyticsReport, beaconSameOrigin, flushAnalytics, noteConfirmedView, notePageView, parseDays, presentedToken, selfOptOut, useAnalyticsDir } from './analytics.js';
+import { hubLinks, directoryRows } from './directory.js';
+import { historyCue, readingFactHtml, usdVolumeKind, type ReadingFact } from './token-facts.js';
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
 const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
@@ -432,7 +434,7 @@ ${o.refresh ? '<script>setTimeout(function(){location.reload()},60000)</script>'
 <main id="content">${o.body}</main>
 <footer><div class="wrap">${footerNav}
 <p>${esc(footerDisclaimer)} <a href="/disclaimer">${esc(u ? u.disclaimer : 'Disclaimer')}</a>.</p>
-<p>${affiliation} ${esc(u ? u.endpoints : 'Endpoints')}: XRPL ${esc(endpointList()[0])}; Solana ${esc(SOLANA_ENDPOINT())}; Horizon ${esc(HORIZON_ENDPOINT())}; Soroban ${esc(SOROBAN_ENDPOINT())}; Ethereum ${esc(ethereumEndpoints()[0])}.</p>${u ? `<p class="muted">${esc(u.legalGoverns)}</p>` : ''}</div></footer></body></html>`;
+<p>${affiliation} ${esc(u ? u.endpoints : 'Endpoints')}: XRPL ${esc(endpointList()[0])}; Solana ${esc(SOLANA_ENDPOINT())}; Horizon ${esc(HORIZON_ENDPOINT())}; Soroban ${esc(SOROBAN_ENDPOINT())}; Ethereum ${esc(ethereumEndpoints()[0])}.</p>${u ? `<p class="muted">${esc(u.legalGoverns)}</p>` : ''}</div></footer>${BEACON_SNIPPET}</body></html>`;
 };
 
 function header(locale: Locale = 'en'): string {
@@ -893,6 +895,7 @@ ${header()}
 ${legendRow()}
 ${labelsFold('xrpl')}</div>
 ${classStrip('xrpl')}
+${hubLinks('en', directoryRows().filter(row => row.ledger === 'xrpl'))}
 ${activitySection('xrpl')}
 ${latestNewsHtml()}
 ${todayLine('xrpl')}
@@ -1001,6 +1004,7 @@ function newsIndexPage(): string {
 <nav class="news-tags" aria-label="Tags">${tags}</nav>
 ${newsLedgerTabs()}
 ${newsSignupHtml()}
+${hubLinks('en', directoryRows())}
 ${days.map(day => `<h2>${esc(newsLongDay(day.date))}</h2>${day.items.map(item => newsCard(item, 'h3')).join('')}`).join('') || '<p>No news has been published yet.</p>'}
 <p>${week ? `<a href="/news/week/${esc(week.week)}">Weekly roundups</a> · ` : ''}<a href="/news/archive">News archive</a></p>
 ${NEWS_FOOT}</div>`,
@@ -1015,7 +1019,7 @@ function newsArchivePage(doc: NewsFile): string {
     description: describeHeadlines(days[0] ? `${newsMonDay(days[0].date)}: ` : '', days.flatMap(day => day.items.map(item => item.headline))),
     path: '/news/archive', rss: true,
     jsonLd: [breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'News', path: '/news' }, { name: 'Archive', path: '/news/archive' }]), newsListLd(days.map(day => SITE_URL + `/news/${day.date}`))],
-    body: `<div class="legal"><h1>Tokenized commodities news archive</h1><p class="answer">${NEWS_LINE}</p>${body || '<p>No news has been published yet.</p>'}${NEWS_FOOT}</div>`,
+    body: `<div class="legal"><h1>Tokenized commodities news archive</h1><p class="answer">${NEWS_LINE}</p>${newsSignupHtml()}${body || '<p>No news has been published yet.</p>'}${NEWS_FOOT}</div>`,
   });
 }
 function newsDayPage(doc: NewsFile, date: string): string {
@@ -1076,6 +1080,13 @@ function homeAnswer(): string {
 }
 type TokenMeta = { id: string; name: string; displayCode: string; metal: string };
 const tokenTitle = (t: TokenMeta) => `${t.displayCode} on XRPL · ReserveWatch`;
+function dated(iso: string | null | undefined): string | null {
+  const day = (iso || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+}
+function readingParagraph(id: string, fact: Omit<ReadingFact, 'changedOn' | 'historyDays'>): string {
+  return readingFactHtml({ ...fact, ...historyCue(id, DATA_DIR) });
+}
 const tokenDescription = (t: TokenMeta) => `${t.displayCode} (${METAL_NAME[t.metal] ?? t.metal}) on XRPL: supply, holders, issuer controls, and liquidity. Not a rating or proof of reserves.`;
 
 function tokenPage(t: TokenReport) {
@@ -1105,6 +1116,7 @@ function tokenPage(t: TokenReport) {
     ],
     body: `<p class="crumb"><a href="${classHref(commodityMeta(t.metal).slug)}">${esc(commodityMeta(t.metal).title)}</a></p>
 <h1>${esc(t.name)}${labelPill(t)}</h1>
+${readingParagraph(t.id, { locale: 'en', name: t.name, code: t.displayCode, ledger: 'XRPL', metal: t.metal, supply: t.supply.circulating, holders: t.holders.nonZero, asOf: dated(t.updatedAt), volume: usdVolumeKind(!!(t.activity?.measured && t.activity.recent.complete && t.activity.usdPriced), t.activity?.recent.usdVolume) })}
 ${citeSummary(xrplCite(t))}
 ${attestationBlock(t.id)}
 <p class="answer">As of ${esc(readingDay())}, ${esc(t.name)} has ${fmt(t.supply.circulating, 0)} ${esc(t.displayCode)} circulating across ${fmt(t.holders.nonZero, 0)} holders. ${esc(t.activity ? activityPlain(t.activity) : '7-day volume not measured')}. The legacy worst check is ${esc(t.status.toUpperCase())}, which is not a buy or sell rating.</p>
@@ -1426,7 +1438,7 @@ const PRIVACY = () => `
 <p>If you subscribe, your email address is stored by our email provider Kit (ConvertKit) to send the weekly digest, with double opt-in. We don't sell it. Unsubscribe from any email or write to <a href="mailto:josh@thereservewatch.com">josh@thereservewatch.com</a>.</p>
 
 <h2>Analytics</h2>
-<p>The site counts page views on the server, in daily totals by path, without cookies and without storing IP addresses or full browser identifiers.</p>
+<p>The site counts page views on the server, in daily totals by path, without cookies and without storing IP addresses or full browser identifiers. A small first-party script tells the server that the page loaded in a browser. The human total counts those loads. Requests from bots, scripts, and clients that do not run the script are counted separately and are not added into that total. A daily unique estimate is a salted hash of the IP address and the browser string. The hash changes every UTC day and is kept only to count that day's uniques. The raw IP address and the full browser string are not stored in the analytics file.</p>
 ${PLAUSIBLE_DOMAIN
   ? `<p>We use <a href="https://plausible.io/data-policy" target="_blank" rel="noopener">Plausible Analytics</a> to count visits in aggregate (for example, how many people viewed a page and which site sent them). Plausible does not use cookies, does not build personal profiles, and does not track you across other websites. It does not store your IP address; it uses a daily rotating, anonymous identifier to count unique visitors. We see only totals. You can read how it works in <a href="https://plausible.io/data-policy" target="_blank" rel="noopener">Plausible's data policy</a>. Blocking the script (for example with a content blocker) does not affect how the site works.</p>`
   : ''}
@@ -1794,6 +1806,7 @@ function commoditiesIndex() {
     body: `<div class="legal"><h1>Tokenized commodities on the XRP Ledger</h1>
 <p class="notice"><b>Short version:</b> A commodity token is an IOU on the XRP Ledger that says it stands for something physical — gold, a megawatt-hour of electricity, a collection of diamonds, a silo of grain. The ledger can show how many tokens exist, who holds them and what the issuer is allowed to do (freeze, claw back). It <b>cannot</b> show that the physical goods exist. ReserveWatch reads the ledger part, honestly, for every class. Not investment advice; not an audit or proof of reserves.</p>
 <p>Today ReserveWatch runs live checks on <b>${TOKENS.length}</b> XRPL tokens across <b>${live.length}</b> classes (${esc(trackedClassList())}). Solana, Stellar, and Ethereum gold commodity tokens are linked from <a href="/gold">gold</a>. Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana or Stellar. Every other class below has an explainer page that says plainly when no public XRPL issuer is tracked yet.</p>
+${hubLinks('en', directoryRows())}
 ${groups}
 <h2>How every commodity token is checked</h2>
 <ul>
@@ -1898,6 +1911,7 @@ function commodityPage(c: ClassPage, locale: Locale = 'en') {
 ${goldNote}
 ${chain.length ? `<p>${esc(chain.map(t => `${t.name} (${t.ledger})`).join(' · '))}${c.slug === 'gold' ? ` · ${esc(ETH_TOKENS.map(t => `${t.name} (Ethereum)`).join(' · '))}` : ''}</p>` : ''}
 ${tracked}
+${hubLinks(locale, directoryRows().filter(row => row.commodity === c.slug))}
 <p class="muted"><a href="${esc(localizedHref(locale, '/methodology'))}">${esc(ui(locale).methodology)}</a> · <a href="${esc(localizedHref(locale, '/commodities'))}">${esc(ui(locale).commodities)}</a></p>
 ${citeLine(localPath, snap?.updatedAt, locale)}</div>`,
     });
@@ -1920,6 +1934,7 @@ ${c.slug === 'diamonds' ? `<h2>How does diamond tokenization work?</h2><p>A diam
 <h2>How price is compared</h2><p>${c.pricing}</p>
 <h2>${esc(cap(classLabel(c)))} on the XRP Ledger today</h2>${c.xrplStatus}
 ${tracked}
+${hubLinks('en', directoryRows().filter(row => row.commodity === c.slug))}
 ${chainClassSection(c)}
 ${c.elsewhere ? `<h2>Outside the XRP Ledger</h2><p>${esc(c.elsewhere)} These notes are context. They are not an endorsement and not a vault check.</p>` : ''}
 <h2>Questions to ask before relying on a ${esc(c.noun ?? classLabel(c))} token</h2><ul>${qs.map(q => `<li>${q}</li>`).join('')}</ul>
@@ -2251,6 +2266,7 @@ ${ledgerSwitch(which, ledgerBoard(which))}
 <p class="answer">${esc(ledgerAnswer(which))}</p>
 <h2>Short answers</h2>${faqs.map(item => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join('')}
 ${citeLine(path, chainClock(which).when || snap?.updatedAt)}
+${hubLinks('en', directoryRows().filter(row => which === 'all' || row.ledger === which))}
 ${chainAsOf(which)}
 ${legendRow()}
 ${labelsFold(which)}</div>
@@ -2324,6 +2340,7 @@ function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, l
     ],
     body: `<p class="crumb"><a href="/ledger/${token.ledger}">${chainName}</a> · <a href="/gold">Gold</a></p>
 <h1>${esc(token.name)}${token.bridged ? ' <span class="pill">bridged</span>' : ''}</h1>
+${readingParagraph(token.id, { locale: 'en', name: token.name, code: token.displayCode, ledger: chainName, metal: 'XAU', supply: row.supply, holders: row.holders, asOf: dated(row.updatedAt), volume: usdVolumeKind(activity.measured, activity.volumeUsd) })}
 ${citeSummary([
       `${day ? `As of ${day}, ` : ''}${token.name} is a gold commodity token on ${chainName}. This page reads public ${chainName} supply and issuer controls.`,
       'ReserveWatch has not audited any vault, and the reading is not a buy or sell rating.',
@@ -2389,8 +2406,13 @@ function publicSnap(s: Snapshot) {
 // ---------- Routes ----------
 const app = express();
 app.disable('x-powered-by');
+const BEACON_SNIPPET = '<script>(function(){try{var b=JSON.stringify({p:location.pathname,r:document.referrer||""});if(navigator.sendBeacon)navigator.sendBeacon("/internal/beacon",new Blob([b],{type:"text/plain"}));}catch(e){}})();</script>';
 // Count after the response is finished so the status and content type are final, and the visitor is not waiting on it.
 app.use((q, r, next) => {
+  if (selfOptOut(q.get('x-rw-self'), process.env.ANALYTICS_SELF_HEADER)) {
+    const orig = r.send.bind(r);
+    r.send = ((body?: unknown) => orig(typeof body === 'string' ? body.replace(BEACON_SNIPPET, '') : body)) as typeof r.send;
+  }
   r.on('finish', () => {
     notePageView({
       method: q.method,
@@ -2401,6 +2423,8 @@ app.use((q, r, next) => {
       referrer: q.get('referer') ?? '',
       ip: clientIp(q),
       purpose: q.get('sec-purpose') || q.get('purpose') || '',
+      acceptLanguage: q.get('accept-language') ?? '',
+      selfHeader: q.get('x-rw-self') ?? '',
     });
   });
   next();
@@ -2506,7 +2530,7 @@ app.get('/token/:id', (q, r) => {
   const t = snap?.tokens.find(x => x.id === q.params.id);
   if (!t) {
     const def = TOKENS.find(x => x.id === q.params.id);
-    if (def && !snap) return void r.status(503).set('Retry-After', '60').send(page({ title: tokenTitle(def), description: tokenDescription(def), path: `/token/${def.id}`, refresh: true, body: `<h1>${esc(def.name)}</h1>${header()}` }));
+    if (def && !snap) return void r.status(503).set('Retry-After', '60').send(page({ title: tokenTitle(def), description: tokenDescription(def), path: `/token/${def.id}`, refresh: true, body: `<h1>${esc(def.name)}</h1>${readingParagraph(def.id, { locale: 'en', name: def.name, code: def.displayCode, ledger: 'XRPL', metal: def.metal, supply: null, holders: null, asOf: null, volume: 'not-measured' })}${header()}` }));
     return void r.status(snap ? 404 : 503).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: `<h1>Not found</h1>${snap ? '<p>Unknown token. <a href="/">See all monitored XRPL commodity tokens</a> or <a href="/commodities">browse by commodity</a>.</p>' : header()}` }));
   }
   r.send(tokenPage(t));
@@ -2727,7 +2751,7 @@ app.get('/disclaimer', (_q, r) => { r.send(legalPage('Disclaimer', '/disclaimer'
 app.get('/terms', (_q, r) => { r.send(legalPage('Terms of use', '/terms', 'Terms for the ReserveWatch site and JSON API. Informational service, no warranty, credit when you reuse a reading.', TERMS + (paidTierEnabled() ? paidTermsBlock() : ''))); });
 mountPaidRoutes(app, { dataDir: DATA_DIR, siteUrl: SITE_URL, page: o => page({ title: o.title, description: o.description, path: o.path, body: o.body }) });
 app.get('/contact', (_q, r) => { r.send(legalPage('Contact', '/contact', 'Contact ReserveWatch about a correction, a data question, or a press inquiry.', CONTACT)); });
-app.get('/privacy', (_q, r) => { r.send(legalPage('Privacy', '/privacy', 'ReserveWatch counts page views without cookies or personal data. No accounts or login cookies. The host keeps ordinary server logs.', PRIVACY(), 'December 3, 2026')); });
+app.get('/privacy', (_q, r) => { r.send(legalPage('Privacy', '/privacy', 'ReserveWatch counts page views without cookies or personal data. No accounts or login cookies. The host keeps ordinary server logs.', PRIVACY(), 'December 4, 2026')); });
 app.get('/license', (_q, r) => { r.send(legalPage('Data license', '/license', 'Cite and reuse ReserveWatch readings with credit and a link back. No warranty. Not investment advice.', `${vaultsPublic() ? scopeLineHtml() : ''}
 ${vaultsPublic() ? '<h2 id="reuse-note">Other readings: ReserveWatch reuse note</h2>' : '<span id="reuse-note"></span>'}
 <p>ReserveWatch's published on-ledger facts and weekly snapshots may be cited and reused if you give a visible credit and a link back to <a href="https://thereservewatch.com">https://thereservewatch.com</a>.</p>
@@ -3067,6 +3091,7 @@ ${header(locale)}
 ${legendRow(locale)}
 ${labelsFold('xrpl', locale)}</div>
 ${classStrip('xrpl', locale)}
+${hubLinks(locale, directoryRows().filter(row => row.ledger === 'xrpl'))}
 ${activitySection('xrpl', locale)}
 ${latestNewsHtml(locale)}
 ${todayLine('xrpl', locale)}
@@ -3155,6 +3180,30 @@ function localeShell(locale: Locale, path: string, title: string, description: s
     body: `<div class="legal"><h1>${esc(h1)}</h1><p class="answer">${esc(lead)}</p>${rewriteHrefs(body, locale)}${citeLine(localizedHref(locale, path), undefined, locale)}</div>`,
   });
 }
+function localeTokenFact(id: string, locale: Locale, code: string, name: string, ledger: string): string {
+  const t = snap?.tokens.find(x => x.id === id);
+  const eth = ethTokenById(id);
+  const chain = chainTokenById(id);
+  if (t) {
+    return readingParagraph(t.id, {
+      locale, name: t.name, code: t.displayCode, ledger: 'XRPL', metal: t.metal,
+      supply: t.supply.circulating, holders: t.holders.nonZero, asOf: dated(t.updatedAt),
+      volume: usdVolumeKind(!!(t.activity?.measured && t.activity.recent.complete && t.activity.usdPriced), t.activity?.recent.usdVolume),
+    });
+  }
+  if (eth) {
+    const row = ethReadings.find(item => item.id === id);
+    return readingParagraph(id, { locale, name, code, ledger: 'Ethereum', metal: 'XAU', supply: row?.supply ?? null, holders: null, asOf: dated(row?.updatedAt), volume: 'not-measured' });
+  }
+  if (chain) {
+    const row = chainReadings.find(item => item.id === id);
+    const activity = tokenActivity(chain.id, chain.ledger);
+    return readingParagraph(id, { locale, name, code, ledger: chain.ledger === 'solana' ? 'Solana' : 'Stellar', metal: 'XAU', supply: row?.supply ?? null, holders: row?.holders ?? null, asOf: dated(row?.updatedAt), volume: usdVolumeKind(activity.measured, activity.volumeUsd) });
+  }
+  const known = TOKENS.find(item => item.id === id);
+  if (!known) return '';
+  return readingParagraph(id, { locale, name, code, ledger, metal: known.metal, supply: null, holders: null, asOf: null, volume: 'not-measured' });
+}
 function sendLocaleToken(id: string, locale: Locale, r: express.Response): void {
   const eth = ethTokenById(id);
   const chain = chainTokenById(id);
@@ -3165,7 +3214,7 @@ function sendLocaleToken(id: string, locale: Locale, r: express.Response): void 
     return;
   }
   if (known && !t && !snap && !eth && !chain) {
-    r.status(503).set('Retry-After', '60').send(page({ title: fill(ui(locale).tokenTitle, { code: known.displayCode, ledger: 'XRPL' }), description: fill(ui(locale).tokenDesc, { code: known.displayCode, ledger: 'XRPL' }), path: localizedHref(locale, `/token/${id}`), locale, refresh: true, alternates: alternatePathsFor(`/token/${id}`), body: `<h1>${esc(known.name)}</h1>${header(locale)}` }));
+    r.status(503).set('Retry-After', '60').send(page({ title: fill(ui(locale).tokenTitle, { code: known.displayCode, ledger: 'XRPL' }), description: fill(ui(locale).tokenDesc, { code: known.displayCode, ledger: 'XRPL' }), path: localizedHref(locale, `/token/${id}`), locale, refresh: true, alternates: alternatePathsFor(`/token/${id}`), body: `<h1>${esc(known.name)}</h1>${readingParagraph(known.id, { locale, name: known.name, code: known.displayCode, ledger: 'XRPL', metal: known.metal, supply: null, holders: null, asOf: null, volume: 'not-measured' })}${header(locale)}` }));
     return;
   }
   const code = t?.displayCode || eth?.displayCode || chain?.displayCode || id;
@@ -3180,7 +3229,7 @@ function sendLocaleToken(id: string, locale: Locale, r: express.Response): void 
     description: fill(u.tokenDesc, { code, ledger }),
     path: localizedHref(locale, path), locale, refresh: true,
     alternates: alternatePathsFor(path),
-    body: `<h1>${esc(name)}</h1><p class="answer">${esc(fill(u.tokenAnswer, { day: readingDay(), name, supply, code, status }))}</p>${t ? renderDetailLead(t, undefined, locale) : ''}<p><a href="${esc(localizedHref(locale, '/methodology'))}">${esc(u.methodology)}</a></p>${citeLine(path, t?.updatedAt, locale)}`,
+    body: `<h1>${esc(name)}</h1>${localeTokenFact(id, locale, code, name, ledger)}<p class="answer">${esc(fill(u.tokenAnswer, { day: readingDay(), name, supply, code, status }))}</p>${t ? renderDetailLead(t, undefined, locale) : ''}<p><a href="${esc(localizedHref(locale, '/methodology'))}">${esc(u.methodology)}</a></p>${citeLine(path, t?.updatedAt, locale)}`,
   }));
 }
 function localeNewsIndex(locale: Locale): string {
@@ -3190,7 +3239,7 @@ function localeNewsIndex(locale: Locale): string {
   return page({
     title: u.newsTitle, description: u.newsDesc, path: localizedHref(locale, '/news'), locale, rss: true,
     alternates: alternatePathsFor('/news'),
-    body: `<div class="legal"><h1>${esc(u.newsH1)}</h1><p class="answer">${esc(u.newsLine)}</p>${newsSignupHtml(locale)}${days.map(day => `<h2><a href="${esc(localizedHref(locale, `/news/${day.date}`))}">${esc(day.date)}</a></h2>${day.items.map(item => newsCard(item, 'h3', locale)).join('')}`).join('') || ''}${citeLine('/news', undefined, locale)}</div>`,
+    body: `<div class="legal"><h1>${esc(u.newsH1)}</h1><p class="answer">${esc(u.newsLine)}</p>${newsSignupHtml(locale)}${hubLinks(locale, directoryRows())}${days.map(day => `<h2><a href="${esc(localizedHref(locale, `/news/${day.date}`))}">${esc(day.date)}</a></h2>${day.items.map(item => newsCard(item, 'h3', locale)).join('')}`).join('') || ''}${citeLine('/news', undefined, locale)}</div>`,
   });
 }
 function localeNewsDay(locale: Locale, date: string): string | null {
@@ -3506,6 +3555,36 @@ app.get('/api/tokens/:id', (q, r) => {
   const t = snap?.tokens.find(x => x.id === q.params.id);
   t ? r.json(publicToken(t)) : r.status(404).json({ error: 'not found' });
 });
+app.post('/internal/beacon', express.text({ type: () => true, limit: '512b' }), (q, r) => {
+  r.set('X-Robots-Tag', 'noindex');
+  r.set('Cache-Control', 'private, no-store');
+  const raw = typeof q.body === 'string' ? q.body.slice(0, 500) : '';
+  let pathName = '';
+  let referrer = '';
+  try {
+    const parsed = JSON.parse(raw) as { p?: unknown; r?: unknown };
+    if (parsed && typeof parsed === 'object') {
+      pathName = typeof parsed.p === 'string' ? parsed.p : '';
+      referrer = typeof parsed.r === 'string' ? parsed.r.slice(0, 500) : '';
+    }
+  } catch {
+    pathName = raw;
+  }
+  if (pathName.startsWith('/') && beaconSameOrigin({ site: q.get('sec-fetch-site') ?? '', referrer: q.get('referer') ?? '', host: q.hostname })) {
+    noteConfirmedView({
+      method: 'GET',
+      path: pathName,
+      status: 200,
+      contentType: 'text/html',
+      userAgent: q.get('user-agent') ?? '',
+      referrer,
+      ip: clientIp(q),
+      acceptLanguage: q.get('accept-language') ?? '',
+      selfHeader: q.get('x-rw-self') ?? '',
+    });
+  }
+  r.status(204).end();
+});
 app.get('/internal/analytics', (q, r) => {
   r.set('X-Robots-Tag', 'noindex');
   r.set('Cache-Control', 'private, no-store');
@@ -3587,7 +3666,7 @@ function localeCommodities(locale: ProseLocale): string {
   return page({
     title, description: pageNotice(locale, 'commodity').slice(0, 155), path: localizedHref(locale, '/commodities'), locale,
     alternates: alternatePathsFor('/commodities'),
-    body: `<div class="legal"><h1>${esc(u.commodities)}</h1><p class="notice">${esc(pageNotice(locale, 'commodity'))}</p><ul>${items}</ul></div>`,
+    body: `<div class="legal"><h1>${esc(u.commodities)}</h1><p class="notice">${esc(pageNotice(locale, 'commodity'))}</p>${hubLinks(locale, directoryRows())}<ul>${items}</ul></div>`,
   });
 }
 function localeLedger(id: string, locale: ProseLocale): string | null {
@@ -3605,7 +3684,7 @@ function localeLedger(id: string, locale: ProseLocale): string | null {
   return page({
     title, description: pageNotice(locale, 'ledger').slice(0, 155), path: localizedHref(locale, path), locale,
     alternates: alternatePathsFor(path),
-    body: `<div class="mast"><h1>${esc(h1)}</h1><p class="lede">${esc(pageNotice(locale, 'ledger'))}</p>${ledgerTabs(id === 'ethereum' ? 'ethereum' : which, locale)}${board}${legendRow(locale)}${labelsFold(id === 'all' || id === 'ethereum' ? 'all' : which, locale)}${classStrip(id === 'ethereum' || id === 'all' ? 'all' : which, locale)}${bottomLedgerTables(id === 'solana' || id === 'stellar' ? id : 'all', locale)}</div>`,
+    body: `<div class="mast"><h1>${esc(h1)}</h1><p class="lede">${esc(pageNotice(locale, 'ledger'))}</p>${ledgerTabs(id === 'ethereum' ? 'ethereum' : which, locale)}${board}${hubLinks(locale, directoryRows().filter(row => id === 'all' || row.ledger === id))}${legendRow(locale)}${labelsFold(id === 'all' || id === 'ethereum' ? 'all' : which, locale)}${classStrip(id === 'ethereum' || id === 'all' ? 'all' : which, locale)}${bottomLedgerTables(id === 'solana' || id === 'stellar' ? id : 'all', locale)}</div>`,
   });
 }
 function localeSnapshots(locale: ProseLocale): string {

@@ -320,7 +320,7 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs('/learn/clawback-freeze-trust-lines'), lastmod: LEARN_REVIEWED_ISO, changefreq: 'monthly', priority: '0.6' },
     ...LEARN_GUIDES.map(g => ({ loc: abs(`/learn/${g.slug}`), lastmod: g.dateModified, changefreq: 'monthly', priority: '0.6' })),
     { loc: abs('/faq'), lastmod: '2026-11-24', changefreq: 'monthly', priority: '0.6' },
-    { loc: abs('/privacy'), lastmod: '2026-12-03', changefreq: 'monthly', priority: '0.4' },
+    { loc: abs('/privacy'), lastmod: '2026-12-04', changefreq: 'monthly', priority: '0.4' },
     { loc: abs('/disclaimer'), lastmod: '2026-11-06', changefreq: 'yearly', priority: '0.3' },
     { loc: abs(DATA_LICENSE_PATH), lastmod: '2026-11-20', changefreq: 'yearly', priority: '0.3' },
     { loc: abs('/terms'), lastmod: legalDate, changefreq: 'yearly', priority: '0.3' },

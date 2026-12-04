@@ -10,6 +10,8 @@ import { ETH_TOKENS, emptyEthReading, ethereumEndpoints, type EthReading, type E
 import { PEG_CRIT_PCT } from './monitor.js';
 import { presentationFromParts, type PresentItem } from './presentation.js';
 import { abs, breadcrumbLd, faqPageLd, orgRef, tokenThingLd, SITE_URL, type FaqItem } from './seo.js';
+import { historyCue, readingFactHtml } from './token-facts.js';
+import { directoryRows, hubLinks } from './directory.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const num = (n: number | null | undefined, d = 6) => n == null || !Number.isFinite(n) ? '—' : n.toLocaleString('en-US', { maximumFractionDigits: d });
@@ -115,6 +117,7 @@ export function ethTokenPage(token: EthToken, live?: EthReading): PageParts {
     ],
     body: `<p class="crumb"><a href="${ETHEREUM_LEDGER_PATH}">Ethereum</a> · <a href="/gold">Gold</a></p>
 <h1>${esc(token.name)} on Ethereum</h1>
+${readingFactHtml({ locale: 'en', name: token.name, code: token.displayCode, ledger: 'Ethereum', metal: 'XAU', supply: row.supply, holders: null, asOf: day || null, ...historyCue(token.id), volume: 'not-measured' })}
 ${citeSummary([
       `${day ? `As of ${day}, ` : ''}${token.name} is a gold commodity token on Ethereum. This page shows on-chain supply compared with the issuer's attested token count.`,
       'ReserveWatch has not verified any vault, reserve, or audit, and the reading is not a buy or sell rating.',
@@ -187,6 +190,7 @@ ${tabs}
 <h2>Short answers</h2>${faqs.map(item => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join('')}
 <details class="fold"><summary>How report dates and coverage are computed</summary><div class="fold-body"><p>${esc(NEXT_REPORT_RULE)}</p><p>${esc(COVERAGE_RULE)}</p><p><a href="/attestations#method">Full method</a> · <a href="/corrections">Corrections log</a></p></div></details>
 <nav class="commodities" aria-label="Commodities"><a href="/gold">Gold</a></nav>
+${hubLinks('en', directoryRows().filter(row => row.ledger === 'ethereum'))}
 ${citeLine(path, when)}</div>`,
   };
 }

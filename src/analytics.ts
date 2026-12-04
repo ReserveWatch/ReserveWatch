@@ -1,6 +1,8 @@
-// First-party page-view totals. No cookies, no client script, no raw IP, no full user agent.
+// First-party page-view totals. No cookies, no raw IP, no full user agent.
+// A human view is counted only when the cookieless page script calls /internal/beacon.
+// Bot and script HTML responses are kept in a separate filtered total.
 // Daily aggregates live in memory and, in production, in DATA_DIR/analytics.json on the existing volume.
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,11 +10,14 @@ import path from 'node:path';
 const RETAIN_DAYS = 120;
 const PATH_CAP = 400;
 const HOST_CAP = 40;
+const VISITOR_CAP = 8000;
 const NAMED_REFERRERS = new Set(['direct', 'google', 'bing', 'x', 'chatgpt', 'perplexity', 'claude', 'gemini', 'other']);
 
 const AI_RE = /gptbot|chatgpt-user|oai-searchbot|claudebot|claude-user|claude-searchbot|anthropic-ai|perplexitybot|perplexity-user|google-extended|ccbot|amazonbot|bytespider|cohere-ai|\byoubot\b|meta-externalagent|meta-externalfetcher|diffbot|applebot-extended|omgili|imagesiftbot|timpibot/i;
 // "bot" as its own token or a product token such as Googlebot/. A phone name like Cubot does not match.
-const BOT_RE = /bot\/|\bbot\b|crawler|spider|\bslurp\b|wget\/|curl\/|python-requests|python-urllib|go-http-client|libwww|scrapy|headlesschrome|phantomjs|selenium|puppeteer|ahrefs|semrush|mj12|dotbot|petalbot|uptimerobot|pingdom|statuscake|betteruptime|better-uptime|site24x7|freshping|hetrix|kube-probe|fly-health|flyio-health|health-check|healthcheck|consul health|facebookexternalhit|ia_archiver|dataforseo|bytespider|yandex|baiduspider|duckduckbot|embedly/i;
+const BOT_RE = /bot\/|\bbot\b|crawler|spider|\bslurp\b|wget\/|\bwget\b|curl\/|python-requests|python-urllib|python-httpx|httpx\/|aiohttp|go-http-client|libwww|scrapy|headless|phantom|selenium|puppeteer|playwright|webdriver|axios\/|node-fetch|undici|okhttp|apache-httpclient|\bjava\/|httpclient|ahrefs|semrush|mj12|dotbot|petalbot|uptimerobot|pingdom|statuscake|betteruptime|better-uptime|site24x7|freshping|hetrix|kube-probe|fly-health|flyio-health|health-check|healthcheck|consul health|facebookexternalhit|ia_archiver|dataforseo|bytespider|yandex|baiduspider|duckduckbot|embedly|\bmonitor\b|\bpreview\b|linkpreview|slackbot|discordbot|telegrambot|whatsapp|linkedinbot|twitterbot|applebot|adsbot|feedfetcher|nutch|colly|fasthttp|mechanize|checkly|datadog|newrelic|nagios|zabbix|prtg|\buptime\b|\bgot\//i;
+// A human page needs a browser engine token. A bare "Mozilla/5.0" is not enough.
+const BROWSER_RE = /Mozilla\/5\.0.+(?:AppleWebKit\/|Gecko\/|Chrome\/|Firefox\/|Safari\/|Edg\/)/;
 
 const SELF_HOSTS = new Set([
   'thereservewatch.com',
@@ -24,8 +29,9 @@ const SELF_HOSTS = new Set([
   '::1',
 ]);
 
-const FILE_NOTE = 'Counts for this process are kept in memory and saved to analytics.json on this machine\'s data directory (the existing Fly volume when DATA_DIR=/data). They survive a restart of this process. They are not shared across machines. fly.toml sets min_machines_running = 1. If more than one machine is running, add the totals. Each response is one process: use machineId and startedAt.';
-const MEMORY_NOTE = 'Counts are in memory for this process only and reset when the process exits. This response is one process (machineId and startedAt). If more than one machine is running, add the totals. Production (NODE_ENV=production) also saves analytics.json on the existing data volume so a restart of that machine keeps the totals.';
+const COUNT_NOTE = ' Human views are page loads confirmed by the first-party script. filtered counts HTML responses classed as bots, scripts, or requests without a browser-like user agent and an Accept-Language header. uniques is a per-day count of salted hashes of the IP address and user agent. totals.uniques adds those daily counts and is not a count of distinct people across days. Raw IP addresses and full user agents are not stored. The unique estimate stops at 8000 hashes per day.';
+const FILE_NOTE = 'Counts for this process are kept in memory and saved to analytics.json on this machine\'s data directory (the existing Fly volume when DATA_DIR=/data). They survive a restart of this process. They are not shared across machines. fly.toml sets min_machines_running = 1. If more than one machine is running, add the totals. Each response is one process: use machineId and startedAt.' + COUNT_NOTE;
+const MEMORY_NOTE = 'Counts are in memory for this process only and reset when the process exits. This response is one process (machineId and startedAt). If more than one machine is running, add the totals. Production (NODE_ENV=production) also saves analytics.json on the existing data volume so a restart of that machine keeps the totals.' + COUNT_NOTE;
 
 export interface ViewEvent {
   method: string;
@@ -36,6 +42,9 @@ export interface ViewEvent {
   referrer: string;
   ip: string;
   purpose?: string;
+  acceptLanguage?: string;
+  /** Value of the operator opt-out header, when the client sent one. */
+  selfHeader?: string;
   at?: Date;
 }
 
@@ -43,10 +52,13 @@ export interface DayRow {
   date: string;
   views: number;
   aiCrawlers: number;
+  filtered: number;
+  uniques: number;
   paths: Record<string, number>;
   referrers: Record<string, number>;
   locales: Record<string, number>;
   aiPaths: Record<string, number>;
+  filteredPaths: Record<string, number>;
 }
 
 export interface AnalyticsReport {
@@ -59,7 +71,7 @@ export interface AnalyticsReport {
   days: number;
   from: string;
   to: string;
-  totals: { views: number; aiCrawlers: number };
+  totals: { views: number; aiCrawlers: number; filtered: number; uniques: number };
   series: DayRow[];
   note: string;
 }
@@ -67,14 +79,20 @@ export interface AnalyticsReport {
 interface DayCounts {
   views: number;
   aiCrawlers: number;
+  filtered: number;
   paths: Record<string, number>;
   referrers: Record<string, number>;
   locales: Record<string, number>;
   aiPaths: Record<string, number>;
+  filteredPaths: Record<string, number>;
+  /** Daily salted hashes. Not included in the report. */
+  visitors: string[];
 }
 
 interface StoreFile {
   version: 1;
+  /** Generated salt. An env salt is never written here. */
+  salt?: string;
   days: Record<string, DayCounts>;
 }
 
@@ -268,6 +286,9 @@ function excludedPath(p: string): boolean {
   if (p === '/internal' || p.startsWith('/internal/')) return true;
   if (p.startsWith('/.well-known/')) return true;
   if (p.startsWith('/badge/')) return true;
+  // /embed/{id} is an iframe card. It has no beacon, and a load of the frame must not add a view.
+  // The how-to at /embed is a normal page and stays countable.
+  if (p.startsWith('/embed/')) return true;
   if (p.startsWith('/alerts/feed') || p.startsWith('/news/feed')) return true;
   if (/\.(?:png|jpe?g|gif|webp|svg|ico|css|js|map|txt|xml|json|csv|gz|woff2?|webmanifest)$/i.test(p)) return true;
   return false;
@@ -278,7 +299,46 @@ export function classifyAgent(userAgent: string): 'human' | 'ai' | 'bot' {
   if (!ua) return 'bot';
   if (AI_RE.test(ua)) return 'ai';
   if (BOT_RE.test(ua)) return 'bot';
+  if (!BROWSER_RE.test(ua)) return 'bot';
   return 'human';
+}
+
+export function hasAcceptLanguage(value: string | undefined): boolean {
+  return !!value && value.trim().length > 0;
+}
+
+/** True when the configured secret is set and the request presents that exact value. */
+export function selfOptOut(provided: string | undefined, expected: string | undefined): boolean {
+  const secret = (expected ?? '').trim();
+  const got = (provided ?? '').trim();
+  if (!secret || !got) return false;
+  return tokensMatch(got, secret);
+}
+
+/**
+ * Daily-rotating salted hash of IP and user agent. The hash is not reversible to the IP.
+ * The same inputs on a different UTC day produce a different hash.
+ */
+export function visitorHash(ip: string, ua: string, day: string, salt: string): string {
+  return createHash('sha256').update(salt, 'utf8').update('\0').update(day, 'utf8').update('\0').update(ip, 'utf8').update('\0').update(ua, 'utf8').digest('hex').slice(0, 16);
+}
+
+/** Beacon requests must come from this site. A cross-site post is ignored. */
+export function beaconSameOrigin(input: { site: string; referrer: string; host: string }): boolean {
+  const site = input.site.trim().toLowerCase();
+  if (site === 'cross-site') return false;
+  if (site === 'same-origin') return true;
+  const ref = referrerHost(input.referrer);
+  const host = input.host.trim().toLowerCase().replace(/\.$/, '');
+  if (ref && (SELF_HOSTS.has(ref) || (host && ref === host))) return site === '' || site === 'same-site' || site === 'none';
+  return false;
+}
+
+function referrerHost(referrer: string): string {
+  const raw = referrer.trim().slice(0, 500);
+  if (!raw) return '';
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+  try { return new URL(withScheme).hostname.toLowerCase().replace(/\.$/, ''); } catch { return ''; }
 }
 
 export function localeOf(p: string): 'en' | 'es' | 'ja' | 'ko' {
@@ -316,23 +376,24 @@ export function referrerBucket(referrer: string): string {
 }
 
 export interface ClassifiedView {
-  kind: 'human' | 'ai' | 'skip';
+  kind: 'human' | 'ai' | 'filtered' | 'skip';
   path?: string;
   referrer?: string;
   locale?: 'en' | 'es' | 'ja' | 'ko';
 }
 
-export function classifyView(event: ViewEvent, excludeRaw: string | undefined): ClassifiedView {
+export function classifyView(event: ViewEvent, excludeRaw: string | undefined, selfSecret?: string): ClassifiedView {
   if (event.method.toUpperCase() !== 'GET') return { kind: 'skip' };
   if (event.status !== 200) return { kind: 'skip' };
   if (!isHtmlContentType(event.contentType)) return { kind: 'skip' };
   if (/prefetch/i.test(event.purpose ?? '')) return { kind: 'skip' };
   const p = normalizePath(event.path);
   if (!p || excludedPath(p)) return { kind: 'skip' };
-  const agent = classifyAgent(event.userAgent);
-  if (agent === 'bot') return { kind: 'skip' };
+  if (selfOptOut(event.selfHeader, selfSecret)) return { kind: 'skip' };
   if (ipExcluded(event.ip, parseExcludeList(excludeRaw))) return { kind: 'skip' };
+  const agent = classifyAgent(event.userAgent);
   if (agent === 'ai') return { kind: 'ai', path: p };
+  if (agent === 'bot' || !hasAcceptLanguage(event.acceptLanguage)) return { kind: 'filtered', path: p };
   return { kind: 'human', path: p, referrer: referrerBucket(event.referrer), locale: localeOf(p) };
 }
 
@@ -345,7 +406,7 @@ function shiftDay(day: string, delta: number): string {
 }
 
 function emptyCounts(): DayCounts {
-  return { views: 0, aiCrawlers: 0, paths: {}, referrers: {}, locales: {}, aiPaths: {} };
+  return { views: 0, aiCrawlers: 0, filtered: 0, paths: {}, referrers: {}, locales: {}, aiPaths: {}, filteredPaths: {}, visitors: [] };
 }
 
 function bump(map: Record<string, number>, key: string, cap: number) {
@@ -368,10 +429,13 @@ function copyRow(date: string, day: DayCounts | undefined): DayRow {
     date,
     views: src.views,
     aiCrawlers: src.aiCrawlers,
+    filtered: src.filtered,
+    uniques: src.visitors.length,
     paths: { ...src.paths },
     referrers: { ...src.referrers },
     locales: { ...src.locales },
     aiPaths: { ...src.aiPaths },
+    filteredPaths: { ...src.filteredPaths },
   };
 }
 
@@ -380,12 +444,18 @@ export interface AnalyticsOptions {
   persist?: boolean;
   now?: () => Date;
   excludeIps?: () => string | undefined;
+  /** Secret value for the X-RW-Self opt-out header. Unset means the header does nothing. */
+  selfHeader?: () => string | undefined;
+  /** Optional salt for the daily visitor hash. Unset keeps a generated salt in the data file. */
+  salt?: () => string | undefined;
   machineId?: string;
   startedAt?: Date;
 }
 
 export interface AnalyticsCounter {
   note(event: ViewEvent): void;
+  /** Count one confirmed human page load. Bot and script beacons are ignored. */
+  confirm(event: ViewEvent): void;
   report(days: number, now?: Date): AnalyticsReport;
   flush(): void;
   reset(): void;
@@ -399,8 +469,20 @@ export function createAnalytics(options: AnalyticsOptions = {}): AnalyticsCounte
   const machineId = options.machineId || process.env.FLY_MACHINE_ID || os.hostname();
   const startedAt = (options.startedAt ?? now()).toISOString();
   const days = new Map<string, DayCounts>();
+  let storedSalt = '';
   let saved = false;
   let timer: NodeJS.Timeout | null = null;
+
+  function envSalt(): string {
+    return (options.salt?.() ?? '').trim();
+  }
+
+  function activeSalt(): string {
+    const fromEnv = envSalt();
+    if (fromEnv) return fromEnv;
+    if (!storedSalt) storedSalt = randomBytes(16).toString('hex');
+    return storedSalt;
+  }
 
   function prune(today: string) {
     const cutoff = shiftDay(today, -(RETAIN_DAYS - 1));
@@ -411,16 +493,21 @@ export function createAnalytics(options: AnalyticsOptions = {}): AnalyticsCounte
     if (!file) return;
     try {
       const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<StoreFile>;
+      if (typeof parsed.salt === 'string' && /^[0-9a-f]{16,64}$/.test(parsed.salt)) storedSalt = parsed.salt;
       if (parsed.version !== 1 || !parsed.days || typeof parsed.days !== 'object') return;
       for (const [date, row] of Object.entries(parsed.days)) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !row || typeof row !== 'object') continue;
+        const visitors = hashList(row.visitors);
         days.set(date, {
           views: num(row.views),
           aiCrawlers: num(row.aiCrawlers),
+          filtered: num(row.filtered),
           paths: countMap(row.paths),
           referrers: countMap(row.referrers),
           locales: countMap(row.locales),
           aiPaths: countMap(row.aiPaths),
+          filteredPaths: countMap(row.filteredPaths),
+          visitors,
         });
       }
       saved = true;
@@ -436,7 +523,12 @@ export function createAnalytics(options: AnalyticsOptions = {}): AnalyticsCounte
 
   function flush() {
     if (!file || !options.dir) return;
-    const body: StoreFile = { version: 1, days: Object.fromEntries([...days.entries()].sort(([a], [b]) => a < b ? -1 : 1)) };
+    const salt = envSalt() ? undefined : storedSalt || undefined;
+    const body: StoreFile = {
+      version: 1,
+      ...(salt ? { salt } : {}),
+      days: Object.fromEntries([...days.entries()].sort(([a], [b]) => a < b ? -1 : 1)),
+    };
     const text = JSON.stringify(body);
     try {
       fs.mkdirSync(options.dir, { recursive: true });
@@ -450,22 +542,44 @@ export function createAnalytics(options: AnalyticsOptions = {}): AnalyticsCounte
     }
   }
 
-  function note(event: ViewEvent) {
-    const kind = classifyView(event, options.excludeIps?.());
-    if (kind.kind === 'skip' || !kind.path) return;
-    const at = event.at ?? now();
+  function rowFor(at: Date): { date: string; row: DayCounts } {
     const date = utcDay(at);
     let row = days.get(date);
     if (!row) { row = emptyCounts(); days.set(date, row); }
+    return { date, row };
+  }
+
+  function rememberVisitor(row: DayCounts, event: ViewEvent, date: string) {
+    if (row.visitors.length >= VISITOR_CAP) return;
+    const hash = visitorHash(event.ip || '', event.userAgent || '', date, activeSalt());
+    if (!row.visitors.includes(hash)) row.visitors.push(hash);
+  }
+
+  function note(event: ViewEvent) {
+    const kind = classifyView(event, options.excludeIps?.(), options.selfHeader?.());
+    if (kind.kind === 'skip' || kind.kind === 'human' || !kind.path) return;
+    const { date, row } = rowFor(event.at ?? now());
     if (kind.kind === 'ai') {
       row.aiCrawlers += 1;
       bump(row.aiPaths, kind.path, PATH_CAP);
     } else {
-      row.views += 1;
-      bump(row.paths, kind.path, PATH_CAP);
-      bumpReferrer(row.referrers, kind.referrer ?? 'direct');
-      row.locales[kind.locale ?? 'en'] = (row.locales[kind.locale ?? 'en'] ?? 0) + 1;
+      row.filtered += 1;
+      bump(row.filteredPaths, kind.path, PATH_CAP);
     }
+    prune(date);
+    schedule();
+  }
+
+  function confirm(event: ViewEvent) {
+    const kind = classifyView({ ...event, method: 'GET', status: 200, contentType: 'text/html' }, options.excludeIps?.(), options.selfHeader?.());
+    if (kind.kind !== 'human' || !kind.path) return;
+    const at = event.at ?? now();
+    const { date, row } = rowFor(at);
+    row.views += 1;
+    bump(row.paths, kind.path, PATH_CAP);
+    bumpReferrer(row.referrers, kind.referrer ?? 'direct');
+    row.locales[kind.locale ?? 'en'] = (row.locales[kind.locale ?? 'en'] ?? 0) + 1;
+    rememberVisitor(row, event, date);
     prune(date);
     schedule();
   }
@@ -477,11 +591,15 @@ export function createAnalytics(options: AnalyticsOptions = {}): AnalyticsCounte
     const series: DayRow[] = [];
     let views = 0;
     let aiCrawlers = 0;
+    let filtered = 0;
+    let uniques = 0;
     for (let i = 0; i < n; i++) {
       const date = shiftDay(start, i);
       const row = copyRow(date, days.get(date));
       views += row.views;
       aiCrawlers += row.aiCrawlers;
+      filtered += row.filtered;
+      uniques += row.uniques;
       series.push(row);
     }
     return {
@@ -494,7 +612,7 @@ export function createAnalytics(options: AnalyticsOptions = {}): AnalyticsCounte
       days: n,
       from: start,
       to: end,
-      totals: { views, aiCrawlers },
+      totals: { views, aiCrawlers, filtered, uniques },
       series,
       note: file ? FILE_NOTE : MEMORY_NOTE,
     };
@@ -507,11 +625,22 @@ export function createAnalytics(options: AnalyticsOptions = {}): AnalyticsCounte
   }
 
   load();
-  return { note, report, flush, reset, filePath: () => file };
+  return { note, confirm, report, flush, reset, filePath: () => file };
 }
 
 function num(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
+}
+
+function hashList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string' || !/^[0-9a-f]{16}$/.test(item)) continue;
+    if (!out.includes(item)) out.push(item);
+    if (out.length >= VISITOR_CAP) break;
+  }
+  return out;
 }
 
 function countMap(value: unknown): Record<string, number> {
@@ -538,6 +667,8 @@ export function useAnalyticsDir(dir: string): void {
     dir,
     persist: shouldPersistAnalytics(),
     excludeIps: () => process.env.ANALYTICS_EXCLUDE_IPS,
+    selfHeader: () => process.env.ANALYTICS_SELF_HEADER,
+    salt: () => process.env.ANALYTICS_SALT,
   });
 }
 
@@ -548,6 +679,10 @@ function current(): AnalyticsCounter {
 
 export function notePageView(event: ViewEvent): void {
   try { current().note(event); } catch { /* a counting failure must not surface on the request */ }
+}
+
+export function noteConfirmedView(event: ViewEvent): void {
+  try { current().confirm(event); } catch { /* a counting failure must not surface on the request */ }
 }
 
 export function analyticsReport(days: number): AnalyticsReport {
