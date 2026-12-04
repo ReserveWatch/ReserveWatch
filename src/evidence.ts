@@ -1,7 +1,7 @@
 // Factual evidence row: issuer attestation, live proof-of-reserves feed, ledger flags, explorer links.
 // Labels stay Enabled / Not enabled / Not read / Not available. No grades and no seals.
 
-import { ATTESTATION_DISCLAIMER, presentAttestation, type FreshnessView } from './content/attestations.js';
+import { ATTESTATION_DISCLAIMER, presentAttestation, type CustodianDocument, type FreshnessView } from './content/attestations.js';
 import type { Locale } from './i18n/locales.js';
 import { freshnessText, ui } from './i18n/ui.js';
 import { TOKENS } from './config/tokens.js';
@@ -100,7 +100,34 @@ export function attestationFactsHtml(view: FreshnessView): string {
 <li>Report covers today's supply: ${esc(view.coverage.label)}</li>
 ${bars}<li>Live PoR feed: ${esc(porPhrase(view))}</li>
 <li>Registry checked: ${esc(view.registryCheckedDate)}</li>
+${custodianFactsHtml(view.custodianDocuments)}
 </ul>`;
+}
+
+function custodianFactsHtml(docs: CustodianDocument[] | undefined): string {
+  if (!docs?.length) return '';
+  return docs.map(doc => `<li>Custodian document (does not replace the report above): ${esc(doc.publisher)}, document date ${esc(doc.documentDate)}. <a href="${esc(doc.url)}" target="_blank" rel="noopener">PDF</a> <span class="muted">SHA-256 <code title="${esc(doc.sha256)}">${esc(shortHash(doc.sha256))}</code></span>. ${esc(doc.stated)} ${esc(doc.limit)}</li>`).join('');
+}
+
+/** Registry note for the attestations page. The Grant Thornton report stays the independent report. */
+export function dgldCustodianNoteHtml(locale: Locale = 'en'): string {
+  const doc = presentAttestation('solana-dgld').custodianDocuments?.[0];
+  if (!doc) return '';
+  const link = `<a href="${esc(doc.url)}" target="_blank" rel="noopener">PDF</a> <span class="muted">SHA-256 <code>${esc(doc.sha256)}</code></span>`;
+  if (locale === 'es') {
+    return `<h2 id="dgld-custodian">Documento del custodio: Gold Token SA</h2>
+<p>MKS PAMP SA, lista de inventario con fecha ${esc(doc.documentDate)}. ${link}. La lista indica 7 barras PAMP de 400 oz a 999.9, con un peso fino total de 2817.189 oz. Es un documento del custodio. No sustituye el informe de procedimientos convenidos de Grant Thornton AG (fecha de reserva 2026-09-28, 2411.955 oz finas). La lista no nombra token, libro ni cifra de circulación. ReserveWatch no saca ninguna conclusión sobre reservas.</p>`;
+  }
+  if (locale === 'ja') {
+    return `<h2 id="dgld-custodian">保管者の文書: Gold Token SA</h2>
+<p>MKS PAMP SA、在庫一覧、文書の日付 ${esc(doc.documentDate)}。${link}。一覧は999.9のPAMP 400 ozバー7本、総純重量2817.189 ozと述べています。これは保管者の文書です。Grant Thornton AGの合意された手続の報告（準備金の基準日2026-09-28、2411.955純オンス）に代わるものではありません。一覧はトークン、台帳、流通の数字を名指ししません。ReserveWatchは準備金について結論を出しません。</p>`;
+  }
+  if (locale === 'ko') {
+    return `<h2 id="dgld-custodian">수탁자 문서: Gold Token SA</h2>
+<p>MKS PAMP SA, 재고 목록, 문서 날짜 ${esc(doc.documentDate)}. ${link}. 목록은 999.9의 PAMP 400 oz 바 7개, 총 순중량 2817.189 oz라고 적습니다. 이것은 수탁자 문서입니다. Grant Thornton AG의 합의된 절차 보고(준비금 기준일 2026-09-28, 2411.955 순온스)를 대체하지 않습니다. 목록은 토큰, 원장, 유통 수치를 지목하지 않습니다. ReserveWatch는 준비금에 대해 결론을 내리지 않습니다.</p>`;
+  }
+  return `<h2 id="dgld-custodian">Custodian document: Gold Token SA</h2>
+<p>MKS PAMP SA inventory list, document date ${esc(doc.documentDate)}. ${link}. ${esc(doc.stated)} ${esc(doc.limit)}</p>`;
 }
 
 export function attestationBlock(tokenId: string, asOf?: string): string {

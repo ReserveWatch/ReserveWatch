@@ -121,6 +121,8 @@ function esMethod(f: MethodFacts, classes: string): string {
 <p>Un archivo de dominio ausente es su propio hueco. No es, por sí solo, la precaución de registros en conflicto. Más detalle: <a href="/learn/unverified-listings">qué significan las etiquetas</a>. Paridad: <a href="/learn/peg-vs-spot">paridad frente al spot</a>. Términos: <a href="/learn/glossary">glosario</a>.</p>
 <h2>De dónde salen los datos y cada cuánto</h2>
 <p>Todos los datos del libro salen de servidores públicos de la red principal de XRPL (información de cuenta, saldos de pasarela, líneas de confianza, AMM y libros de órdenes). Actualizamos cada unos ${f.pollMin} minutos. Cuando cambia la etiqueta de un token, el cambio y sus motivos se guardan en el <a href="/alerts">registro de alertas</a>. Las lecturas brutas son JSON libre en <a href="/api/tokens">/api/tokens</a>. Los datos pueden llegar tarde, faltar o estar mal si un servidor o la API de precios falla.</p>
+<h2 id="who">Quién publica las lecturas</h2>
+<p>ReserveWatch lo lleva Josh Smith, de forma independiente. No está afiliado a Ripple, a la XRPL Foundation, a la Stellar Development Foundation ni a ningún emisor. Una lectura es una consulta automática: servidores de XRPL, un RPC de Solana, Horizon y Soroban en Stellar, JSON-RPC de Ethereum, un precio spot público para los metales, y los PDF que publica el emisor. Lo que se mide es un recuento de tokens, marcas del emisor y precios. No es una visita a una bóveda. Un dato que falta es «no medido», no un cero. Los suministros no se suman entre libros. Las lecturas de reservas de bóvedas de XRPL, cuando se publican, usan CC BY 4.0 en la <a href="/license">página de licencia</a>. Las demás lecturas siguen la <a href="/license#reuse-note">nota de reutilización</a>.</p>
 <h2>Volumen de negociación</h2>
 <p>Es una lectura aparte, no una etiqueta de estado. Para cada token de materia prima seguido, ReserveWatch cuenta ejecuciones del DEX y swaps de AMM contra XRP, RLUSD y USDV en los últimos 7 días y en los 7 días anteriores. El recuento sale de la lista de operaciones de XRPL Meta, indexada del historial público del libro. El tamaño de cada fila es el importe de la cotización y su precio es cotización por token, así que la cantidad de tokens es cotización ÷ precio. Los dólares son ese importe por el precio en USD de la cotización: el XRP/USD actual en una pata de XRP, y 1 USD nominal para RLUSD y USDV. Esas stablecoins no se suman como tokens de materias primas. Si hay un precio spot por token, se deja fuera una ejecución a más de 5 veces del spot. Si lo excluido pesa más que lo conservado, esa semana no está medida. El cambio de una semana a otra suma solo los tokens con cifra en dólares en ambas semanas, así que una semana no medida no puede fijarlo. Si la lista se corta dentro de la ventana, el total es <b>no medido</b> y no se muestra como cero. Una lista completa sin ejecuciones es un cero medido, y eso no es una advertencia. Las instantáneas semanales guardadas antes de esta lectura no contienen volumen, y esas semanas no se reconstruyeron.</p>
 <h2>Qué no es esto</h2>
@@ -225,6 +227,8 @@ function jaMethod(f: MethodFacts, classes: string): string {
 <p><b>どちらのラベルも</b>告発でも、支払能力の意見でも、トークンに裏付けがないという陳述でもありません。ラベルのないトークンが、それによって裏付けられるわけでもありません。発行者を運営している方は、<a href="/contact">連絡</a>と証拠をください。掲載を見直します。そのページの法的文面は英語であり、英語が優先します。</p>
 <h2>データの出どころと間隔</h2>
 <p>台帳データはすべてXRPLメインネットの公開サーバーから来ます（口座情報、ゲートウェイ残高、トラストライン、AMM、注文板）。およそ${f.pollMin}分ごとに更新します。トークンのラベルが変わると、変化とその理由が<a href="/alerts">アラート記録</a>に残ります。生の読取りは<a href="/api/tokens">/api/tokens</a>のJSONで無料です。サーバーや価格APIに問題があれば、データは遅れ、欠け、または誤り得ます。</p>
+<h2 id="who">誰が読取りを出すか</h2>
+<p>ReserveWatchはJosh Smithが独立して運営しています。Ripple、XRPL Foundation、Stellar Development Foundation、掲載する発行者のいずれとも関係がありません。読取りは公開データへの自動の問い合わせです。測るのはトークンの数、発行者のフラグ、価格です。保管庫の訪問ではありません。欠けた数値は「測定できない」であり、ゼロではありません。供給は台帳をまたいで足しません。XRPLのボールト準備金の読取りは、公開されるとき、<a href="/license">ライセンスページ</a>のCC BY 4.0です。それ以外は同じページの<a href="/license#reuse-note">再利用の注記</a>に従います。</p>
 <h2>取引高</h2>
 <p>状態のラベルとは別の読取りです。追跡中の各コモディティトークンについて、直近7日とその前の7日の、XRP、RLUSD、USDVに対するDEX約定とAMMスワップを数えます。件数は、公開台帳履歴を索引したXRPL Metaの交換リストから来ます。行の大きさはクオート額、価格はトークンあたりのクオートなので、トークン量はクオート÷価格です。ドルはクオート額にクオートのUSD価格を掛けたものです。XRPの脚は現在のXRP/USD、RLUSDとUSDVは額面1ドルです。それらのステーブルはコモディティトークンとして足しません。トークンあたりのスポットがある場合、スポットから5倍を超える約定は外します。外した分が残した分より大きければ、その週は未測定です。週次の変化は両方の週にドル額があるトークンだけを足すので、未測定の週はそれを決められません。窓の途中で一覧が切れていれば、合計はゼロとして示さず<b>未測定</b>です。切れずに約定がゼロなら測定されたゼロであり、警告ではありません。この読取りより前の週次スナップショットに出来高はなく、それらの週は再構成していません。</p>
 <h2>これは何かではない</h2>
@@ -329,6 +333,8 @@ function koMethod(f: MethodFacts, classes: string): string {
 <p><b>두 라벨 모두</b> 고발도, 지급 능력에 대한 의견도, 토큰에 담보가 없다는 진술도 아닙니다. 라벨이 없는 토큰이 그 때문에 담보되는 것도 아닙니다. 발행자를 운영하신다면 <a href="/contact">연락</a>과 증거를 보내 주십시오. 등재를 다시 봅니다. 그 페이지의 법적 문안은 영어이며 영어가 기준입니다.</p>
 <h2>데이터의 출처와 간격</h2>
 <p>원장 데이터는 모두 XRPL 메인넷 공개 서버에서 옵니다(계정 정보, 게이트웨이 잔액, 트러스트 라인, AMM, 주문장). 약 ${f.pollMin}분마다 새로 고칩니다. 토큰 라벨이 바뀌면 변화와 이유가 <a href="/alerts">알림 기록</a>에 남습니다. 원시 판독은 <a href="/api/tokens">/api/tokens</a>의 JSON으로 무료입니다. 서버나 가격 API에 문제가 있으면 데이터는 늦거나 빠지거나 틀릴 수 있습니다.</p>
+<h2 id="who">누가 판독을 내는가</h2>
+<p>ReserveWatch는 Josh Smith가 독립적으로 운영합니다. Ripple, XRPL Foundation, Stellar Development Foundation, 올리는 발행자와 관계가 없습니다. 판독은 공개 데이터에 대한 자동 조회입니다. 재는 것은 토큰 수, 발행자 표시, 가격입니다. 금고 방문이 아닙니다. 빠진 수치는 «측정할 수 없음»이며 0이 아닙니다. 공급은 원장을 가로질러 더하지 않습니다. XRPL 볼트 준비금 판독은 공개될 때 <a href="/license">라이선스 페이지</a>의 CC BY 4.0입니다. 그 밖의 판독은 같은 페이지의 <a href="/license#reuse-note">재사용 안내</a>를 따릅니다.</p>
 <h2>거래량</h2>
 <p>상태 라벨과는 별개의 판독입니다. 따르는 각 원자재 토큰에 대해 최근 7일과 그 앞 7일의 XRP, RLUSD, USDV 대비 DEX 체결과 AMM 스왑을 셉니다. 건수는 공개 원장 이력을 색인한 XRPL Meta 교환 목록에서 옵니다. 행의 크기는 호가 금액이고 가격은 토큰당 호가이므로 토큰 수량은 호가÷가격입니다. 달러는 호가 금액에 호가의 USD 가격을 곱한 값입니다. XRP 다리는 현재 XRP/USD, RLUSD와 USDV는 액면 1달러입니다. 그 스테이블은 원자재 토큰으로 더하지 않습니다. 토큰당 현물이 있으면 현물에서 5배를 넘는 체결은 뺍니다. 뺀 체결이 남긴 체결보다 크면 그 주는 미측정입니다. 주간 변화는 두 주 모두 달러 수치가 있는 토큰만 더하므로, 미측정인 주는 그것을 정할 수 없습니다. 창 안에서 목록이 잘리면 합계는 0으로 보이지 않고 <b>미측정</b>입니다. 잘리지 않고 체결이 없으면 측정된 0이며 경고가 아닙니다. 이 판독보다 먼저 저장한 주간 스냅숏에는 거래량이 없고, 그 주는 다시 만들지 않았습니다.</p>
 <h2>이것이 아닌 것</h2>
@@ -430,6 +436,10 @@ export function aboutHtml(locale: ProseLocale, parts: { count: number; classes: 
 </ul>
 <h2>Independencia</h2>
 <p>ReserveWatch no está afiliado a Ripple, a la XRPL Foundation ni a ningún emisor que liste. Las mismas reglas se aplican a cada token. El resumen de una página está en <a href="/independent">qué es ReserveWatch y qué no es</a>. Ese texto está en inglés y es el que rige.</p>
+<h2>Quién lo lleva</h2>
+<p>ReserveWatch lo lleva Josh Smith, de forma independiente. No está afiliado a Ripple, a la XRPL Foundation, a la Stellar Development Foundation ni a ningún emisor que liste. Las mismas reglas valen para cada token.</p>
+<h2>Cómo se toma una lectura</h2>
+<p>Una lectura es una consulta automática a servidores públicos de XRPL, un RPC de Solana, Horizon y Soroban en Stellar, y JSON-RPC de Ethereum, más un precio spot público para oro, plata, platino y paladio. Las lecturas del libro se actualizan con el intervalo de la <a href="/methodology">metodología</a>. Un dato que falta no se guarda como cero. Los suministros no se suman entre libros. Las lecturas de reservas de bóvedas, cuando se publican, usan CC BY 4.0 en la <a href="/license">página de licencia</a>. Las demás siguen la <a href="/license#reuse-note">nota de reutilización</a>.</p>
 <h2>Contacto</h2>
 <p>Emisores, usuarios de datos y prensa pueden escribir a ${parts.mail}. La <a href="/contact">página de contacto</a> está en inglés y dice qué incluir en una corrección. Ese texto en inglés es el que rige.</p>`;
   if (locale === 'ja') return `<p><b>ReserveWatch。</b> トークン化されたコモディティについて、XRPL、Solana、Stellar、Ethereumの公開データを読みます。供給は台帳ごとに示し、台帳をまたいで足しません。XRP Ledgerでは現在${classes}です。発行者の制御、流動性、公開の確認を比べます。従来のOK / WARN / CRITICALの総合は、最悪の生の点検として、別に今も公開します。</p>
@@ -449,6 +459,10 @@ export function aboutHtml(locale: ProseLocale, parts: { count: number; classes: 
 </ul>
 <h2>独立性</h2>
 <p>ReserveWatchはRipple、XRPL Foundation、掲載するどの発行者とも関係がありません。同じ規則がすべてのトークンに適用されます。一枚の要約は<a href="/independent">ReserveWatchであるもの、ないもの</a>です。その文面は英語であり、英語が優先します。</p>
+<h2>誰が運営するか</h2>
+<p>ReserveWatchはJosh Smithが独立して運営しています。Ripple、XRPL Foundation、Stellar Development Foundation、掲載する発行者のいずれとも関係がありません。同じ規則がすべてのトークンに適用されます。</p>
+<h2>読取りの取り方</h2>
+<p>読取りは、公開のXRPLサーバー、SolanaのRPC、StellarのHorizonとSoroban、EthereumのJSON-RPCへの自動の問い合わせに、金、銀、プラチナ、パラジウムの公開スポット価格を足したものです。間隔は<a href="/methodology">方法</a>にあります。欠けた数値はゼロとして保存しません。供給は台帳をまたいで足しません。ボールト準備金の読取りは、公開されるとき、<a href="/license">ライセンスページ</a>のCC BY 4.0です。それ以外は<a href="/license#reuse-note">再利用の注記</a>に従います。</p>
 <h2>連絡</h2>
 <p>発行者、データの利用者、報道は${parts.mail}へ。訂正に何を添えるかは英語の<a href="/contact">連絡ページ</a>にあり、その英語が優先します。</p>`;
   return `<p><b>ReserveWatch.</b> 토큰화된 원자재에 대해 XRPL, Solana, Stellar, Ethereum의 공개 데이터를 읽습니다. 공급은 원장별로 표시하며 원장을 가로질러 더하지 않습니다. XRP Ledger에서는 현재 ${classes}입니다. 발행자 통제, 유동성, 공개 확인을 비교합니다. 이전 OK / WARN / CRITICAL 종합은 가장 나쁜 원시 점검으로, 따로 계속 공개합니다.</p>
@@ -468,6 +482,10 @@ export function aboutHtml(locale: ProseLocale, parts: { count: number; classes: 
 </ul>
 <h2>독립성</h2>
 <p>ReserveWatch는 Ripple, XRPL Foundation, 올리는 어떤 발행자와도 관계가 없습니다. 같은 규칙이 모든 토큰에 적용됩니다. 한 페이지 요약은 <a href="/independent">ReserveWatch인 것과 아닌 것</a>입니다. 그 문안은 영어이며 영어가 기준입니다.</p>
+<h2>누가 운영하는가</h2>
+<p>ReserveWatch는 Josh Smith가 독립적으로 운영합니다. Ripple, XRPL Foundation, Stellar Development Foundation, 올리는 발행자와 관계가 없습니다. 같은 규칙이 모든 토큰에 적용됩니다.</p>
+<h2>판독을 취하는 방법</h2>
+<p>판독은 공개 XRPL 서버, Solana RPC, Stellar Horizon와 Soroban, Ethereum JSON-RPC에 대한 자동 조회에, 금·은·백금·팔라듐의 공개 현물 가격을 더한 것입니다. 간격은 <a href="/methodology">방법</a>에 있습니다. 빠진 수치는 0으로 저장하지 않습니다. 공급은 원장을 가로질러 더하지 않습니다. 볼트 준비금 판독은 공개될 때 <a href="/license">라이선스 페이지</a>의 CC BY 4.0입니다. 그 밖은 <a href="/license#reuse-note">재사용 안내</a>를 따릅니다.</p>
 <h2>연락</h2>
 <p>발행자, 데이터 사용자, 언론은 ${parts.mail}로 쓸 수 있습니다. 정정에 무엇을 넣을지는 영어 <a href="/contact">연락 페이지</a>에 있고, 그 영어가 기준입니다.</p>`;
 }

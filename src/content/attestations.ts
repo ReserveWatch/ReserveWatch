@@ -73,7 +73,33 @@ export interface IssuerReport {
   livePorName: string | null;
   livePorUrl: string | null;
   registryCheckedDate: string;
+  /** Custodian documents on file. They do not replace the independent report above. */
+  custodianDocuments?: CustodianDocument[];
 }
+
+/** A custodian inventory list or similar file. Not an independent report and not a ReserveWatch finding. */
+export interface CustodianDocument {
+  role: 'custodian-document';
+  publisher: string;
+  documentDate: string;
+  url: string;
+  sha256: string;
+  /** What the document states, in its own terms. */
+  stated: string;
+  /** What the document does not do. No conclusion about reserves. */
+  limit: string;
+}
+
+/** MKS PAMP SA inventory list for Gold Token SA. Does not replace the Grant Thornton report. */
+export const DGLD_CUSTODIAN_LIST: CustodianDocument = {
+  role: 'custodian-document',
+  publisher: 'MKS PAMP SA',
+  documentDate: '2026-11-30',
+  url: 'https://files.dgld.ch/reports/2026-11-30-GTSA-Inventory-List.pdf',
+  sha256: '47cb95a9653c740e4c32826f05c77233ac5ca26149b190289f7470cbedb31b16',
+  stated: 'The list states 7 PAMP 400 oz bars at 999.9, with a total fine weight of 2,817.189 oz.',
+  limit: 'This is a custodian document. It does not replace the Grant Thornton AG agreed-upon procedures report (reserve date 2026-09-28, 2,411.955 fine oz). The list names no token, ledger, or circulation figure. ReserveWatch draws no conclusion about reserves from it.',
+};
 
 export interface AttestationEntry {
   /** Publishing organization. Not an on-ledger account address. */
@@ -111,6 +137,7 @@ export interface AttestationEntry {
   officialReportUrl: string | null;
   /** @deprecated Same value as registryCheckedDate. */
   checkedDate: string;
+  custodianDocuments?: CustodianDocument[];
 }
 
 export interface CoverageFact {
@@ -243,6 +270,7 @@ const DGLD_REPORT: IssuerReport = {
   livePorName: null,
   livePorUrl: null,
   registryCheckedDate: ATTESTATION_CHECKED,
+  custodianDocuments: [DGLD_CUSTODIAN_LIST],
 };
 
 const VNX_REPORT: IssuerReport = {
@@ -339,7 +367,12 @@ function fromReport(tokenId: string, report: IssuerReport, network: string): Att
     accountingFirm: report.independentFirm,
     officialReportUrl: report.reportPageUrl,
     checkedDate: report.registryCheckedDate,
+    custodianDocuments: report.custodianDocuments,
   };
+}
+
+export function custodianDocumentText(doc: CustodianDocument): string {
+  return `Custodian document from ${doc.publisher}, document date ${doc.documentDate}. ${doc.stated} ${doc.limit} PDF: ${doc.url}. SHA-256 ${doc.sha256}.`;
 }
 
 function unpublished(tokenId: string): AttestationEntry {

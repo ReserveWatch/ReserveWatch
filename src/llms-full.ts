@@ -255,6 +255,8 @@ function attestationSection(asOf: string): string {
       `Report covers today's supply: ${entry.coverage.label}`,
       `Live PoR feed: ${entry.livePorFeed ? 'Yes' : 'No'}.`,
       `${age}. ${ATTESTATION_DISCLAIMER}`,
+      ...(entry.custodianDocuments ?? []).map(doc =>
+        `Custodian document, not a replacement for the report above: ${doc.publisher}, document date ${doc.documentDate}. ${doc.stated} ${doc.limit} PDF ${doc.url}. SHA-256 ${doc.sha256}.`),
     ].join(' ');
   });
   const fixes = correctionsNewestFirst().map(c => `- ${c.date}: ${c.field}. Was: ${c.was} Now: ${c.now} Source: ${c.sourceUrl}`);

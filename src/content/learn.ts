@@ -102,8 +102,29 @@ const UNVERIFIED: LearnGuide = {
   crumb: 'Unverified listings',
   description: 'What "Unverified listing" and "Issuer link unconfirmed" mean on XRPL, and what they do not mean. Not an allegation.',
   blurb: 'Two soft labels, what they mean, and what they do not mean.',
-  datePublished: '2026-10-31', dateModified: '2026-11-06',
+  datePublished: '2026-10-31', dateModified: '2026-12-04',
   body: c => `<p class="notice"><b>Short version:</b> On the XRP Ledger, anyone can create a token with any name. So ReserveWatch checks whether the project a token points to <b>confirms the issuer account itself</b>. A project list that leaves the account out is a <b>records conflict</b> (a prominent caution). A project that simply has not published a listing is <b>not confirmed</b>. Those are different. A label is a statement about what we could verify. It is <b>not</b> an accusation, and it says nothing about anyone's intentions or reserves.</p>
+
+<h2>Definitions</h2>
+<dl>
+<dt id="issuer-address">Issuer address</dt>
+<dd>The XRPL account that issued the token. Together with the currency code, it is the token's identity. The name on a website is not.</dd>
+<dt id="currency-code">Currency code</dt>
+<dd>The short code on the token, such as GOLD or XAU. It is not unique. Two accounts can issue the same code. They are different tokens.</dd>
+<dt id="domain-field">Domain</dt>
+<dd>A website name the issuer account can set on the ledger. Anyone can type any name into that field. The field alone does not confirm the account.</dd>
+<dt id="toml">xrp-ledger.toml</dt>
+<dd>A file the website publishes at <code>https://example.com/.well-known/xrp-ledger.toml</code>. The XRPL documentation describes it as the place a site lists the accounts it controls. ReserveWatch looks for the issuer address in that file, or on an official token page the project publishes.</dd>
+<dt id="two-way">Two-way confirmation</dt>
+<dd>The account's Domain points at a website, and that website's file or token page lists the same account. When both directions match, the comparison says <b>Identity confirmed</b>. That confirms the account link only. It is not a backing guarantee.</dd>
+<dt id="domain-gap">Domain not confirmed</dt>
+<dd>The account names a domain, but the file is missing or does not list the account. The comparison says <b>Domain not confirmed</b>. The raw domain check is still ${c.badge('warn')}. A missing file is not the same as a project token list that contradicts the account.</dd>
+<dt id="records-conflict">Records conflict</dt>
+<dd>The label <b>Unverified listing</b>. The account points at a project, and that project's own list leaves the account out. The sources disagree. See section 3.</dd>
+<dt id="not-confirmed">Not confirmed</dt>
+<dd>The label <b>Issuer link unconfirmed</b>. Third parties attribute the account to a project, and the project has published nothing that lists it. Nothing contradicts the link. See section 4.</dd>
+</dl>
+<p class="muted">The file format is described in the <a href="https://xrpl.org/docs/references/xrp-ledger-toml">XRPL xrp-ledger.toml reference</a>.</p>
 
 <h2>1. Why issuer identity needs checking</h2>
 <p>A token on the XRP Ledger is identified by its <b>issuer address</b> plus a <b>currency code</b>. The code ("GOLD", "XAU") is not unique: two different accounts can issue tokens with the same code. The only reliable way to know which token belongs to which project is for the project to publish the issuer address itself, in a place it controls.</p>
@@ -142,12 +163,14 @@ const UNVERIFIED: LearnGuide = {
 </ol>
 ${c.liveTable ? `<h2>Tokens currently carrying a label${c.asOf ? ` <span class="muted" style="font-size:14px;font-weight:400">(as of ${c.asOf})</span>` : ''}</h2>${c.liveTable}<p class="muted">Shown for transparency only — not an endorsement, and not an allegation of wrongdoing.</p>` : ''}
 
-<p class="muted">Related: <a href="/methodology">Methodology</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze and trust lines</a> · <a href="/independent">Independence</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+<p class="muted">Related: <a href="/methodology">Methodology</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze and trust lines</a> · <a href="/learn/xrpl-freeze-clawback-escrow">Freeze, clawback, and token escrow</a> · <a href="/faq">FAQ</a> · <a href="/about">About</a> · <a href="/independent">Independence</a> · <a href="https://xrpl.org/docs/references/xrp-ledger-toml">xrp-ledger.toml reference</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
   faq: () => [
     { q: 'What does "Unverified listing" mean?', a: 'The issuer account points to a project (for example through its on-ledger Domain), but that project\'s own published token list or xrp-ledger.toml does not include this account. The project\'s own source and the account disagree, so ReserveWatch cannot confirm identity or backing from those sources. The comparison shows this as a Critical records conflict, and the raw check is CRITICAL. A label is a statement about what could be verified. It is not an accusation and not a fraud finding.' },
     { q: 'What does "Issuer link unconfirmed" mean?', a: 'Third-party registries or data providers attribute the account to a project, but the project itself publishes no xrp-ledger.toml or official page listing the account. Nothing contradicts the link; it simply cannot be confirmed from the issuer\'s own channels. The comparison shows Not confirmed, not Critical. The raw check is still WARN. It is common for newer or institution-only (represented) assets that are not marketed to the public.' },
+    { q: 'What is two-way domain verification?', a: 'The issuer account sets a Domain on the ledger, and that website publishes /.well-known/xrp-ledger.toml, or an official token page, that lists the same issuer address. When both directions match, the comparison says Identity confirmed. That confirms the account link only. It is not a backing guarantee. One direction is not enough, because anyone can type any domain into the account\'s Domain field.' },
+    { q: 'How is a records conflict different from an unconfirmed link?', a: 'A records conflict means the project\'s own list leaves the account out, so the sources disagree. The comparison shows Critical. An unconfirmed link means the project has published nothing that lists the account, and nothing contradicts the attribution. The comparison shows Not confirmed, not Critical. A missing domain file is its own gap. It is not, by itself, a records conflict.' },
     { q: 'What do these labels not mean?', a: 'Neither label is a fraud finding, and neither states that a token is unbacked. ReserveWatch makes no allegation against any person or company. A token without the label is not thereby safe or fully backed. Verified identity is one check among many, and ReserveWatch does not audit vaults or attest to reserves. Neither label is investment advice or a recommendation about any token.' },
-    { q: 'How does a label come off?', a: 'Labels follow published rules, the same for every issuer. A label comes off when the project confirms the account from a source it controls — usually by listing the issuer address in its xrp-ledger.toml or on an official token page.' },
+    { q: 'How does a label come off?', a: 'Labels follow published rules, the same for every issuer. A label comes off when the project confirms the account from a source it controls — usually by listing the issuer address in its xrp-ledger.toml or on an official token page. Issuers can send that link through the contact page, and ReserveWatch reviews the listing under the same rules.' },
   ],
 };
 
@@ -204,7 +227,7 @@ const GLOSSARY_GUIDE: LearnGuide = {
   body: c => `<p class="notice">Plain definitions of the words ReserveWatch uses. These describe ledger settings and readings; none of them is investment advice, and none proves reserves. Measured does not mean safe.</p>
 <p class="muted">Jump to: ${GLOSSARY.map(g => `<a href="#${g.id}">${g.term}</a>`).join(' · ')}</p>
 <dl>${GLOSSARY.map(g => `<dt id="${g.id}" style="margin-top:16px"><h2 style="font-size:1.15em;margin:0">${g.term}</h2></dt><dd style="margin:6px 0 0 0;line-height:1.55">${g.def(c)}</dd>`).join('')}</dl>
-<p class="muted" style="margin-top:24px">Related: <a href="/methodology">Methodology</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze and trust lines</a> · <a href="/learn">All guides</a></p>`,
+<p class="muted" style="margin-top:24px">Related: <a href="/methodology">Methodology</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze and trust lines</a> · <a href="/learn/xrpl-lending-vault-glossary">Lending vault glossary</a> · <a href="/learn">All guides</a></p>`,
   extraLd: url => [{
     '@context': 'https://schema.org', '@type': 'DefinedTermSet', '@id': url + '#terms', name: 'ReserveWatch glossary of XRPL commodity token terms', url,
     hasDefinedTerm: GLOSSARY.map(g => ({ '@type': 'DefinedTerm', '@id': `${url}#${g.id}`, name: g.term, url: `${url}#${g.id}`, inDefinedTermSet: url + '#terms' })),
@@ -247,7 +270,7 @@ const XRPL_LENDING_LOANS: LearnGuide = {
 
 <h2>4. What this is not</h2>
 <p>This page is a reading of the public specifications. It is not a review of any broker, vault, or borrower. It is not a claim that first-loss cover will be deposited, or that it will be enough. It is not investment, legal, or credit advice, and it is not a vault or reserve verification.</p>
-<p class="muted" style="margin-top:24px">Related: <a href="/vaults">Vault reserves amendment status</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+<p class="muted" style="margin-top:24px">Related: <a href="/vaults">Vault reserves amendment status</a> · <a href="/learn/xrpl-lending-vault-glossary">Lending vault glossary</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
   faq: () => [
     { q: 'Do XRPL lending loans have on-ledger collateral?', a: 'No. XLS-66 lending loans are uncollateralized on the ledger. There is no collateral asset on the Loan entry. Credit assessment and any off-ledger security sit in the broker\'s underwriting and terms, which are not on the ledger.' },
     { q: 'Is first-loss cover the same as collateral?', a: 'No. First-loss cover is optional capital a loan broker may deposit. On a default, some of that cover can be moved into the vault to absorb part of the loss. It is held by the broker, it can be zero, and it is not collateral posted against a loan.' },
@@ -412,7 +435,158 @@ const COMMODITY_REDEMPTION: LearnGuide = {
   ],
 };
 
-export const LEARN_GUIDES: LearnGuide[] = [PEG_VS_SPOT, UNVERIFIED, GLOSSARY_GUIDE, XRPL_LENDING_LOANS, ATTESTATION_EXPLAINER, DIAMOND_TOKENIZATION, COMMODITY_REDEMPTION];
+const STELLAR_GOLD: LearnGuide = {
+  slug: 'stellar-gold-supply',
+  title: 'Stellar gold token supply · ReserveWatch',
+  h1: 'Gold tokens on Stellar, and how to read their supply',
+  crumb: 'Stellar gold supply',
+  description: 'Which gold tokens ReserveWatch reads on Stellar, and how Horizon and Soroban supply figures are built. Not a vault check. Not advice.',
+  blurb: 'The two Stellar gold tokens on this site, and how each supply figure is read.',
+  datePublished: '2026-12-04', dateModified: '2026-12-04',
+  body: () => `<p class="notice"><b>Short version:</b> ReserveWatch reads two gold tokens on Stellar: Matrixdock Gold (XAUm), a SEP-41 contract, and VNX Gold (VNXAU), a classic asset. Their supplies are separate numbers and are not added to each other or to any other ledger. A classic-asset supply comes from Horizon. A SEP-41 supply is the contract's <code>total_supply</code>. Both are token counts. Neither shows that gold is in a vault. This page is not investment advice.</p>
+<p class="muted">Sources read 4 December 2026: <a href="https://developers.stellar.org/docs/data/horizon/api-reference/resources/assets">Stellar Horizon assets</a>, <a href="https://developers.stellar.org/docs/tokens/control-asset-access">Stellar asset-control flags</a>, and <a href="https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md">SEP-41</a>.</p>
+
+<h2>1. Which gold tokens are on this list</h2>
+<ul>
+<li><a href="/token/stellar-xaum">Matrixdock Gold (XAUm)</a>. SEP-41 contract <code>CC2RBGYNCFBCVENIDL5BFBWPH4OUZM2UA3OD2K2N54GLMWCC4KWPVAGO</code>. Matrixdock lists this contract in its stellar.toml. Matrixdock says each token stands for one troy ounce. ReserveWatch has not checked the gold.</li>
+<li><a href="/token/stellar-vnxau">VNX Gold (VNXAU)</a>. Classic asset code <code>VNXAU</code>, issuer <code>GCKIYYQVIFBIFDRN7BNDNHL3UZSFHT5NHDAISG2N3MWCZY3WNXL3LXN3</code>. VNX says one token is one gram of gold. ReserveWatch has not checked the gold.</li>
+</ul>
+<p>Those are the Stellar gold tokens on the ReserveWatch list. The list is not a claim that no other gold token exists on Stellar. A token is added when the issuer or a public token list names that contract or classic asset. DGLD is read on Solana, not on this Stellar list. Pages: <a href="/ledger/stellar">Stellar</a>, <a href="/gold">gold</a>, <a href="/ledger/all">all ledgers</a>.</p>
+
+<h2>2. Classic assets: the Horizon figure</h2>
+<p>VNXAU is a classic asset. ReserveWatch asks Horizon for that asset code and issuer. The <a href="https://developers.stellar.org/docs/data/horizon/api-reference/resources/assets">assets resource</a> returns several amount fields. When all of these parts come back, the supply on the token page is their sum:</p>
+<ul>
+<li><code>balances.authorized</code></li>
+<li><code>balances.authorized_to_maintain_liabilities</code></li>
+<li><code>claimable_balances_amount</code></li>
+<li><code>liquidity_pools_amount</code></li>
+<li><code>contracts_amount</code></li>
+</ul>
+<p>If one of those parts is missing, the page uses the asset's <code>amount</code> instead of a partial sum. The trustline count is <code>accounts.authorized</code> plus <code>accounts.authorized_to_maintain_liabilities</code>, or <code>num_accounts</code> when those account counts are missing. A trustline is an account that can hold the asset. It is not a holder of metal.</p>
+<p>Claimable balances are Stellar's way to lock tokens for a named recipient, sometimes with a time condition. The amount Horizon reports in <code>claimable_balances_amount</code> is already inside the supply sum above. The token page also lists open claimable balances from Horizon's claimable-balances endpoint. Do not add that second list on top of the supply. A SEP-41 contract is not included in that claimable-balance read.</p>
+<p>Issuer flags on a classic asset are <code>auth_required</code>, <code>auth_revocable</code>, and <code>auth_clawback_enabled</code>. <a href="https://developers.stellar.org/docs/tokens/control-asset-access">Stellar's asset-control page</a> describes them. They are issuer controls. They are not an event, and they do not show that gold is in a vault.</p>
+
+<h2>3. SEP-41: the contract figure</h2>
+<p>XAUm is a <a href="https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md">SEP-41</a> contract, not a classic asset. ReserveWatch calls <code>total_supply</code> and <code>decimals</code> on the contract through a public Soroban RPC, and shows that supply. Holder counts are not read from that RPC, so the page says holders are not available. Horizon claimable balances are not queried for this contract, so that line stays "Not measured".</p>
+<p>The published XAUm contract includes forced transfer, a blocklist, a timelocked upgrade, and Owner, Operator, and Revoker roles. Those are issuer controls, not an event. The token page says so.</p>
+
+<h2>4. How to read the number</h2>
+<ol>
+<li>Open the token page, or <code>/api/tokens/stellar-xaum</code> and <code>/api/tokens/stellar-vnxau</code>. The Stellar list is <a href="/api/tokens?ledger=stellar">/api/tokens?ledger=stellar</a>.</li>
+<li>Read the supply and the time on that reading. If the endpoint did not answer, the page keeps the last good figure and says the endpoint was unreachable, or it says the supply was not read. A missing figure is not a zero.</li>
+<li>Keep the unit the issuer states. XAUm and VNXAU are not the same size of gold in the issuer's own words: one names a troy ounce, the other a gram. ReserveWatch does not convert one into the other, and does not add them.</li>
+<li>Do not add a Stellar supply to a Solana, Ethereum, or XRPL supply. The same project can appear on more than one ledger. Each ledger is its own row.</li>
+</ol>
+
+<h2>5. What the supply does not show</h2>
+<p>The number is how many tokens the public ledger reported. It does not show that gold exists, sits with a custodian, matches a report, or can be redeemed. Issuer documents, when ReserveWatch has stored them, are on <a href="/attestations">/attestations</a>. A report and a ledger supply are different facts, with different dates. This page does not rank the two tokens.</p>
+
+<h2>6. Questions and answers</h2>
+<h3>Which gold tokens does ReserveWatch read on Stellar?</h3>
+<p>Matrixdock Gold (XAUm) and VNX Gold (VNXAU). XAUm is a SEP-41 contract. VNXAU is a classic asset. Supplies are listed separately.</p>
+<h3>Why can the classic-asset supply be larger than the sum of trustline balances?</h3>
+<p>Because the page adds claimable balances, liquidity-pool amounts, and contract amounts when Horizon returns those fields. Tokens locked in a claimable balance are still part of that sum. The separate claimable-balance list on the page is the same idea counted again for display. Do not add it a second time.</p>
+<h3>Does a SEP-41 total supply include claimable balances?</h3>
+<p>The figure is whatever <code>total_supply</code> returns. ReserveWatch does not query Horizon claimable balances for a SEP-41 contract, and it does not add a second number to <code>total_supply</code>.</p>
+<h3>Can I add XAUm and VNXAU?</h3>
+<p>No. They are different tokens, and the issuers state different units. They are also not added to gold tokens on other ledgers.</p>
+<p class="muted">Related: <a href="/token/stellar-xaum">Stellar XAUm</a> · <a href="/token/stellar-vnxau">Stellar VNXAU</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/gold">Gold</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/attestations">Attestations</a> · <a href="/methodology">Methodology</a> · <a href="/embed">Embed a reading</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+  faq: () => [
+    { q: 'Which gold tokens does ReserveWatch read on Stellar?', a: 'Two. Matrixdock Gold (XAUm) is a SEP-41 contract. VNX Gold (VNXAU) is a classic asset, code VNXAU. Their supplies are separate and are not added to each other or to any other ledger. The list is not a claim that no other gold token exists on Stellar.' },
+    { q: 'How is a classic Stellar gold supply read?', a: 'ReserveWatch asks Horizon for the asset. When balances.authorized, balances.authorized_to_maintain_liabilities, claimable_balances_amount, liquidity_pools_amount, and contracts_amount all come back, the supply is their sum. If a part is missing, the page uses the asset amount instead of a partial sum. Trustlines are accounts, not holders of metal. Claimable balances are already inside that sum. Do not add the separate claimable-balance list on top.' },
+    { q: 'How is a SEP-41 gold supply read?', a: 'ReserveWatch calls total_supply and decimals on the contract through a public Soroban RPC. Holder counts are not read from that RPC. Horizon claimable balances are not queried for a SEP-41 contract. The published XAUm contract controls, such as forced transfer and a blocklist, are issuer controls, not an event.' },
+    { q: 'Does a Stellar supply figure show that the gold is in a vault?', a: 'No. It is a token count from a public ledger. It does not show that gold exists, sits with a custodian, matches a report, or can be redeemed. ReserveWatch has not checked any vault. The issuers\' own unit statements (a troy ounce for XAUm, a gram for VNXAU) are their statements. This page does not check them and does not convert one into the other.' },
+  ],
+};
+
+const XRPL_ESCROW_QA: LearnGuide = {
+  slug: 'xrpl-freeze-clawback-escrow',
+  title: 'XRPL freeze, clawback, and escrow · ReserveWatch',
+  h1: 'XRPL freeze, clawback, and the token escrow amendment',
+  crumb: 'Freeze, clawback, escrow',
+  description: 'What freeze, clawback, and the XLS-85 TokenEscrow flag do on the XRP Ledger. Not a vault check. Not advice.',
+  blurb: 'Questions on freeze, clawback, and the XLS-85 flag that lets trust-line tokens sit in escrow.',
+  datePublished: '2026-12-04', dateModified: '2026-12-04',
+  body: () => `<p class="notice"><b>Short version:</b> Freeze, clawback, and token escrow are three different issuer settings on the XRP Ledger. Freeze stops a token moving. Clawback lets the issuer pull tokens back. The XLS-85 TokenEscrow amendment, enabled on mainnet on 2026-02-12, lets trust-line tokens sit in an escrow only if the issuer has turned on Allow Trust Line Locking. That flag can be turned off later. None of these settings shows that a commodity is in a vault. This page is not investment advice.</p>
+<p class="muted">Sources read 4 December 2026: <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/freezes">Freezing tokens</a>, <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/clawing-back-tokens">Clawing back tokens</a>, <a href="https://xrpl.org/docs/concepts/payment-types/escrow">Escrow</a>, <a href="https://xrpl.org/docs/references/protocol/transactions/types/accountset">AccountSet</a>, and <a href="https://xls.xrpl.org/xls/XLS-0085-token-escrow.html">XLS-85</a>. A longer page on freeze and clawback, including other ledgers: <a href="/learn/clawback-freeze-trust-lines">clawback, freeze, and trust lines</a>.</p>
+
+<h2>What does freeze do?</h2>
+<p>By default an XRPL issuer can freeze the tokens it issues. XRP itself cannot be frozen. The <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/freezes">freezes page</a> describes four settings:</p>
+<ul>
+<li><b>Individual freeze.</b> One holder's trust line. That holder can still deal with the issuer, and generally cannot send the tokens to anyone else.</li>
+<li><b>Deep freeze.</b> Stricter, on one line. The holder cannot send those tokens to others or receive them from others. Direct payments with the issuer can still occur. The DeepFreeze amendment was enabled on mainnet on 2025-05-04.</li>
+<li><b>Global Freeze.</b> Every counterparty at once. ReserveWatch marks Global Freeze critical on the raw check. The token cannot move between holders.</li>
+<li><b>NoFreeze.</b> The issuer permanently gives up individual freeze and deep freeze. It can still turn Global Freeze on, and then it cannot turn Global Freeze off.</li>
+</ul>
+<p>"Can freeze" is normal for many issuers. ReserveWatch shows it for context. It is not, by itself, a statement that a freeze has happened.</p>
+
+<h2>What does clawback do?</h2>
+<p>Clawback lets the issuer pull tokens out of a holder's trust line, including tokens that are frozen. The issuer turns it on with Allow Trust Line Clawback, and only while the account's owner directory is empty: before trust lines, offers, escrows, payment channels, checks, or signer lists. After it is on, it cannot be switched off, and it cannot be combined with NoFreeze. The Clawback amendment was enabled on mainnet on 2024-02-08. The <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/clawing-back-tokens">clawback page</a> is the reference.</p>
+<p>The comparison shows clawback as a feature: some issuers choose it, and holders do not have final control of the balance. The label does not say a clawback has happened. The raw check can still make the legacy overall WARN for this feature alone.</p>
+
+<h2>What is the XLS-85 token escrow amendment?</h2>
+<p>Before TokenEscrow, an XRPL escrow held XRP. <a href="https://xls.xrpl.org/xls/XLS-0085-token-escrow.html">XLS-85</a> extends escrow to trust-line tokens and to multi-purpose tokens. The <a href="https://xrpl.org/docs/concepts/payment-types/escrow">escrow page</a> says the amendment was enabled on mainnet on 2026-02-12.</p>
+<p>For a trust-line token, the issuing account must set Allow Trust Line Locking (<code>asfAllowTrustLineLocking</code>, AccountSet flag 17). That sets <code>lsfAllowTrustLineLocking</code> on the account. The <a href="https://xrpl.org/docs/references/protocol/transactions/types/accountset">AccountSet reference</a> says the flag is not permanent, unlike clawback. The issuer can clear it later. After it is cleared, new escrows of that issuer's tokens fail with <code>tecNO_PERMISSION</code>. Escrows created while the flag was on can still be finished or canceled. The issuer can turn the flag on again.</p>
+<p>The issuer cannot create an escrow of its own issued tokens. It can be the recipient. If the token is frozen for the sender, by an individual freeze, a deep freeze, or a global freeze, creating the escrow fails with <code>tecFROZEN</code>. If the issuer uses RequireAuth, the sender has to be authorized, and the recipient has to be authorized before the escrow can finish.</p>
+<p>Multi-purpose tokens use different flags on the issuance, Can Escrow and Can Transfer. ReserveWatch's commodity tokens on XRPL are trust-line tokens, so the line it reads is Allow Trust Line Locking. The home page table is that flag for each tracked issuer, plus RLUSD as a reference settlement asset. RLUSD is not a commodity token. The same rows are in <a href="/api/escrow-readiness">/api/escrow-readiness</a>. Enabled means the flag was read and is on. Not enabled means the flag was read and is off. Not read means this run did not get the flag.</p>
+
+<h2>Do these settings travel together?</h2>
+<p>No. An issuer can freeze without clawback, and can allow escrow without either. NoFreeze blocks individual freeze, deep freeze, and turning clawback on. It does not block Global Freeze, and it is a separate question from Allow Trust Line Locking. A control on XRPL is not a control on Solana, Stellar, or Ethereum. <a href="/learn/clawback-freeze-trust-lines">The longer page</a> sets those ledgers side by side.</p>
+
+<h2>What do the settings not show?</h2>
+<p>They describe what the issuer can do to the token, or whether holders may lock that token in an escrow. They do not show that a commodity exists, is in a vault, or can be redeemed. They are not a recommendation to buy, sell, or hold. Identity of the issuer account is a different check: <a href="/learn/unverified-listings">unverified listings</a>.</p>
+<p class="muted">Related: <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze, and trust lines</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/methodology">Methodology</a> · <a href="/">XRP Ledger</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+  faq: () => [
+    { q: 'What is the difference between freeze and clawback on XRPL?', a: 'Freeze stops a token moving, on one trust line, as a deep freeze, or for every holder at once under Global Freeze. Clawback lets the issuer pull tokens back from a holder. Clawback can be turned on only before the issuer has trust lines, and then it cannot be turned off. Freeze, except where NoFreeze was set, can be used later. Neither setting shows that a commodity is in a vault.' },
+    { q: 'What did the XLS-85 TokenEscrow amendment change?', a: 'It lets trust-line tokens and multi-purpose tokens sit in an XRPL escrow, not only XRP. The amendment was enabled on mainnet on 2026-02-12. For a trust-line token, the issuer must set Allow Trust Line Locking first. Without that flag, a new escrow of the token fails with tecNO_PERMISSION.' },
+    { q: 'Can the issuer turn Allow Trust Line Locking off?', a: 'Yes. Unlike clawback, the flag is not permanent. After the issuer clears it, new escrows of that issuer\'s tokens fail with tecNO_PERMISSION. Escrows created while the flag was on can still be finished or canceled. The issuer can turn the flag on again. ReserveWatch reads the flag as enabled, not enabled, or not read this run.' },
+    { q: 'Does a freeze, a clawback flag, or an escrow flag show that metal is in a vault?', a: 'No. These settings describe issuer powers and whether holders may lock the token in an escrow. They say nothing about a vault, a custodian, or redemption. They are not investment advice.' },
+  ],
+};
+
+interface VaultTerm { id: string; term: string; def: string }
+const VAULT_TERMS: VaultTerm[] = [
+  { id: 'single-asset-vault', term: 'SingleAssetVault', def: 'The XLS-65 amendment, and the Vault ledger entry it adds. A vault holds one asset. Depositors put that asset in and receive shares. ReserveWatch reads Vault entries from the public ledger. It does not check a custodian.' },
+  { id: 'assets-total', term: 'AssetsTotal', def: 'The assets the vault accounts for, in the vault\'s one asset. ReserveWatch does not add this number to a total in a different asset.' },
+  { id: 'assets-available', term: 'AssetsAvailable', def: 'The part of AssetsTotal still held liquid in the vault. "Lent out" on ReserveWatch pages is AssetsTotal minus AssetsAvailable. That is a split of one asset. It is not a judgment of quality.' },
+  { id: 'shares', term: 'Shares', def: 'The units a depositor holds against the vault. Shares are a ledger claim on the vault\'s one asset. They are not a second commodity, and they are not collateral posted by a borrower.' },
+  { id: 'phases', term: 'Open-ended and closed-ended', def: 'An open-ended vault has no phases. A closed-ended vault moves by on-ledger dates through Subscription (deposits open), Investment (no deposits or withdrawals), and Redemption (withdrawals open). The dates are fields. They are not a promise that a borrower will pay.' },
+  { id: 'lending-protocol', term: 'LendingProtocol', def: 'The XLS-66 amendment. It adds LoanBroker and Loan entries on top of a Single Asset Vault. The loans are fixed-term and accrue interest. They have no collateral asset on the ledger.' },
+  { id: 'loan-broker', term: 'LoanBroker', def: 'The ledger entry that sits on one vault and originates loans from it. It carries a debt maximum (0 means no limit is set), a management fee, and first-loss cover rates. Underwriting sits off the ledger, where ReserveWatch cannot read it.' },
+  { id: 'loan', term: 'Loan', def: 'A fixed-term loan drawn from the vault. There is no collateral asset field on the Loan entry. If ReserveWatch publishes loan records, collateral_asset is null for that reason. An absent field is not a zero of collateral. There is no on-ledger collateral to measure.' },
+  { id: 'cover', term: 'First-loss cover', def: 'Optional capital the broker may deposit, in the vault\'s asset. CoverAvailable is the amount deposited. CoverRateMinimum is the share of outstanding debt that cover is supposed to meet. CoverRateLiquidation is the maximum share of the minimum required cover that can move into the vault if a loan is defaulted. Cover can be zero. It is not collateral posted against a named loan.' },
+  { id: 'debt-total', term: 'DebtTotal', def: 'Outstanding debt on a loan broker, in the vault\'s asset. It is not added to debt in a different asset.' },
+  { id: 'v1-1', term: 'LendingProtocolV1_1', def: 'An amendment on top of the lending protocol. After it is enabled, a new loan broker can be created only against a closed-ended vault. A broker that already exists on an open-ended vault can still be updated. New loans on a closed-ended vault may be originated only during the Investment phase, and only if the last scheduled payment plus a 60-second buffer falls before RedemptionDate. Repayment stays available in every phase.' },
+];
+
+const VAULT_GLOSSARY: LearnGuide = {
+  slug: 'xrpl-lending-vault-glossary',
+  title: 'XRPL lending vault glossary · ReserveWatch',
+  h1: 'Glossary: XRPL lending vault terms',
+  crumb: 'Lending vault glossary',
+  description: 'Plain definitions for SingleAssetVault and LendingProtocol terms. Loans have no on-ledger collateral. Not advice.',
+  blurb: 'SingleAssetVault, LendingProtocol, cover, and the other words on the vault pages.',
+  datePublished: '2026-12-04', dateModified: '2026-12-04',
+  body: () => `<p class="notice"><b>Short version:</b> A Single Asset Vault (XLS-65) holds one asset. The Lending Protocol (XLS-66) lets a broker originate fixed-term loans from that vault. Those loans have no collateral on the ledger. First-loss cover is capital the broker may deposit. It is not collateral. This page defines the words. It is not investment advice, not an audit, and not a statement that any vault was checked.</p>
+<p class="muted">Sources read 4 December 2026: <a href="https://xls.xrpl.org/xls/XLS-0065-single-asset-vault.html">XLS-65</a>, <a href="https://xls.xrpl.org/xls/XLS-0066-lending-protocol.html">XLS-66</a>, <a href="https://xrpl.org/docs/concepts/tokens/lending-protocol">xrpl.org, Lending Protocol</a>, and <a href="https://xls.xrpl.org/xls/XLS-0066-lending-protocol/66.4-lending-protocol-v1_1/66.4.2-closed-ended-loan-gates.html">XLS-66.4.2 closed-ended loan gates</a>. The same limits, in a longer page: <a href="/learn/xrpl-lending-loans-collateral">XRPL lending loans have no on-ledger collateral</a>.</p>
+<p class="muted">Jump to: ${VAULT_TERMS.map(g => `<a href="#${g.id}">${g.term}</a>`).join(' · ')}</p>
+<dl>${VAULT_TERMS.map(g => `<dt id="${g.id}" style="margin-top:16px"><h2 style="font-size:1.15em;margin:0">${g.term}</h2></dt><dd style="margin:6px 0 0 0;line-height:1.55">${g.def}</dd>`).join('')}</dl>
+<h2>What these words are not</h2>
+<p>They are names from the public specifications and from the ledger entries. A share is not proof of a reserve. A loan status word, when readings are published, is computed from the Loan entry. It is not a credit score. Amendment status, while the features are not yet enabled on mainnet, is on <a href="/vaults">/vaults</a>. The method, when readings are published, is linked from that page. Nothing here says a borrower posted collateral, on the ledger or off it. Off-ledger agreements are outside what ReserveWatch can read.</p>
+<p class="muted">Related: <a href="/learn/xrpl-lending-loans-collateral">Loans have no on-ledger collateral</a> · <a href="/vaults">Vault reserves</a> · <a href="/learn/glossary">Commodity token glossary</a> · <a href="/methodology#vaults">Methodology</a> · <a href="/license">Data licence</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+  extraLd: url => [{
+    '@context': 'https://schema.org', '@type': 'DefinedTermSet', '@id': url + '#terms', name: 'ReserveWatch glossary of XRPL lending vault terms', url,
+    hasDefinedTerm: VAULT_TERMS.map(g => ({ '@type': 'DefinedTerm', '@id': `${url}#${g.id}`, name: g.term, url: `${url}#${g.id}`, inDefinedTermSet: url + '#terms' })),
+  }],
+  faq: () => [
+    { q: 'What is a SingleAssetVault?', a: 'It is the XLS-65 Vault ledger entry. The vault holds one asset. Depositors receive shares. AssetsAvailable is the part still held liquid in the vault. Lent out, on these pages, is AssetsTotal minus AssetsAvailable. Amounts in different assets are not added together.' },
+    { q: 'What is the LendingProtocol?', a: 'It is the XLS-66 amendment. A LoanBroker on a vault can originate a fixed-term loan. The Loan entry has no collateral asset. Loans have no on-ledger collateral. Credit assessment and any off-ledger security are not on the ledger, and ReserveWatch cannot read them.' },
+    { q: 'Is first-loss cover collateral?', a: 'No. First-loss cover is optional capital a broker may deposit in the vault\'s asset. CoverAvailable can be zero. It is not collateral posted against a named loan. On a default, cover up to the stated rates can absorb part of the loss before depositors absorb the rest. That does not put a collateral asset on the loan.' },
+    { q: 'What does LendingProtocolV1_1 change?', a: 'After it is enabled, a new loan broker can be created only against a closed-ended vault. Existing brokers on an open-ended vault can still be updated. New loans on a closed-ended vault may be originated only during the Investment phase, and only if the final scheduled payment plus a 60-second buffer falls before RedemptionDate.' },
+  ],
+};
+
+export const LEARN_GUIDES: LearnGuide[] = [PEG_VS_SPOT, UNVERIFIED, GLOSSARY_GUIDE, XRPL_LENDING_LOANS, ATTESTATION_EXPLAINER, DIAMOND_TOKENIZATION, COMMODITY_REDEMPTION, STELLAR_GOLD, XRPL_ESCROW_QA, VAULT_GLOSSARY];
 
 /** FAQ for the clawback pillar (body lives in server.ts). Wording matches that page; no live token lists. */
 export const CLAWBACK_FAQ: { q: string; a: string }[] = [

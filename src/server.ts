@@ -31,7 +31,8 @@ import { ATTESTATION_CHECKED, ATTESTATION_DISCLAIMER, COVERAGE_RULE, NEXT_REPORT
 import { CORRECTIONS_PATH, correctionsNewestFirst } from './content/corrections.js';
 import { ETH_TOKENS, ethTokenById, readEthereumLedger, ethereumEndpoints, type EthReading } from './ledgers/ethereum.js';
 import { ETHEREUM_LEDGER_PATH, ethereumBoardCard, ethereumVolumeMarket, ethLedgerPage, ethTokenPage, publicEth, type PageParts } from './ethereum-pages.js';
-import { attestationBlock, attestationsOverviewHtml, cardEvidenceHtml, chainExplorers, chainFlags, citeSummary, evidenceRowHtml, xrplExplorers, xrplFlags } from './evidence.js';
+import { attestationBlock, attestationsOverviewHtml, cardEvidenceHtml, chainExplorers, chainFlags, citeSummary, dgldCustodianNoteHtml, evidenceRowHtml, xrplExplorers, xrplFlags } from './evidence.js';
+import { EMBED_HOWTO_DESCRIPTION, EMBED_HOWTO_TITLE, EMBED_PATH, embedDocument, embedFoldHtml, embedHowToBody, embedHowToJsonLd, embedPath, embedTitle, type EmbedReading } from './embed.js';
 import { commodityEscrowRows, escrowPayload, escrowTableHtml, readAllowTrustLineLocking, rlusdEscrowRow, RLUSD_ISSUER } from './escrow.js';
 import { handleMcpMessage, wantsEventStream, type McpContext } from './mcp.js';
 import { openApiDocument } from './openapi.js';
@@ -1142,6 +1143,7 @@ ${sparkSection(t.id, DATA_DIR)}
 <details class="fold"><summary>Notes</summary><div class="fold-body"><ul>${t.notes.map(n => `<li>${esc(n)}</li>`).join('')}${t.website ? `<li>Issuer info: <a href="${esc(t.website)}" target="_blank" rel="noopener">${esc(t.website)}</a></li>` : ''}</ul></div></details>
 ${t.errors.length ? `<h3>Fetch errors</h3><ul>${t.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
 <details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(t.id)}.svg" alt="${esc(t.name)} on ReserveWatch" width="320" height="64"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + t.id, imageUrl: SITE_URL + '/badge/' + t.id + '.svg', name: t.name, symbol: t.displayCode }))}</code></pre></div></details>
+${embedFoldHtml(t.id)}
 ${vaultsPublic() ? tokenVaultLine(vaultsSnap, t.issuer, t.currency) : ''}
 <p class="muted">JSON: <a href="/api/tokens/${esc(t.id)}">/api/tokens/${esc(t.id)}</a> · More ${esc(METAL_NAME[t.metal] ?? t.metal)} tokens: <a href="${classHref(commodityMeta(t.metal).slug)}">${esc(commodityMeta(t.metal).title)} on XRPL</a> · <a href="/methodology">How checks work</a></p>
 ${historySection(t.id, DATA_DIR)}
@@ -1193,6 +1195,29 @@ const CONTACT = `
 const n0 = (n: number) => n.toLocaleString('en-US');
 const METHODOLOGY = () => `
 <p class="notice"><b>Short version:</b> ${SITE_NAME} reads public data from the XRP Ledger and compares each commodity token it tracks (today ${trackedClassList()}) on three questions: what the market shows, what the issuer can do, and whether public records confirm the account. It is <b>not an audit</b>, <b>not proof of reserves</b>, and <b>not investment advice</b>. Nothing on the comparison is a buy or no-buy rating.</p>
+
+<h2 id="readings">How a reading is taken</h2>
+<p>${SITE_NAME} is run by Josh Smith, independently. It is not affiliated with Ripple, the XRPL Foundation, the Stellar Development Foundation, or any issuer it lists. The same rules apply to every token. Who publishes the site: <a href="/about">About</a>.</p>
+<p>A reading is an automated pull of public data, plus fields derived from those numbers under the rules on this page. The sources are:</p>
+<ul>
+<li><b>XRP Ledger.</b> Public mainnet servers: account info, gateway balances, trust lines, AMM pools, and order books. Issuer settings such as freeze, clawback, and Allow Trust Line Locking are read from the account.</li>
+<li><b>Solana.</b> A public RPC: <code>getTokenSupply</code> and <code>getAccountInfo</code> for supply and mint or freeze authority.</li>
+<li><b>Stellar.</b> Horizon for a classic asset, and a public Soroban RPC <code>total_supply</code> for a SEP-41 contract. How the Stellar gold figures are built: <a href="/learn/stellar-gold-supply">Stellar gold supply</a>.</li>
+<li><b>Ethereum.</b> Public JSON-RPC: <code>totalSupply</code>, <code>decimals</code>, and the issuer controls the contract exposes. Each contract address comes from the issuer's own published list.</li>
+<li><b>Metal prices.</b> A public spot price per troy ounce for gold, silver, platinum, and palladium, converted by the weight the issuer says one token represents. Other commodities are not compared with a guessed spot price.</li>
+<li><b>Issuer reports.</b> The <a href="/attestations">registry</a> stores dates, the engagement type in the report's words, the firm, and the PDF with its SHA-256. A custodian list, when one is on file, is labeled as a custodian document and does not replace the independent report.</li>
+</ul>
+<p>Live ledger readings refresh about every ${Math.round(POLL_SEC / 60)} minutes. A weekly <a href="/snapshots">snapshot</a> freezes one copy and is not rewritten. The registry shows the date it was last checked. A newer issuer PDF is published only after a person reads it.</p>
+<h3>Limits of what is measured</h3>
+<ul>
+<li>The ledger count is tokens. It does not show that a commodity exists, is in a vault, or can be redeemed.</li>
+<li>A missing figure is not measured. It is not stored as zero, and it is not a finding about the issuer.</li>
+<li>Supplies and dollar totals are listed per ledger and are not added together.</li>
+<li>A thin pool, or no pool, is not a broken peg. The peg rules are below.</li>
+<li>An issuer flag is a control the account has. It is not, by itself, an event that has happened.</li>
+<li>XRPL lending loans, when those amendments are enabled, have no collateral asset on the ledger. <a href="/learn/xrpl-lending-loans-collateral">That limit</a> and the <a href="/learn/xrpl-lending-vault-glossary">vault glossary</a>.</li>
+</ul>
+<p>Vault reserve readings, when they are published, are licensed CC BY 4.0. The terms are on the <a href="/license">data licence page</a> (<a href="/license#vaults">vault section</a>). Commodity-token readings, weekly snapshots, news, and page text follow the <a href="/license#reuse-note">reuse note</a> on that same page. Credit ${SITE_NAME} and link the page a figure came from. A one-token frame with that credit is at <a href="${EMBED_PATH}">/embed</a>.</p>
 
 <h2>The comparison</h2>
 <p>The home page, each token page, and each commodity page lead with three categories. Every fact in a category keeps its own label. A missing measurement does not hide a measured fact, and an issuer power is not painted as an active problem.</p>
@@ -1334,8 +1359,12 @@ const ABOUT = () => `
 <li>It does <b>not</b> hold funds, run wallets, or ask for seeds, private keys or payments.</li>
 </ul>
 
-<h2>Independence</h2>
-<p>${SITE_NAME} is not affiliated with Ripple, the XRPL Foundation, or any token issuer it lists. The same rules apply to every token. Read the one-page summary: <a href="/independent">what ReserveWatch is — and is not</a>.</p>
+<h2>Who runs it</h2>
+<p>${SITE_NAME} is run by Josh Smith, working independently. Josh Smith is not affiliated with Ripple, the XRPL Foundation, the Stellar Development Foundation, or any issuer the site lists. No issuer pays for a listing or a label. The same published rules apply to every token. The one-page summary is <a href="/independent">what ReserveWatch is — and is not</a>.</p>
+
+<h2>How readings are taken</h2>
+<p>A reading is an automated pull from public XRPL servers, a public Solana RPC, Stellar Horizon and Soroban, and public Ethereum JSON-RPC, plus a public spot price for gold, silver, platinum, and palladium. Issuer-published PDFs are stored in the <a href="/attestations">registry</a> as the report states them. Live ledger readings refresh about every ${Math.round(POLL_SEC / 60)} minutes. Weekly snapshots are frozen copies. A missing figure stays not measured. Supplies are listed per ledger and are not added together. The full rules, including what is outside the measurement, are on the <a href="/methodology">methodology</a> page.</p>
+<p>Vault reserve readings, when published, are licensed CC BY 4.0 on the <a href="/license">data licence page</a>. Other readings follow the <a href="/license#reuse-note">reuse note</a> there. A supply figure with a credit link can be embedded from <a href="${EMBED_PATH}">/embed</a>.</p>
 
 <h2>Contact</h2>
 <p>Issuers, data users and press can reach us at ${mail()}. See the <a href="/contact">contact page</a> for what to include with a correction or verification request.</p>`;
@@ -1717,7 +1746,7 @@ function clawbackArticleHtml(): string {
 
 <h2>How to check it yourself</h2>
 <p>On XRPL, open the issuer address on a public explorer (each ReserveWatch token page links to one) and read the account flags, or call the ledger's <code>account_info</code> method. On Solana, read the mint account for mint authority, freeze authority, and any permanent delegate. On Stellar, read the issuing account's flags. On Ethereum, read the contract functions the token page names. ReserveWatch shows the same public fields on each token page and in the free <a href="/api/tokens">JSON API</a>.</p>
-<p class="muted">Related: <a href="/methodology">How the checks work</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/how-diamond-tokenization-works">Diamond tokenization</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/ledger/ethereum">Ethereum</a> · <a href="/ledger/all">All ledgers</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`;
+<p class="muted">Related: <a href="/methodology">How the checks work</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/xrpl-freeze-clawback-escrow">Freeze, clawback, and token escrow</a> · <a href="/learn/how-diamond-tokenization-works">Diamond tokenization</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/ledger/ethereum">Ethereum</a> · <a href="/ledger/all">All ledgers</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`;
 }
 
 function clawbackPillar() {
@@ -1785,7 +1814,8 @@ function chainClassSection(c: ClassPage): string {
   const block = (ledger: 'solana' | 'stellar', ledgerName: string) => {
     const rows = tokens.filter(token => token.ledger === ledger);
     if (!rows.length) return '';
-    return `<h2>${esc(label)} commodity tokens on ${ledgerName}</h2><ul>${rows.map(token => `<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a> <span class="muted">— ${esc(token.project)}${token.bridged ? ' · bridged' : ''}. Public ${ledgerName} supply and issuer controls. Not a vault check.</span></li>`).join('')}</ul><p><a href="/ledger/${ledger}">All ${ledgerName} commodity tokens</a></p>`;
+    const supplyGuide = ledger === 'stellar' && c.slug === 'gold' ? ` · <a href="/learn/stellar-gold-supply">How to read Stellar gold supply</a>` : '';
+    return `<h2>${esc(label)} commodity tokens on ${ledgerName}</h2><ul>${rows.map(token => `<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a> <span class="muted">— ${esc(token.project)}${token.bridged ? ' · bridged' : ''}. Public ${ledgerName} supply and issuer controls. Not a vault check.</span></li>`).join('')}</ul><p><a href="/ledger/${ledger}">All ${ledgerName} commodity tokens</a>${supplyGuide}</p>`;
   };
   const eth = c.slug === 'gold'
     ? `<h2>${esc(label)} commodity tokens on Ethereum</h2><ul>${ETH_TOKENS.map(token => `<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a> <span class="muted">— ${esc(token.project)}. On-chain supply compared with the issuer's attested token count, and issuer controls. Not a vault check.</span></li>`).join('')}</ul><p><a href="${ETHEREUM_LEDGER_PATH}">All Ethereum commodity tokens</a></p>`
@@ -2015,7 +2045,7 @@ const FAQ_BLOCKS = (): { q: string; a: string; more: string }[] => [
   {
     q: 'Which commodity tokens does ReserveWatch read on Solana and Stellar?',
     a: 'Solana gold: PAX Gold (PAXG), Tether Gold (XAUT0, labeled bridged), Matrixdock Gold (XAUm), DGLD, and VNX Gold (VNXAU). Stellar gold: Matrixdock Gold (XAUm) and VNX Gold (VNXAU). Ethereum gold: PAX Gold (PAXG) and Tether Gold (XAUT). Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana or Stellar. Holder counts, when the endpoint does not return them, plus AMM pool tables, order books, xrp-ledger.toml, and the legacy overall are not available on Solana or Stellar. 7-day volume is labeled separately for each ledger and is not added into one total. Ethereum 7-day volume is not measured. None of these readings is a vault check.',
-    more: '<a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/gold">Gold</a> · <a href="/silver">Silver</a>',
+    more: '<a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/gold">Gold</a> · <a href="/silver">Silver</a>',
   },
   {
     q: 'How should I cite a Solana or Stellar reading?',
@@ -2325,6 +2355,7 @@ ${sparkSection(token.id, DATA_DIR)}
 <details class="fold"><summary>AMM pools, order book, and trust-line stats</summary><div class="fold-body"><p>Not available on this ledger. ReserveWatch does not publish an AMM table, an order book, a trust-line freeze count, or a legacy OK / WARN / CRITICAL overall for this token.</p></div></details>
 <details class="fold"><summary>Notes</summary><div class="fold-body"><ul>${token.notes.map(n => `<li>${esc(n)}</li>`).join('')}<li>Explorer: <a href="${esc(token.explorerUrl)}" target="_blank" rel="noopener">${esc(token.explorerUrl)}</a></li><li>Address source: <a href="${esc(token.sourceUrl)}" target="_blank" rel="noopener">${esc(token.sourceUrl)}</a></li><li>Issuer site: <a href="${esc(token.website)}" target="_blank" rel="noopener">${esc(token.website)}</a></li></ul></div></details>
 <details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(token.id)}.svg" alt="${esc(token.name)} on ReserveWatch" width="320" height="64"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + token.id, imageUrl: SITE_URL + '/badge/' + token.id + '.svg', name: token.name, symbol: token.displayCode }))}</code></pre></div></details>
+${embedFoldHtml(token.id)}
 <p class="muted">JSON: <a href="/api/tokens/${esc(token.id)}">/api/tokens/${esc(token.id)}</a> · <a href="/ledger/${token.ledger}">${chainName} commodity tokens</a> · <a href="/gold">Gold commodity tokens</a>${siblingLinks ? ` · Also on ${chainName}: ${siblingLinks}` : ''}${twinLinks ? ` · Other ledger: ${twinLinks}` : ''} · <a href="/methodology">How checks work</a> · <a href="/disclaimer">Not investment advice and not an audit.</a></p>
 ${historySection(token.id, DATA_DIR)}
 ${citeLine('/token/' + token.id, row.updatedAt || undefined)}`,
@@ -2838,6 +2869,55 @@ app.get('/badge/:file', (q, r) => {
       : `${fmtNum(troyOz(live.supply, chain.gramsPerToken))} troy oz listed`;
   send(chain.name, chain.displayCode, line);
 });
+
+function embedCatalog(): { id: string; name: string; ledger: string }[] {
+  return [
+    ...TOKENS.map(t => ({ id: t.id, name: t.name, ledger: 'XRPL' })),
+    ...CHAIN_TOKENS.map(t => ({ id: t.id, name: t.name, ledger: t.ledger === 'solana' ? 'Solana' : 'Stellar' })),
+    ...ETH_TOKENS.map(t => ({ id: t.id, name: t.name, ledger: 'Ethereum' })),
+  ];
+}
+
+function embedReading(id: string): EmbedReading | null {
+  const xrpl = TOKENS.find(t => t.id === id);
+  if (xrpl) {
+    const live = snap?.tokens.find(t => t.id === id);
+    const supply = live?.supply.circulating;
+    return { id, name: xrpl.name, code: xrpl.displayCode, ledger: 'XRPL', supply: supply == null ? null : supply, supplyKind: 'circulating', asOf: snap?.updatedAt ?? '' };
+  }
+  const chain = chainTokenById(id);
+  if (chain) {
+    const live = chainReadings.find(row => row.id === id);
+    return { id, name: chain.name, code: chain.displayCode, ledger: chain.ledger === 'solana' ? 'Solana' : 'Stellar', supply: live?.supply ?? null, supplyKind: 'on-chain', asOf: live?.updatedAt ?? '' };
+  }
+  const eth = ethTokenById(id);
+  if (eth) {
+    const live = ethReadings.find(row => row.id === id);
+    return { id, name: eth.name, code: eth.displayCode, ledger: 'Ethereum', supply: live?.supply ?? null, supplyKind: 'on-chain', asOf: live?.updatedAt ?? '' };
+  }
+  return null;
+}
+
+app.get(EMBED_PATH, (_q, r) => {
+  r.send(page({
+    title: EMBED_HOWTO_TITLE,
+    description: EMBED_HOWTO_DESCRIPTION,
+    path: EMBED_PATH,
+    jsonLd: [
+      breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Embed a reading', path: EMBED_PATH }]),
+      embedHowToJsonLd(),
+    ],
+    body: `<div class="legal"><h1>Embed a data card</h1><p class="muted">Last updated December 4, 2026</p>${embedHowToBody(embedCatalog())}</div>`,
+  }));
+});
+app.get('/embed/:id', (q, r) => {
+  const reading = embedReading(String(q.params.id));
+  if (!reading) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1>' }));
+  if (embedTitle(reading.ledger, reading.code).length > 60) return void r.status(500).type('text/plain').send('title too long');
+  r.set('Cache-Control', 'public, max-age=300');
+  r.type('html').send(embedDocument(reading));
+});
+
 for (const slug of ['gold', 'silver', 'platinum', 'energy', 'diamonds']) {
   app.get('/' + slug, (_q, r) => {
     const c = CLASS_PAGES.find(x => x.slug === slug);
@@ -2903,6 +2983,7 @@ function attestationsPage(locale: Locale, asOf: string): string {
     body: `<div class="legal legal-wide"><h1>${esc(copy.h1Attestations)}</h1>
 ${intro}
 ${table}
+${dgldCustodianNoteHtml(locale)}
 ${locale === 'en' ? method : `<p>${esc(ui(locale).datesComputed)}</p><p><a href="${CORRECTIONS_PATH}">${esc(ui(locale).correctionsLog)}</a></p>`}
 ${links}
 ${locale === 'en' ? faqBlockHtml(faqs, copy.shortAnswers) : ''}
@@ -3584,7 +3665,7 @@ function localeAlerts(locale: ProseLocale): string {
 function localeLearnIndex(locale: ProseLocale): string {
   const title = locale === 'es' ? 'Guías · ReserveWatch' : locale === 'ja' ? '案内 · ReserveWatch' : '안내 · ReserveWatch';
   const attestation = ['/learn/attestation-vs-audit-vs-proof-of-reserves', locale === 'es' ? 'Atestación, auditoría y prueba de reservas' : locale === 'ja' ? '証明、監査、準備金の証明' : '증명, 감사, 준비금 증명'] as const;
-  const before = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral'];
+  const before = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary'];
   const after = ['how-diamond-tokenization-works', 'commodity-token-redemption'];
   const guides = [
     ...before.map(slug => [`/learn/${slug}`, localeLearnCopy(locale, slug).h1] as const),
@@ -3597,11 +3678,33 @@ function localeLearnIndex(locale: ProseLocale): string {
     body: `<div class="legal"><h1>${esc(ui(locale).learn)}</h1><p class="notice">${esc(pageNotice(locale, 'learn'))}</p><ul>${guides.map(([href, name]) => `<li><a href="${esc(localizedHref(locale, href))}">${esc(name)}</a></li>`).join('')}</ul></div>`,
   });
 }
+function localeLearnExtra(slug: string, locale: ProseLocale): string | null {
+  const text: Record<string, Record<ProseLocale, string>> = {
+    'stellar-gold-supply': {
+      es: '<p>En Stellar, ReserveWatch lee dos tokens de oro: Matrixdock Gold (XAUm), un contrato SEP-41, y VNX Gold (VNXAU), un activo clásico. El suministro clásico sale de Horizon: saldos autorizados, saldos para mantener pasivos, saldos reclamables, pools y contratos, cuando esas partes llegan. El de un SEP-41 es <code>total_supply</code>. Las cifras no se suman entre sí ni con otras cadenas. Un recuento de tokens no muestra que el oro esté en una bóveda. No es asesoramiento. <a href="/learn/stellar-gold-supply">La guía en inglés</a> cita la documentación de Horizon.</p>',
+      ja: '<p>Stellarでは、ReserveWatchは二つの金トークンを読みます。SEP-41契約のMatrixdock Gold（XAUm）と、クラシック資産のVNX Gold（VNXAU）です。クラシックの供給はHorizonの数値の合計です。SEP-41は<code>total_supply</code>です。数値は互いに足さず、他の台帳とも足しません。トークンの数は、金が保管庫にあることを示しません。助言ではありません。</p>',
+      ko: '<p>Stellar에서 ReserveWatch는 금 토큰 두 개를 읽습니다. SEP-41 계약인 Matrixdock Gold(XAUm)와 클래식 자산인 VNX Gold(VNXAU)입니다. 클래식 공급은 Horizon 수치의 합입니다. SEP-41은 <code>total_supply</code>입니다. 수치는 서로 더하지 않고 다른 원장과도 더하지 않습니다. 토큰 수는 금이 금고에 있음을 보여 주지 않습니다. 자문이 아닙니다.</p>',
+    },
+    'xrpl-freeze-clawback-escrow': {
+      es: '<p>Congelar, clawback y el depósito en garantía son tres ajustes distintos en el XRP Ledger. La enmienda TokenEscrow (XLS-85) se activó en mainnet el 2026-02-12. Un token de línea de confianza solo puede quedar en escrow si el emisor activó Allow Trust Line Locking. Esa marca se puede apagar después; el clawback, una vez activo, no. Ningún ajuste muestra que haya metal en una bóveda. No es asesoramiento. <a href="https://xrpl.org/docs/concepts/payment-types/escrow">Escrow en xrpl.org</a>.</p>',
+      ja: '<p>凍結、Clawback、エスクローはXRP Ledgerの別々の設定です。TokenEscrow改正（XLS-85）は2026-02-12にメインネットで有効になりました。トラストラインのトークンをエスクローに置くには、発行者がAllow Trust Line Lockingをオンにする必要があります。このフラグは後から消せます。Clawbackは一度オンにすると消せません。どの設定も、金属が保管庫にあることは示しません。助言ではありません。</p>',
+      ko: '<p>동결, Clawback, 에스크로는 XRP Ledger의 서로 다른 설정입니다. TokenEscrow 개정(XLS-85)은 2026-02-12에 메인넷에서 켜졌습니다. 트러스트라인 토큰을 에스크로에 두려면 발행자가 Allow Trust Line Locking을 켜야 합니다. 이 플래그는 나중에 끌 수 있습니다. Clawback은 한 번 켜면 끌 수 없습니다. 어떤 설정도 금속이 금고에 있는지를 보여 주지 않습니다. 자문이 아닙니다.</p>',
+    },
+    'xrpl-lending-vault-glossary': {
+      es: '<p>SingleAssetVault (XLS-65) es una bóveda de un solo activo. LendingProtocol (XLS-66) añade un LoanBroker y préstamos a plazo fijo. Esos préstamos no tienen garantía en el libro: la entrada Loan no tiene un activo de garantía. La cobertura de primera pérdida es capital opcional del broker, no colateral del préstamo. No es asesoramiento ni una auditoría. <a href="/learn/xrpl-lending-loans-collateral">La guía de préstamos</a>.</p>',
+      ja: '<p>SingleAssetVault（XLS-65）は単一資産のボールトです。LendingProtocol（XLS-66）はLoanBrokerと固定期間のローンを足します。そのローンに台帳上の担保はありません。Loanエントリに担保資産の欄はありません。ファーストロスのカバーはブローカーの任意の資本であり、ローンの担保ではありません。助言でも監査でもありません。</p>',
+      ko: '<p>SingleAssetVault(XLS-65)는 단일 자산 볼트입니다. LendingProtocol(XLS-66)은 LoanBroker와 고정 기간 대출을 더합니다. 그 대출에는 원장 위 담보가 없습니다. Loan 항목에 담보 자산 칸이 없습니다. 선순위 손실 커버는 브로커의 선택적 자본이며 대출의 담보가 아닙니다. 자문도 감사도 아닙니다.</p>',
+    },
+  };
+  return text[slug]?.[locale] ?? null;
+}
+
 function localeLearn(slug: string, locale: ProseLocale): string | null {
-  const known = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption'];
+  const known = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary'];
   if (!known.includes(slug)) return null;
   const titled = localeLearnCopy(locale, slug);
-  const body = slug === 'xrpl-lending-loans-collateral'
+  const extra = localeLearnExtra(slug, locale);
+  const body = extra ?? (slug === 'xrpl-lending-loans-collateral'
     ? (locale === 'es'
       ? '<p>En el XRP Ledger, un préstamo del protocolo de crédito es un préstamo a plazo fijo sin garantía en el libro. No hay un campo de activo de garantía en la entrada Loan. Si se publican registros, <code>collateral_asset</code> es <code>null</code>. Un campo ausente no es un cero de garantía. La cobertura de primera pérdida (CoverAvailable, CoverRateMinimum, CoverRateLiquidation) es capital opcional del broker, no colateral del préstamo. LendingProtocolV1_1 permite crear un broker nuevo solo contra una bóveda cerrada. No es asesoramiento, no es una auditoría y no afirma que una bóveda haya sido verificada.</p>'
       : locale === 'ja'
@@ -3641,7 +3744,7 @@ function localeLearn(slug: string, locale: ProseLocale): string | null {
             ? '<p>En el XRP Ledger hay que abrir una línea de confianza para tener el token de un emisor. El emisor puede congelar una línea. Deep freeze, activo en mainnet desde el 2025-05-04, también impide recibir. Global Freeze detiene el token entre tenedores. NoFreeze renuncia a la congelación individual y a deep freeze, pero no impide activar Global Freeze. Si allowTrustLineClawback está activo, el emisor puede retirar tokens. Solana tiene autoridad de emisión y de congelación, y un delegado permanente en Token-2022. Stellar usa AUTH_REQUIRED, AUTH_REVOCABLE, AUTH_CLAWBACK_ENABLED y AUTH_IMMUTABLE. EIP-20 no define una pausa. Esas marcas no dicen si hay metal en una bóveda. No es asesoramiento.</p>'
             : locale === 'ja'
               ? '<p>XRP Ledgerでは、発行者のトークンを持つ前にトラストラインを開きます。発行者は一本のラインを凍結できます。ディープフリーズは2025-05-04にメインネットで有効になり、受け取りも止めます。Global Freezeは保有者間の移動を止めます。NoFreezeは個別凍結とディープフリーズの放棄であり、Global Freezeは止めません。allowTrustLineClawbackがオンなら、発行者はトークンを引き戻せます。Solanaにはミント権限と凍結権限があり、Token-2022には永続デリゲートがあります。StellarはAUTH_REQUIRED、AUTH_REVOCABLE、AUTH_CLAWBACK_ENABLED、AUTH_IMMUTABLEを使います。EIP-20は一時停止を定義しません。これらの印は金属が保管庫にあるかは言いません。助言ではありません。</p>'
-              : '<p>XRP Ledger에서는 발행자의 토큰을 보유하기 전에 트러스트 라인을 엽니다. 발행자는 라인 하나를 동결할 수 있습니다. 딥 프리즈는 2025-05-04에 메인넷에서 켜졌고 받기도 막습니다. Global Freeze는 보유자 사이의 이동을 멈춥니다. NoFreeze는 개별 동결과 딥 프리즈의 포기이며 Global Freeze를 막지 않습니다. allowTrustLineClawback이 켜져 있으면 발행자가 토큰을 거둬 갈 수 있습니다. Solana에는 발행 권한과 동결 권한이 있고 Token-2022에는 영구 위임자가 있습니다. Stellar는 AUTH_REQUIRED, AUTH_REVOCABLE, AUTH_CLAWBACK_ENABLED, AUTH_IMMUTABLE을 씁니다. EIP-20은 일시 중지를 정의하지 않습니다. 이 표시는 금속이 금고에 있는지를 말하지 않습니다. 자문이 아닙니다.</p>');
+              : '<p>XRP Ledger에서는 발행자의 토큰을 보유하기 전에 트러스트 라인을 엽니다. 발행자는 라인 하나를 동결할 수 있습니다. 딥 프리즈는 2025-05-04에 메인넷에서 켜졌고 받기도 막습니다. Global Freeze는 보유자 사이의 이동을 멈춥니다. NoFreeze는 개별 동결과 딥 프리즈의 포기이며 Global Freeze를 막지 않습니다. allowTrustLineClawback이 켜져 있으면 발행자가 토큰을 거둬 갈 수 있습니다. Solana에는 발행 권한과 동결 권한이 있고 Token-2022에는 영구 위임자가 있습니다. Stellar는 AUTH_REQUIRED, AUTH_REVOCABLE, AUTH_CLAWBACK_ENABLED, AUTH_IMMUTABLE을 씁니다. EIP-20은 일시 중지를 정의하지 않습니다. 이 표시는 금속이 금고에 있는지를 말하지 않습니다. 자문이 아닙니다.</p>'));
   return page({
     title: titled.title, description: pageNotice(locale, 'learn').slice(0, 155), path: localizedHref(locale, `/learn/${slug}`), locale,
     alternates: alternatePathsFor(`/learn/${slug}`),
