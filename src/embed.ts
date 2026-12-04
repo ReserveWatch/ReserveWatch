@@ -93,7 +93,7 @@ export function embedDocument(reading: EmbedReading): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-<link rel="canonical" href="${esc(SITE_URL + path)}">
+<link rel="canonical" href="${esc(tokenUrl)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(SITE_URL + path)}">

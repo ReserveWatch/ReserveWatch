@@ -103,6 +103,7 @@ test('the sitemap is well-formed, dated, and lists short class URLs once', () =>
   }
   assert.ok(locs.includes('https://thereservewatch.com/gold'));
   assert.ok(locs.includes('https://thereservewatch.com/state'));
+  assert.equal(locs.some(loc => /\/embed(?:\/|$)/.test(new URL(loc).pathname)), false);
   assert.equal(locs.includes('https://thereservewatch.com/commodities/gold'), false);
   assert.ok(locs.includes('https://thereservewatch.com/commodities/palladium'));
   assert.equal(classPublicPath('gold'), '/gold');

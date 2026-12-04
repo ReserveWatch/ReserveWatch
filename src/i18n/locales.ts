@@ -36,10 +36,14 @@ export function stripLocale(path: string): { locale: Locale; path: string } {
   return { locale: m[1] as Locale, path: m[2] || '/' };
 }
 
-/** Locale-prefixed path for any site path. English has no prefix. Home is /es, not /es/. */
+/**
+ * Locale-prefixed path when es/ja/ko actually serve that page.
+ * English has no prefix. Home is /es, not /es/.
+ * Pages without a locale route (/state, /embed, legal pages) stay on the English URL.
+ */
 export function localizedHref(locale: Locale, path: string): string {
   const bare = stripLocale(path).path;
-  if (locale === 'en') return bare;
+  if (locale === 'en' || !hasLocaleRoute(bare)) return bare;
   if (bare === '/') return `/${locale}`;
   return `/${locale}${bare}`;
 }
@@ -75,6 +79,19 @@ export function isLocaleInnerPath(path: string): boolean {
   if (path === '/alerts') return true;
   if (path === '/learn' || /^\/learn\/[a-z0-9-]+$/.test(path)) return true;
   return false;
+}
+
+/**
+ * True when /es, /ja, and /ko serve this path. /state, /embed, and the legal
+ * pages are English-only, so links to them are not prefixed.
+ * News ledger and tag filters are served, but they stay out of isLocaleInnerPath
+ * because those copies are noindex.
+ */
+export function hasLocaleRoute(path: string): boolean {
+  const bare = stripLocale((path || '/').split('?')[0] || '/').path || '/';
+  if (bare.startsWith('/vaults/')) return /^\/vaults\/xrpl\/(?:broker\/)?[^/]+$/.test(bare);
+  if (/^\/news\/ledger\/[^/]+$/.test(bare) || /^\/news\/tag\/[^/]+$/.test(bare)) return true;
+  return bare === '/' || isTranslatedPath(bare) || isLocaleInnerPath(bare);
 }
 
 export function alternatePaths(path: TranslatedPath): { lang: string; path: string }[] {
