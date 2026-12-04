@@ -70,7 +70,7 @@ export function tokenDirectoryHtml(locale: Locale, rows: DirectoryRow[]): string
     const ledgerHref = localizedHref(locale, row.ledgerPath);
     return `<li><a href="${esc(tokenHref)}">${esc(row.name)}</a> <span class="muted">(${esc(row.code)} · <a href="${esc(ledgerHref)}">${esc(row.ledgerLabel)}</a>)</span></li>`;
   }).join('');
-  return `<section class="token-directory"><h2>${esc(heading)}</h2><ul>${items}</ul></section>`;
+  return `<details class="token-directory"><summary>${esc(heading)}</summary><div class="fold-body"><ul>${items}</ul></div></details>`;
 }
 
 export function hubLinks(locale: Locale, rows: DirectoryRow[]): string {

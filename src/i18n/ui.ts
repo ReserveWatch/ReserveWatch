@@ -169,6 +169,14 @@ export interface Ui {
   correctionsLog: string;
   datesComputed: string;
   navPrimary: string;
+  menu: string;
+  more: string;
+  navApi: string;
+  readingAsOf: string;
+  latestSnapshot: string;
+  refreshPage: string;
+  breadcrumb: string;
+  homeCrumb: string;
   methodology: string;
   snapshots: string;
   news: string;
@@ -468,6 +476,14 @@ const en: Ui = {
   correctionsLog: 'Corrections log',
   datesComputed: 'Reserve date is the date the report measures. Report signed is the date the firm signed it. They are separate. A missing date stays "Not published / none found". Coverage is per network and is never added across chains.',
   navPrimary: 'Primary',
+  menu: 'Menu',
+  more: 'More',
+  navApi: 'API',
+  readingAsOf: 'Reading as of',
+  latestSnapshot: 'Latest weekly snapshot',
+  refreshPage: 'Refresh',
+  breadcrumb: 'Breadcrumb',
+  homeCrumb: 'Home',
   methodology: 'Methodology',
   snapshots: 'Snapshots',
   news: 'News',
@@ -763,6 +779,14 @@ const es: Ui = {
   correctionsLog: 'Registro de correcciones',
   datesComputed: 'La fecha de reserva es la fecha que mide el informe. La firma del informe es la fecha en que la firma lo firmó. Son campos distintos. Una fecha ausente permanece como "No publicado / no se encontró". La cobertura es por red y nunca se suma entre cadenas.',
   navPrimary: 'Principal',
+  menu: 'Menú',
+  more: 'Más',
+  navApi: 'API',
+  readingAsOf: 'Lectura al',
+  latestSnapshot: 'Última instantánea semanal',
+  refreshPage: 'Actualizar',
+  breadcrumb: 'Ruta',
+  homeCrumb: 'Inicio',
   methodology: 'Metodología',
   snapshots: 'Instantáneas',
   news: 'Noticias',
@@ -1058,6 +1082,14 @@ const ja: Ui = {
   correctionsLog: '訂正記録',
   datesComputed: '準備金の基準日は報告が測る日です。報告の署名日は事務所が署名した日です。別の欄です。日付がないときは「未公表 / 見つからない」のままです。カバレッジはネットワークごとで、チェーンをまたいで足しません。',
   navPrimary: '主要',
+  menu: 'メニュー',
+  more: 'その他',
+  navApi: 'API',
+  readingAsOf: '読取り時点',
+  latestSnapshot: '最新の週次スナップショット',
+  refreshPage: '更新',
+  breadcrumb: 'パンくず',
+  homeCrumb: 'ホーム',
   methodology: '方法',
   snapshots: 'スナップショット',
   news: 'ニュース',
@@ -1353,6 +1385,14 @@ const ko: Ui = {
   correctionsLog: '정정 기록',
   datesComputed: '준비금 기준일은 보고서가 측정하는 날입니다. 보고서 서명일은 법인이 서명한 날입니다. 서로 다른 칸입니다. 날짜가 없으면 "공표되지 않음 / 찾지 못함"으로 남습니다. 포함 범위는 네트워크별이며 체인을 더하지 않습니다.',
   navPrimary: '기본',
+  menu: '메뉴',
+  more: '더보기',
+  navApi: 'API',
+  readingAsOf: '판독 기준',
+  latestSnapshot: '최신 주간 스냅숏',
+  refreshPage: '새로고침',
+  breadcrumb: '경로',
+  homeCrumb: '홈',
   methodology: '방법',
   snapshots: '스냅샷',
   news: '뉴스',
@@ -1512,6 +1552,21 @@ export function formatWhen(iso: string, locale: Locale): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(d) + ' UTC';
+}
+
+/** Human Eastern Time, for example "Dec 4, 2026, 1:49 PM ET". The zone label stays ET. */
+export function formatReadingEt(iso: string, locale: Locale = 'en'): string {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return iso;
+  const text = new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : locale, {
+    timeZone: 'America/New_York',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(d);
+  return `${text} ET`;
 }
 
 const FRESHNESS: Record<string, keyof Ui> = {
