@@ -10,6 +10,7 @@ import { ETH_TOKENS, emptyEthReading, ethereumEndpoints, type EthReading, type E
 import { PEG_CRIT_PCT } from './monitor.js';
 import { presentationFromParts, type PresentItem } from './presentation.js';
 import { abs, breadcrumbLd, faqPageLd, orgRef, tokenThingLd, SITE_URL, type FaqItem } from './seo.js';
+import { formatReadingEt } from './i18n/ui.js';
 import { historyCue, readingFactHtml } from './token-facts.js';
 import { directoryRows, hubLinks } from './directory.js';
 
@@ -41,7 +42,7 @@ export function supplyVsReport(token: EthToken, row: EthReading): string {
   const view = presentAttestation(token.id);
   const read = row.supply == null
     ? `Ethereum totalSupply was not read this run.`
-    : `Ethereum totalSupply read ${row.updatedAt.slice(0, 16).replace('T', ' ')} UTC${row.blockNumber ? ` at block ${row.blockNumber}` : ''} is ${num(row.supply)} ${token.displayCode}.`;
+    : `Ethereum totalSupply is ${num(row.supply)} ${token.displayCode}${row.blockNumber ? ` at block ${row.blockNumber}` : ''}.`;
   const count = view.networkCounts?.find(item => item.network === 'Ethereum');
   const report = !view.reserveDate
     ? 'No dated issuer report is on file.'
@@ -104,7 +105,7 @@ export function ethTokenPage(token: EthToken, live?: EthReading): PageParts {
     description,
     path,
     jsonLd: [
-      breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Ethereum', path: ETHEREUM_LEDGER_PATH }, { name: 'Gold', path: '/gold' }, { name: token.name, path }]),
+      breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Ethereum', path: ETHEREUM_LEDGER_PATH }, { name: 'Gold', path: '/gold' }, { name: token.name, path }]),
       faqPageLd(faqs),
       tokenThingLd({
         id: token.id, name: `${token.name} on Ethereum`, description,
@@ -115,8 +116,8 @@ export function ethTokenPage(token: EthToken, live?: EthReading): PageParts {
         ],
       }),
     ],
-    body: `<p class="crumb"><a href="${ETHEREUM_LEDGER_PATH}">Ethereum</a> · <a href="/gold">Gold</a></p>
-<h1>${esc(token.name)} on Ethereum</h1>
+    body: `<h1>${esc(token.name)} on Ethereum</h1>
+${row.updatedAt ? `<p class="asof">Reading as of <time datetime="${esc(row.updatedAt)}">${esc(formatReadingEt(row.updatedAt))}</time> · <a href="">Refresh</a></p>` : '<p class="asof">Reading as of Not measured · <a href="">Refresh</a></p>'}
 ${readingFactHtml({ locale: 'en', name: token.name, code: token.displayCode, ledger: 'Ethereum', metal: 'XAU', supply: row.supply, holders: null, asOf: day || null, ...historyCue(token.id), volume: 'not-measured' })}
 ${citeSummary([
       `${day ? `As of ${day}, ` : ''}${token.name} is a gold commodity token on Ethereum. This page shows on-chain supply compared with the issuer's attested token count.`,

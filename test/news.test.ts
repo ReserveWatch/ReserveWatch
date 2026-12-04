@@ -180,7 +180,8 @@ test('news pages, the feed, the archive, the homepage, and IndexNow', async () =
     assert.match(home.html, /European Central Bank/);
     assert.match(home.html, /All news/);
     assert.equal((home.html.match(/class="news-latest"[\s\S]*?<\/ul>/)?.[0].match(/<li>/g) ?? []).length, 3);
-    assert.match(home.html, /href="\/snapshots">Snapshots<\/a><a href="\/news">News<\/a>/);
+    assert.match(home.html, /href="\/commodities">Commodities<\/a><a href="\/news">News<\/a><a href="\/learn">Learn<\/a>/);
+    assert.match(home.html, /href="\/snapshots">Snapshots<\/a>/);
     assert.match(home.html, /Weekly snapshots<\/a><a href="\/news">News<\/a>/);
     assert.equal(home.html.includes('<form'), false);
     assert.equal(home.html.includes('email_address'), false);

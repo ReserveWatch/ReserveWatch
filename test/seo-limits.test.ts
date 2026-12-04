@@ -47,8 +47,6 @@ const paths = [
   ...LEARN_GUIDES.map(g => `/learn/${g.slug}`),
 ];
 
-const live = new Set(['/', '/es', '/ja', '/ko', '/state', '/alerts', '/gold', '/silver', '/platinum', '/energy', '/diamonds', ...TOKENS.map(t => `/token/${t.id}`)]);
-
 test('rendered titles and descriptions stay within search limits and stay unique', async () => {
   const server = http.createServer(app);
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
@@ -65,8 +63,7 @@ test('rendered titles and descriptions stay within search limits and stay unique
       assert.equal(m.ogTitle, m.title, path);
       assert.equal(m.ogDescription, m.description, path);
       assert.equal(html.includes('http-equiv="refresh"'), false, path);
-      if (live.has(path)) assert.match(html, /setTimeout\(function\(\)\{location\.reload\(\)\},60000\)/, path);
-      else assert.equal(html.includes('location.reload'), false, path);
+      assert.equal(html.includes('location.reload'), false, path);
       const prev = titles.get(m.title);
       assert.equal(prev, undefined, `duplicate title "${m.title}" on ${path} and ${prev}`);
       titles.set(m.title, path);

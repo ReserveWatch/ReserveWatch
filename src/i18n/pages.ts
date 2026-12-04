@@ -1,18 +1,30 @@
 import { ATTESTATION_DISCLAIMER, PUBLIC_RECORD_DISCLAIMER } from '../content/attestations.js';
-import { localizedHref, localizedPath, LOCALE_META, type Locale, type TranslatedPath } from './locales.js';
+import { isLocaleInnerPath, isTranslatedPath, localizedHref, localizedPath, LOCALE_META, stripLocale, type Locale, type TranslatedPath } from './locales.js';
 import { msg } from './messages.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
+/** Language links point at the same page when a translation exists, otherwise at that language's home. */
+export function languageTarget(path: string): string {
+  const bare = stripLocale((path || '/').split('?')[0] || '/').path || '/';
+  if (bare === '/' || isTranslatedPath(bare) || isLocaleInnerPath(bare)) return bare;
+  return '/';
+}
+
 export function languageSwitcher(locale: Locale, path: string): string {
+  const target = languageTarget(path);
   const links = (['en', 'es', 'ja', 'ko'] as const).map(code => {
-    const href = localizedHref(code, path);
+    const href = localizedHref(code, target);
     const label = LOCALE_META[code].native;
     const current = code === locale ? ' aria-current="page"' : '';
     return `<a href="${esc(href)}" lang="${code}" hreflang="${code}"${current}>${esc(label)}</a>`;
   }).join(' · ');
   const copy = msg(locale);
-  return `<nav class="langs" aria-label="${esc(copy.langNav)}">${links}<p class="muted">${esc(copy.restInEnglish)}</p></nav>`;
+  return `<nav class="langs" aria-label="${esc(copy.langNav)}">${links}</nav>`;
+}
+
+export function legalEnglishNote(locale: Locale): string {
+  return `<p class="muted legal-note">${esc(msg(locale).restInEnglish)}</p>`;
 }
 
 export function localeSectionNav(locale: Locale): string {

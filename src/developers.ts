@@ -74,7 +74,7 @@ ${howToCiteVaults(u, o.daily, 'cite-vaults')}`;
 ${vaultRows}
 </tbody></table></div>
 <p>MCP tools available at activation: ${vaultToolList}. Loan field <code>collateral_asset</code> will always be <code>null</code>. See the <a href="/learn/xrpl-lending-loans-collateral">explainer on XRPL lending loans and collateral</a>.</p>`;
-  const body = `<div class="legal legal-wide"><h1>ReserveWatch API and MCP</h1>
+  const body = `<div class="legal legal-wide doc"><h1>ReserveWatch API and MCP</h1>
 <p class="cite-summary">A free, read-only JSON API and a keyless MCP server for AI agents, with the same readings as the pages: commodity tokens on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together${live ? '. XRPL lending vault reserves are included' : '. XRPL lending vault reserves are included once those amendments are active'}. No sign-up and no API key. ${esc(PUBLIC_RECORD_DISCLAIMER)}</p>
 <p>OpenAPI 3.1: <a href="/openapi.json">${esc(u)}/openapi.json</a> · MCP: <code>${esc(u)}/mcp</code> · Snapshot signing key: <a href="${SNAPSHOT_KEY_PATH}">${esc(u)}${SNAPSHOT_KEY_PATH}</a> · Full text for AI crawlers: <a href="/llms-full.txt">/llms-full.txt</a></p>
 <h2 id="commodity">Commodity token readings</h2>
