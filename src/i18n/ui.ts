@@ -850,7 +850,7 @@ const es: Ui = {
   vaultPageDesc: 'Lecturas públicas de bóvedas de préstamo en XRPL. Los préstamos no llevan colateral en el libro. No es una inspección ni asesoramiento.',
   vaultPageH1: 'Reservas de bóvedas',
   vaultPageLead: 'Son lecturas públicas del libro de bóvedas de préstamo en XRPL. Los préstamos no llevan colateral en el libro. ReserveWatch no ha auditado ninguna bóveda.',
-  tokenTitle: '{code} · {ledger} · reservas de materias primas · ReserveWatch',
+  tokenTitle: '{code} · {ledger} · materias primas · ReserveWatch',
   tokenDesc: '{code} en {ledger}: suministro público y controles del emisor. No es una inspección de bóveda.',
   tokenAnswer: 'A fecha {day}, {name} muestra {supply} {code} en esta lectura pública. La palabra legada {status} es la peor comprobación bruta, no una recomendación de compra o venta.',
   legalGoverns: 'El texto en inglés del aviso, los términos, la privacidad, la licencia de datos, el contacto y la independencia es la versión que rige.',

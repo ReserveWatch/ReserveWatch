@@ -290,7 +290,7 @@ test('news pages, the feed, the archive, the homepage, and IndexNow', async () =
     assert.equal(key.html, 'indexnowtestkey1');
 
     const privacy = await get('/privacy');
-    assert.match(privacy.html, /December 3, 2026/);
+    assert.match(privacy.html, /December 4, 2026/);
     assert.match(privacy.html, /Weekly email \(optional\)/);
     assert.match(privacy.html, /josh@thereservewatch\.com/);
     assert.equal(privacy.html.includes('no sign-up'), false);
@@ -320,7 +320,14 @@ test('news pages, the feed, the archive, the homepage, and IndexNow', async () =
     const koHome = await get('/ko');
     assert.match(koHome.html, /금요일 메일 받기/);
     assert.match(koHome.html, /확인 메일을 보냅니다/);
-    assert.equal((await get('/news/archive')).html.includes('Get the Friday email'), false);
+    const archiveSigned = await get('/news/archive');
+    assert.match(archiveSigned.html, /class="news-signup"/);
+    assert.match(archiveSigned.html, /method="post" action="https:\/\/example\.test\/subscribe"/);
+    assert.match(archiveSigned.html, /name="friday"/);
+    assert.match(archiveSigned.html, /Get the Friday email/);
+    const archiveFormAt = archiveSigned.html.indexOf('class="news-signup"');
+    const archiveListAt = archiveSigned.html.indexOf('<h2>');
+    assert.ok(archiveFormAt > 0 && archiveListAt > archiveFormAt, 'English archive form sits before the month list');
     assert.equal((await get('/news/tag/gold')).html.includes('<form'), false);
     const localeSignup = {
       es: { button: 'Recibir el correo del viernes', help: 'correo de confirmación' },

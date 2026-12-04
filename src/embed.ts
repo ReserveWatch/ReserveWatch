@@ -98,6 +98,9 @@ export function embedDocument(reading: EmbedReading): string {
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(SITE_URL + path)}">
 <meta property="og:image" content="${esc(SITE_URL)}/og-share.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(description)}">
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
 <style>
 body{margin:0;background:#f7f4ee;color:#0B1F33;font:15px/1.45 Georgia,serif}

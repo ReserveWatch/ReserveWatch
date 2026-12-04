@@ -7,6 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   analyticsAuthorized,
+  beaconSameOrigin,
   classifyAgent,
   classifyView,
   createAnalytics,
@@ -17,7 +18,9 @@ import {
   presentedToken,
   referrerBucket,
   resetAnalyticsForTests,
+  selfOptOut,
   tokensMatch,
+  visitorHash,
   type ViewEvent,
 } from '../src/analytics.ts';
 import { robotsTxt, sitemapXml } from '../src/seo.ts';
@@ -35,6 +38,7 @@ function view(over: Partial<ViewEvent> = {}): ViewEvent {
     userAgent: CHROME,
     referrer: '',
     ip: '198.51.100.20',
+    acceptLanguage: 'en-US,en;q=0.9',
     ...over,
   };
 }
@@ -69,6 +73,18 @@ test('user agents: humans count, crawlers and uptime checks do not, AI crawlers 
   assert.equal(classifyAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15 (Applebot/0.1)'), 'bot');
   assert.equal(classifyAgent('CCBot/2.0'), 'ai');
   assert.equal(classifyAgent('Mozilla/5.0 (compatible; Bytespider; https://zhanzhang.toutiao.com/)'), 'ai');
+  assert.equal(classifyAgent('python-requests/2.32.3'), 'bot');
+  assert.equal(classifyAgent('axios/1.6.2'), 'bot');
+  assert.equal(classifyAgent('node-fetch/1.0 (+https://github.com/node-fetch/node-fetch)'), 'bot');
+  assert.equal(classifyAgent('Java/17.0.9'), 'bot');
+  assert.equal(classifyAgent('Apache-HttpClient/4.5.13 (Java/17.0.9)'), 'bot');
+  assert.equal(classifyAgent('Wget/1.21.4'), 'bot');
+  assert.equal(classifyAgent('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/120.0.0.0 Safari/537.36'), 'bot');
+  assert.equal(classifyAgent('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Playwright'), 'bot');
+  assert.equal(classifyAgent('Mozilla/5.0'), 'bot');
+  assert.equal(classifyAgent('Checkly/1.0 (monitor)'), 'bot');
+  assert.equal(classifyAgent('Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)'), 'bot');
+  assert.equal(classifyAgent('Mozilla/5.0 (compatible; preview)'), 'bot');
 });
 
 test('only a successful HTML page view is counted', () => {
@@ -83,13 +99,26 @@ test('only a successful HTML page view is counted', () => {
   assert.equal(classifyView(view({ path: '/llms.txt', contentType: 'text/plain' }), undefined).kind, 'skip');
   assert.equal(classifyView(view({ path: '/4c969379bf6d570edce49e3e43cfdae8.txt', contentType: 'text/plain' }), undefined).kind, 'skip');
   assert.equal(classifyView(view({ path: '/internal/analytics', contentType: 'application/json' }), undefined).kind, 'skip');
+  assert.equal(classifyView(view({ path: '/embed/stellar-xaum' }), undefined).kind, 'skip');
+  assert.equal(classifyView(view({ path: '/embed' }), undefined).kind, 'human');
   assert.equal(classifyView(view({ path: '/.well-known/reservewatch-snapshot-key', contentType: 'application/json' }), undefined).kind, 'skip');
   assert.equal(classifyView(view({ status: 404 }), undefined).kind, 'skip');
   assert.equal(classifyView(view({ status: 301 }), undefined).kind, 'skip');
   assert.equal(classifyView(view({ status: 503 }), undefined).kind, 'skip');
   assert.equal(classifyView(view({ method: 'HEAD' }), undefined).kind, 'skip');
   assert.equal(classifyView(view({ purpose: 'prefetch' }), undefined).kind, 'skip');
-  assert.equal(classifyView(view({ userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)' }), undefined).kind, 'skip');
+  assert.equal(classifyView(view({ userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)' }), undefined).kind, 'filtered');
+  assert.equal(classifyView(view({ acceptLanguage: '' }), undefined).kind, 'filtered');
+  assert.equal(classifyView(view({ acceptLanguage: '   ' }), undefined).kind, 'filtered');
+  assert.equal(classifyView(view({ userAgent: 'axios/1.6.2' }), undefined).kind, 'filtered');
+  assert.equal(classifyView(view({ selfHeader: 'monitor-secret' }), undefined, 'monitor-secret').kind, 'skip');
+  assert.equal(classifyView(view({ selfHeader: 'wrong' }), undefined, 'monitor-secret').kind, 'human');
+  assert.equal(selfOptOut('monitor-secret', ''), false);
+  assert.equal(selfOptOut('', 'monitor-secret'), false);
+  assert.equal(selfOptOut('monitor-secret', 'monitor-secret'), true);
+  assert.equal(beaconSameOrigin({ site: 'same-origin', referrer: '', host: '127.0.0.1' }), true);
+  assert.equal(beaconSameOrigin({ site: 'cross-site', referrer: 'https://thereservewatch.com/', host: '127.0.0.1' }), false);
+  assert.equal(beaconSameOrigin({ site: '', referrer: '', host: '127.0.0.1' }), false);
   const ai = classifyView(view({ userAgent: 'GPTBot/1.2', path: '/learn' }), undefined);
   assert.equal(ai.kind, 'ai');
   assert.equal(ai.path, '/learn');
@@ -155,16 +184,17 @@ test('daily totals keep humans and AI crawlers apart and do not store the IP or 
     startedAt: new Date('2026-12-01T00:00:00Z'),
     excludeIps: () => '203.0.113.0/24',
   });
-  counter.note(view({ path: '/methodology?utm=secret-token', at: new Date('2026-12-03T23:30:00Z'), referrer: 'https://www.google.co.uk/search?q=1' }));
-  counter.note(view({ path: '/methodology/', at: new Date('2026-12-04T00:10:00Z'), referrer: 'https://thereservewatch.com/' }));
-  counter.note(view({ path: '/es', at: new Date('2026-12-04T01:00:00Z'), referrer: 'https://t.co/abc' }));
+  counter.confirm(view({ path: '/methodology?utm=secret-token', at: new Date('2026-12-03T23:30:00Z'), referrer: 'https://www.google.co.uk/search?q=1' }));
+  counter.confirm(view({ path: '/methodology/', at: new Date('2026-12-04T00:10:00Z'), referrer: 'https://thereservewatch.com/' }));
+  counter.confirm(view({ path: '/es', at: new Date('2026-12-04T01:00:00Z'), referrer: 'https://t.co/abc' }));
   counter.note(view({ path: '/logo.png', contentType: 'image/png', at: new Date('2026-12-04T01:00:00Z') }));
   counter.note(view({ path: '/api/news', contentType: 'application/json', at: new Date('2026-12-04T01:00:00Z') }));
   counter.note(view({ userAgent: 'Googlebot/2.1', at: new Date('2026-12-04T01:00:00Z') }));
   counter.note(view({ userAgent: 'GPTBot/1.2', path: '/learn', at: new Date('2026-12-04T01:00:00Z') }));
   counter.note(view({ ip: '203.0.113.8', at: new Date('2026-12-04T01:00:00Z') }));
+  counter.note(view({ path: '/about', at: new Date('2026-12-04T01:00:00Z') }));
   const excluded = createAnalytics({ excludeIps: () => '203.0.113.0/24' });
-  excluded.note(view({ ip: '203.0.113.8' }));
+  excluded.confirm(view({ ip: '203.0.113.8' }));
   assert.equal(excluded.report(1).totals.views, 0);
 
   const report = counter.report(2, new Date('2026-12-04T12:00:00Z'));
@@ -182,11 +212,18 @@ test('daily totals keep humans and AI crawlers apart and do not store the IP or 
   assert.equal(report.series[1]?.referrers.direct, 1);
   assert.equal(report.series[1]?.referrers.x, 1);
   assert.equal(report.series[1]?.locales.es, 1);
+  assert.equal(report.series[0]?.uniques, 1);
   assert.equal(report.series[1]?.aiCrawlers, 1);
   assert.equal(report.series[1]?.aiPaths['/learn'], 1);
   assert.equal(report.series[1]?.paths['/learn'], undefined);
+  assert.equal(report.series[1]?.paths['/about'], undefined);
+  assert.equal(report.series[1]?.filtered, 1);
+  assert.equal(report.series[1]?.filteredPaths['/methodology'], 1);
+  assert.equal(report.series[1]?.uniques, 1);
   assert.equal(report.totals.views, 3);
   assert.equal(report.totals.aiCrawlers, 1);
+  assert.equal(report.totals.filtered, 1);
+  assert.equal(report.totals.uniques, 2);
   assert.equal(report.persistence, 'memory');
   assert.equal(report.machineId, 'test-machine');
   assert.equal(report.startedAt, '2026-12-01T00:00:00.000Z');
@@ -201,7 +238,7 @@ test('daily totals keep humans and AI crawlers apart and do not store the IP or 
 test('unknown referrer hosts are capped and the file keeps aggregates only', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-analytics-'));
   const counter = createAnalytics({ dir, persist: true, machineId: 'machine-a', startedAt: new Date('2026-12-01T00:00:00Z') });
-  for (let i = 0; i < 45; i++) counter.note(view({ referrer: `https://host${i}.example/page` }));
+  for (let i = 0; i < 45; i++) counter.confirm(view({ referrer: `https://host${i}.example/page` }));
   const refs = counter.report(1).series.at(-1)!.referrers;
   const custom = Object.keys(refs).filter(key => key.endsWith('.example'));
   assert.equal(custom.length, 40);
@@ -216,10 +253,44 @@ test('unknown referrer hosts are capped and the file keeps aggregates only', () 
   assert.equal(loaded.persistence, 'file');
   assert.equal(loaded.dataFile, 'analytics.json');
   assert.equal(loaded.totals.views, 45);
+  assert.equal(loaded.totals.uniques, 1);
+  assert.equal(text.includes(visitorHash('198.51.100.20', CHROME, 'x', 'salt')), false);
   assert.equal(loaded.machineId, 'machine-b');
   fs.writeFileSync(file, '{');
   const broken = createAnalytics({ dir, persist: true });
   assert.equal(broken.report(1).totals.views, 0);
+});
+
+test('a daily visitor hash rotates with the day and does not contain the IP', () => {
+  const one = visitorHash('198.51.100.20', CHROME, '2026-12-04', 'salt-a');
+  const same = visitorHash('198.51.100.20', CHROME, '2026-12-04', 'salt-a');
+  const next = visitorHash('198.51.100.20', CHROME, '2026-12-05', 'salt-a');
+  const other = visitorHash('198.51.100.21', CHROME, '2026-12-04', 'salt-a');
+  assert.equal(one, same);
+  assert.notEqual(one, next);
+  assert.notEqual(one, other);
+  assert.equal(one.includes('198.51.100.20'), false);
+  assert.equal(one.length, 16);
+});
+
+test('an older analytics file without filtered or unique fields still loads its view totals', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-analytics-old-'));
+  const file = path.join(dir, 'analytics.json');
+  fs.writeFileSync(file, JSON.stringify({
+    version: 1,
+    days: { '2026-12-04': { views: 12, aiCrawlers: 3, paths: { '/about': 12 }, referrers: { direct: 12 }, locales: { en: 12 }, aiPaths: { '/learn': 3 } } },
+  }));
+  const loaded = createAnalytics({ dir, persist: true, now: () => new Date('2026-12-04T12:00:00Z') });
+  const report = loaded.report(1);
+  assert.equal(report.totals.views, 12);
+  assert.equal(report.totals.aiCrawlers, 3);
+  assert.equal(report.totals.filtered, 0);
+  assert.equal(report.totals.uniques, 0);
+  assert.equal(report.series[0]?.paths['/about'], 12);
+  loaded.confirm(view({ at: new Date('2026-12-04T13:00:00Z') }));
+  const after = loaded.report(1);
+  assert.equal(after.totals.views, 13);
+  assert.equal(after.totals.uniques, 1);
 });
 
 test('the read token is compared in full and is absent when unset', () => {
@@ -258,8 +329,21 @@ test('GET /internal/analytics is token-gated, noindex, and counts only human HTM
   const origin = `http://127.0.0.1:${port}`;
   const human = {
     'user-agent': CHROME,
+    'accept-language': 'en-US,en;q=0.9',
     'fly-client-ip': '198.51.100.20',
   };
+  const beacon = (p: string, referrer: string, headers: Record<string, string> = {}) => fetch(origin + '/internal/beacon', {
+    method: 'POST',
+    headers: {
+      'content-type': 'text/plain',
+      'user-agent': CHROME,
+      'accept-language': 'en-US,en;q=0.9',
+      'sec-fetch-site': 'same-origin',
+      'fly-client-ip': '198.51.100.20',
+      ...headers,
+    },
+    body: JSON.stringify({ p, r: referrer }),
+  });
   const get = (p: string, headers: Record<string, string> = human, redirect: RequestRedirect = 'follow') =>
     fetch(origin + p, { headers, redirect });
   try {
@@ -293,7 +377,7 @@ test('GET /internal/analytics is token-gated, noindex, and counts only human HTM
     const privacy = await get('/privacy', { ...human, referer: 'https://copilot.microsoft.com/chats' });
     assert.equal(privacy.status, 200);
     const privacyHtml = await privacy.text();
-    assert.match(privacyHtml, /December 3, 2026/);
+    assert.match(privacyHtml, /December 4, 2026/);
     assert.match(privacyHtml, /The site counts page views without cookies or personal data/);
     assert.match(privacyHtml, /without storing IP addresses or full browser identifiers/);
     assert.equal(privacyHtml.includes('Website analytics are'), false);
@@ -301,6 +385,8 @@ test('GET /internal/analytics is token-gated, noindex, and counts only human HTM
     assert.equal(privacy.headers.get('set-cookie'), null);
     const description = privacyHtml.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? '';
     assert.ok(description.length > 0 && description.length <= 155, description);
+    assert.match(privacyHtml, /\/internal\/beacon/);
+    assert.equal(privacyHtml.includes('document.cookie'), false);
 
     const logo = await get('/logo.png');
     assert.equal(logo.status, 200);
@@ -341,6 +427,40 @@ test('GET /internal/analytics is token-gated, noindex, and counts only human HTM
     assert.equal(head.status, 200);
     await head.text();
 
+    const confirmed: Array<[string, string]> = [
+      ['/methodology', 'https://www.google.com/search?q=gold'],
+      ['/methodology', ''],
+      ['/es', 'https://chatgpt.com/c/1'],
+      ['/ja/about', 'https://www.perplexity.ai/search?q=1'],
+      ['/ko', 'https://claude.ai/chat'],
+      ['/about', 'https://analytics-fixture.example/item?user=secret-token'],
+      ['/diamonds', 'https://t.co/abc'],
+      ['/privacy', 'https://copilot.microsoft.com/chats'],
+    ];
+    for (const [p, referrer] of confirmed) {
+      const res = await beacon(p, referrer);
+      assert.equal(res.status, 204, p);
+      assert.equal(res.headers.get('set-cookie'), null);
+      await res.text();
+    }
+    const ignored = await beacon('/methodology', 'https://www.google.com/search?q=gold', { 'sec-fetch-site': 'cross-site' });
+    assert.equal(ignored.status, 204);
+    await ignored.text();
+    const scripted = await beacon('/terms', '', { 'user-agent': 'axios/1.6.2' });
+    assert.equal(scripted.status, 204);
+    await scripted.text();
+    const previousSelf = process.env.ANALYTICS_SELF_HEADER;
+    process.env.ANALYTICS_SELF_HEADER = 'monitor-secret';
+    const opted = await get('/state', { ...human, 'x-rw-self': 'monitor-secret' });
+    const optedHtml = await opted.text();
+    assert.equal(opted.status, 200);
+    assert.equal(optedHtml.includes('/internal/beacon'), false);
+    const optedBeacon = await beacon('/state', 'https://www.google.com/', { 'x-rw-self': 'monitor-secret' });
+    assert.equal(optedBeacon.status, 204);
+    await optedBeacon.text();
+    if (previousSelf == null) delete process.env.ANALYTICS_SELF_HEADER;
+    else process.env.ANALYTICS_SELF_HEADER = previousSelf;
+
     const badDays = await get('/internal/analytics?days=nope', { authorization: 'Bearer weekly-report-token' });
     assert.equal(badDays.status, 400);
     await badDays.text();
@@ -354,8 +474,8 @@ test('GET /internal/analytics is token-gated, noindex, and counts only human HTM
       machineId: string;
       startedAt: string;
       days: number;
-      totals: { views: number; aiCrawlers: number };
-      series: Array<{ paths: Record<string, number>; referrers: Record<string, number>; locales: Record<string, number>; aiPaths: Record<string, number>; aiCrawlers: number }>;
+      totals: { views: number; aiCrawlers: number; filtered: number; uniques: number };
+      series: Array<{ paths: Record<string, number>; referrers: Record<string, number>; locales: Record<string, number>; aiPaths: Record<string, number>; filteredPaths: Record<string, number>; aiCrawlers: number; filtered: number; uniques: number }>;
       note: string;
     };
     assert.equal(body.persistence, 'memory');
@@ -366,6 +486,8 @@ test('GET /internal/analytics is token-gated, noindex, and counts only human HTM
     const today = body.series[body.series.length - 1]!;
     assert.equal(body.totals.views, 8);
     assert.equal(body.totals.aiCrawlers, 1);
+    assert.equal(body.totals.filtered, 4);
+    assert.equal(body.totals.uniques, 1);
     assert.equal(today.paths['/methodology'], 2);
     assert.equal(today.paths['/es'], 1);
     assert.equal(today.paths['/ja/about'], 1);
@@ -391,6 +513,13 @@ test('GET /internal/analytics is token-gated, noindex, and counts only human HTM
     assert.equal(today.locales.ko, 1);
     assert.equal(today.aiCrawlers, 1);
     assert.equal(today.aiPaths['/learn'], 1);
+    assert.equal(today.filtered, 4);
+    assert.equal(today.uniques, 1);
+    assert.equal(today.filteredPaths['/faq'], 1);
+    assert.equal(today.filteredPaths['/terms'], 1);
+    assert.equal(today.filteredPaths['/briefs'], 1);
+    assert.equal(today.filteredPaths['/alerts'], 1);
+    assert.equal(today.paths['/state'], undefined);
     const encoded = JSON.stringify(body);
     assert.equal(encoded.includes('secret-token'), false);
     assert.equal(encoded.includes('203.0.113'), false);

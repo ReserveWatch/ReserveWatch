@@ -47,7 +47,9 @@ Optional: `cp .env.example .env` and edit. **No API keys are required.**
 | `DATA_DIR` | `./data` | latest.json, alerts.log, alert-state.json |
 | `REFRESH_TOKEN` | – | Enables `POST /api/refresh` in production (header `x-refresh-token`); always rate-limited to 1/min |
 | `ANALYTICS_TOKEN` | – | Enables `GET /internal/analytics`. Unset or wrong token is a 404. Send `Authorization: Bearer` or `X-Analytics-Token`. Not a public page. |
-| `ANALYTICS_EXCLUDE_IPS` | – | Comma-separated IPv4/IPv6 addresses or CIDR prefixes whose visits are not counted. Unset counts every other human page view. Fly secret only; never commit it. |
+| `ANALYTICS_EXCLUDE_IPS` | – | Comma-separated IPv4/IPv6 addresses or CIDR prefixes whose visits are not counted. Unset counts every other eligible page view. Fly secret only; never commit it. |
+| `ANALYTICS_SELF_HEADER` | – | Secret value for the `X-RW-Self` request header. A request that sends that exact value is not counted, and the page script is left out of the response. Unset means the header does nothing. Fly secret only; never commit it. |
+| `ANALYTICS_SALT` | – | Optional salt for the daily unique-visitor hash. Unset stores a generated salt in `analytics.json` on the data volume. The hash is not an IP address. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `ALERT_EMAIL_TO` | – | Alert **stubs** (log "would send"; no network calls yet) |
 
 ## Routes

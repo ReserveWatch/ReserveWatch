@@ -82,10 +82,12 @@ test('embed and learn routes render', async () => {
     assert.ok(title.length <= 60, title);
     assert.match(how.html, /HowTo/);
     assert.match(how.html, /iframe/);
+    assert.match(how.html, /\/internal\/beacon/);
     const card = await get('/embed/stellar-vnxau');
     assert.equal(card.status, 200);
     assert.match(card.html, /Data from ReserveWatch/);
     assert.match(card.html, /\/token\/stellar-vnxau/);
+    assert.equal(card.html.includes('/internal/beacon'), false);
     assert.equal(BANNED.test(card.html), false);
     const dgld = await get('/token/solana-dgld');
     assert.match(dgld.html, /Custodian document/);
