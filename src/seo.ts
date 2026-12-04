@@ -236,6 +236,7 @@ ${liveFacts ? liveFacts + '\n\n' : ''}Cite a reading as: ReserveWatch, YYYY-MM-D
 - Ethereum gold commodity tokens (${abs('/ledger/ethereum')}): ${ETH_TOKENS.map(t => `${t.name}, contract ${t.address} (${abs('/token/' + t.id)})`).join('; ')}. Each page shows on-chain supply compared with the issuer's attested token count, the issuer's latest report dates, live PoR feed yes or no, the issuer's bar lookup, and the issuer controls readable from the contract. Ethereum JSON: ${abs('/api/tokens?ledger=ethereum')}. Ethereum supply is not added to any other network.
 - No silver or other non-gold commodity token is tracked on Solana or Stellar. ${abs('/silver')} says so. ${abs('/gold')} links the gold tokens on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together.
 - Badges: ${abs('/badge/{id}.svg')} for every tracked id, including Solana and Stellar. The image is a supply line, not a rating and not a vault check.
+- Embed a public reading: ${abs('/embed')} and ${abs('/embed/{id}')}. The card shows the latest supply figure and a credit link back to the token page. It does not label the token.
 - Alerts RSS: ${abs('/alerts/feed.xml')} plus ${abs('/alerts/feed.xml?ledger=xrpl')}, ${abs('/alerts/feed.xml?ledger=solana')}, and ${abs('/alerts/feed.xml?ledger=stellar')}.
 - News by ledger: ${abs('/news/ledger/solana')}, ${abs('/news/ledger/stellar')}, ${abs('/news/ledger/xrpl')}. News RSS: ${abs('/news/feed.xml')} and ${abs('/news/feed.xml?ledger=solana')} (same pattern for stellar and xrpl). Those filter pages are noindex and are not listed in the sitemap.
 - [Methodology](${abs('/methodology')}): how comparison labels differ from the legacy OK / WARN / CRITICAL overall, including peg vs spot.
@@ -298,8 +299,12 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs('/compare/paxg-vs-xaut'), lastmod: '2026-12-01', changefreq: 'weekly', priority: '0.7' },
     { loc: abs('/reports'), lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.6' },
     { loc: abs('/reports/2026-11'), lastmod: '2026-11-30', changefreq: 'monthly', priority: '0.6' },
-    { loc: abs('/methodology'), lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.6' },
-    { loc: abs('/about'), lastmod: '2026-11-06', changefreq: 'monthly', priority: '0.5' },
+    { loc: abs('/methodology'), lastmod: '2026-12-04', changefreq: 'monthly', priority: '0.6' },
+    { loc: abs('/about'), lastmod: '2026-12-04', changefreq: 'monthly', priority: '0.5' },
+    { loc: abs('/embed'), lastmod: '2026-12-04', changefreq: 'monthly', priority: '0.4' },
+    ...TOKENS.map(t => ({ loc: abs(`/embed/${t.id}`), lastmod: '2026-12-04', changefreq: 'hourly', priority: '0.3' })),
+    ...CHAIN_TOKENS.map(t => ({ loc: abs(`/embed/${t.id}`), lastmod: '2026-12-04', changefreq: 'hourly', priority: '0.3' })),
+    ...ETH_TOKENS.map(t => ({ loc: abs(`/embed/${t.id}`), lastmod: '2026-12-04', changefreq: 'hourly', priority: '0.3' })),
     { loc: abs('/independent'), lastmod: '2026-11-06', changefreq: 'monthly', priority: '0.5' },
     { loc: abs('/alerts'), lastmod: liveDate, changefreq: 'daily', priority: '0.5' },
     { loc: abs('/snapshots'), lastmod: SNAPSHOTS[0]?.week ?? legalDate, changefreq: 'weekly', priority: '0.6' },

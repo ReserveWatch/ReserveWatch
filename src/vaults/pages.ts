@@ -549,7 +549,7 @@ export function vaultsMethodPage(network: VaultsNetwork, daily: DailyIndexEntry[
 <h2 id="readings">What is read</h2>
 ${methodNote()}
 <h2 id="collateral">Collateral and cover</h2>
-<p>${esc(NO_COLLATERAL)} Under XLS-66 the borrower posts nothing on the ledger; underwriting and any off-ledger security are outside what ReserveWatch can read. First-loss cover is capital the broker deposits (CoverAvailable). On a default, cover up to the minimum (DebtTotal × CoverRateMinimum) × CoverRateLiquidation is used before depositors absorb the rest. A longer, sourced explainer: <a href="/learn/xrpl-lending-loans-collateral">XRPL lending loans have no on-ledger collateral</a>.</p>
+<p>${esc(NO_COLLATERAL)} Under XLS-66 the borrower posts nothing on the ledger; underwriting and any off-ledger security are outside what ReserveWatch can read. First-loss cover is capital the broker deposits (CoverAvailable). On a default, cover up to the minimum (DebtTotal × CoverRateMinimum) × CoverRateLiquidation is used before depositors absorb the rest. A longer, sourced explainer: <a href="/learn/xrpl-lending-loans-collateral">XRPL lending loans have no on-ledger collateral</a>. Terms: <a href="/learn/xrpl-lending-vault-glossary">lending vault glossary</a>.</p>
 <h2 id="status">Loan status words</h2>
 <ul>${(Object.keys(STATUS_TITLE) as LoanStatus[]).map(k => `<li>${statusChip(k)} ${esc(STATUS_TITLE[k])}</li>`).join('')}</ul>
 <p>Status words are computed from the Loan entry's flags, NextPaymentDueDate and GracePeriod at the reading time. An absent GracePeriod is 0.</p>

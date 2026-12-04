@@ -1,6 +1,7 @@
 // Ethereum commodity token pages and JSON. Facts only: on-chain supply compared with the issuer's
 // attested token count, and the issuer controls the contract exposes. No grade, score, or seal.
 
+import { embedFoldHtml } from './embed.js';
 import { attestationBlock, cardEvidenceHtml, citeSummary } from './evidence.js';
 import { presentAttestation, PUBLIC_RECORD_DISCLAIMER, NEXT_REPORT_RULE, COVERAGE_RULE } from './content/attestations.js';
 import { endSentence } from './content/attestation-fields.js';
@@ -126,6 +127,7 @@ ${attestationBlock(token.id)}
 ${controlRows(token, row)}
 </div>
 <h2>Short answers</h2>${faqs.map(item => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join('')}
+${embedFoldHtml(token.id)}
 <details class="fold"><summary>Notes and sources</summary><div class="fold-body"><ul>${token.notes.map(n => `<li>${esc(n)}</li>`).join('')}<li>Address source: <a href="${esc(token.sourceUrl)}" target="_blank" rel="noopener">${esc(token.sourceUrl)}</a>. ${esc(token.sourceQuote)}</li><li>Bar or allocation lookup: <a href="${esc(token.barLookupUrl)}" target="_blank" rel="noopener">${esc(token.barLookupUrl)}</a></li><li>Read through public Ethereum JSON-RPC${row.rpcHost ? ` (${esc(row.rpcHost)} this run)` : ''}. Endpoints tried in order: ${esc(ethereumEndpoints().map(u => new URL(u).host).join(', '))}.</li><li>Issuer site: <a href="${esc(token.website)}" target="_blank" rel="noopener">${esc(token.website)}</a></li></ul></div></details>
 <p class="muted">JSON: <a href="/api/tokens/${esc(token.id)}">/api/tokens/${esc(token.id)}</a> · <a href="${ETHEREUM_LEDGER_PATH}">Ethereum commodity tokens</a>${siblings ? ` · Also on Ethereum: ${siblings}` : ''} · Other ledger: ${twin} · <a href="/attestations">Attestations</a> · <a href="/disclaimer">Not investment advice and not an audit.</a></p>
 <p class="meter-cap">${esc(PUBLIC_RECORD_DISCLAIMER)}</p>
