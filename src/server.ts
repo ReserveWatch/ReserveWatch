@@ -60,7 +60,7 @@ import { COMPARE_PATH, COMPARE_H1, comparePageModel, compareTableHtml, compareAr
 import { LEARN_ATTESTATION_PATH, LEARN_ATTESTATION_SLUG, registryTableHtml, learnAttestationBody, learnAttestationJsonLd } from './content/learn-attestation.js';
 import { tokenProductFaqs, attestationsFaqs, faqBlockHtml, compareFaqs, learnAttestationFaqs } from './content/token-faqs.js';
 import { listReports, loadReport, reportPageModel, reportsIndexHtml, reportCsv, reportJsonPayload, REPORTS_PATH, REPORTS_INDEX_TITLE, REPORTS_INDEX_DESCRIPTION } from './content/reports.js';
-import { alternatePaths, alternatePathsFor, isLocale, isLocaleInnerPath, isTranslatedPath, localizedHref, localizedPath, stripLocale, type Locale, type TranslatedPath } from './i18n/locales.js';
+import { alternatePaths, alternatePathsFor, hasLocaleRoute, isLocale, localizedHref, localizedPath, stripLocale, type Locale, type TranslatedPath } from './i18n/locales.js';
 import { msg } from './i18n/messages.js';
 import { languageSwitcher, legalEnglishNote, localeSectionNav, attestationsLocaleIntro, compareLocaleIntro, learnLocaleProse, disclaimersHtml, translatedStateAnswer, volumeDepthPhrases } from './i18n/pages.js';
 import { fill, formatCount, formatPct, formatReadingEt, formatUsd, formatWhen, legacyStatusWord, metalOunce, ui } from './i18n/ui.js';
@@ -530,7 +530,7 @@ const page = (o: PageOpts) => {
     paidNav(),
   ].join('');
   const primaryNav = `<button type="button" class="menu-btn" aria-expanded="false" aria-controls="site-nav">${esc(labels.menu)}</button><nav id="site-nav" class="primary" aria-label="${esc(labels.navPrimary)}">${primaryLinks}<details class="more"${MORE_SECTIONS.has(section) ? ' open' : ''}><summary>${esc(labels.more)}</summary><div class="more-panel">${moreLinks}</div></details></nav>`;
-  const footerNav = `<nav><a href="${here('/about')}">${esc(labels.about)}</a><a href="/independent">${esc(labels.independence)}</a><a href="${here('/commodities')}">${esc(labels.commodities)}</a><a href="${here('/methodology')}">${esc(labels.methodology)}</a><a href="${here('/snapshots')}">${esc(labels.weeklySnapshots)}</a><a href="${here('/news')}">${esc(labels.news)}</a><a href="${att}">${esc(copy.navAttestations)}</a><a href="${localizedHref(locale, '/compare/paxg-vs-xaut')}">${esc(copy.navCompare)}</a><a href="${here('/reports')}">${esc(labels.reports)}</a>${vaultLink}<a href="/state">${esc(labels.state)}</a><a href="${here('/briefs')}">${esc(labels.briefs)}</a><a href="${here('/learn')}">${esc(labels.learn)}</a><a href="${here('/faq')}">${esc(labels.faq)}</a><a href="${here('/alerts')}">${esc(labels.alerts)}</a><a href="/disclaimer">${esc(labels.disclaimer)}</a><a href="/license">${esc(labels.dataLicense)}</a><a href="/terms">${esc(labels.terms)}</a><a href="/privacy">${esc(labels.privacy)}</a><a href="/contact">${esc(labels.contact)}</a><a href="${here('/developers')}">${esc(labels.apiMcp)}</a><a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">${esc(labels.onGlama)}</a>${paidNav()}</nav>`;
+  const footerNav = `<nav><a href="${here('/about')}">${esc(labels.about)}</a><a href="/independent">${esc(labels.independence)}</a><a href="${here('/commodities')}">${esc(labels.commodities)}</a><a href="${here('/methodology')}">${esc(labels.methodology)}</a><a href="${here('/snapshots')}">${esc(labels.weeklySnapshots)}</a><a href="${here('/news')}">${esc(labels.news)}</a><a href="${att}">${esc(copy.navAttestations)}</a><a href="${localizedHref(locale, '/compare/paxg-vs-xaut')}">${esc(copy.navCompare)}</a><a href="${here('/reports')}">${esc(labels.reports)}</a>${vaultLink}<a href="${here('/state')}">${esc(labels.state)}</a><a href="${here('/briefs')}">${esc(labels.briefs)}</a><a href="${here('/learn')}">${esc(labels.learn)}</a><a href="${here('/faq')}">${esc(labels.faq)}</a><a href="${here('/alerts')}">${esc(labels.alerts)}</a><a href="/disclaimer">${esc(labels.disclaimer)}</a><a href="/license">${esc(labels.dataLicense)}</a><a href="/terms">${esc(labels.terms)}</a><a href="/privacy">${esc(labels.privacy)}</a><a href="/contact">${esc(labels.contact)}</a><a href="${here('/developers')}">${esc(labels.apiMcp)}</a><a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">${esc(labels.onGlama)}</a>${paidNav()}</nav>`;
   const bare = barePathOf(o.path);
   const isHome = bare === '/';
   const fromLd = crumbsFromLd(o.jsonLd);
@@ -1092,7 +1092,7 @@ function ledgerLabel(href: string): string {
 function newsCard(item: NewsItem, level: 'h2' | 'h3', locale: Locale = 'en'): string {
   const tags = item.tags.map(tag => `<a class="tag" href="${esc(localizedHref(locale, `/news/tag/${tag}`))}">#${esc(tag)}</a>`).join(' · ');
   const seeWord = locale === 'en' ? 'See' : ui(locale).newsSee;
-  const seeHref = (href: string) => (isLocaleInnerPath(href) || isTranslatedPath(href) ? localizedHref(locale, href) : href);
+  const seeHref = (href: string) => (hasLocaleRoute(href) ? localizedHref(locale, href) : href);
   const see = item.ledgerLinks.length ? ` · ${seeWord}: ${item.ledgerLinks.map(href => `<a href="${esc(seeHref(href))}">${esc(ledgerLabel(href))}</a>`).join(', ')}` : '';
   const corrected = item.correction ? `<p>Corrected ${esc(newsLongDay(item.correction.date))}: ${esc(item.correction.text)}</p>` : '';
   const text = newsText(item, locale);
@@ -3279,9 +3279,7 @@ function rewriteHrefs(html: string, locale: Locale): string {
   return html.replace(/href="(\/[^"#?]*)([^"]*)"/g, (full, path: string, rest: string) => {
     // CSV, JSON, and other files stay on the unprefixed English URL. The bytes are the same report.
     if (/\.[a-z0-9]{2,5}$/i.test(path)) return full;
-    if (path === '/' || isTranslatedPath(path) || isLocaleInnerPath(path) || path.startsWith('/news/ledger/') || path.startsWith('/news/tag/')) {
-      return `href="${localizedHref(locale, path)}${rest}"`;
-    }
+    if (hasLocaleRoute(path)) return `href="${localizedHref(locale, path)}${rest}"`;
     return full;
   });
 }
@@ -3699,7 +3697,10 @@ app.get('/api/tokens/:id', (q, r) => {
   const knownChain = chainTokenById(String(q.params.id));
   if (knownChain) return void r.json(publicChain(placeholderChainReading(knownChain)));
   const t = snap?.tokens.find(x => x.id === q.params.id);
-  t ? r.json(publicToken(t)) : r.status(404).json({ error: 'not found' });
+  if (t) return void r.json(publicToken(t));
+  // A known token with no snapshot yet is warming up, same as the HTML page. It is not a missing route.
+  if (!snap && TOKENS.some(token => token.id === q.params.id)) return void r.status(503).set('Retry-After', '60').json({ error: lastError ?? 'warming up' });
+  r.status(404).json({ error: 'not found' });
 });
 app.post('/internal/beacon', express.text({ type: () => true, limit: '512b' }), (q, r) => {
   r.set('X-Robots-Tag', 'noindex');

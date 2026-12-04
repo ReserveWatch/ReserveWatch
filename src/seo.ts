@@ -11,7 +11,7 @@ import { loadNews, newsDays, type NewsFile } from './content/news.js';
 import { SNAPSHOTS } from './content/snapshots.js';
 import { CLASS_PAGES } from './content/commodities.js';
 import { LEARN_GUIDES, LEARN_REVIEWED_ISO } from './content/learn.js';
-import { TRANSLATED_PATHS, alternatePaths, alternatePathsFor, isLocaleInnerPath, isTranslatedPath, localizedHref, localizedPath, parseLocalePath, stripLocale, LOCALE_META, type Locale } from './i18n/locales.js';
+import { TRANSLATED_PATHS, alternatePaths, alternatePathsFor, hasLocaleRoute, isTranslatedPath, localizedHref, localizedPath, parseLocalePath, stripLocale, LOCALE_META, type Locale } from './i18n/locales.js';
 import { BRIEFS } from './content/briefs.js';
 
 export const SITE_URL = (process.env.SITE_URL || 'https://thereservewatch.com').replace(/\/+$/, '');
@@ -301,10 +301,7 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs('/reports/2026-11'), lastmod: '2026-11-30', changefreq: 'monthly', priority: '0.6' },
     { loc: abs('/methodology'), lastmod: '2026-12-04', changefreq: 'monthly', priority: '0.6' },
     { loc: abs('/about'), lastmod: '2026-12-04', changefreq: 'monthly', priority: '0.5' },
-    { loc: abs('/embed'), lastmod: '2026-12-04', changefreq: 'monthly', priority: '0.4' },
-    ...TOKENS.map(t => ({ loc: abs(`/embed/${t.id}`), lastmod: '2026-12-04', changefreq: 'hourly', priority: '0.3' })),
-    ...CHAIN_TOKENS.map(t => ({ loc: abs(`/embed/${t.id}`), lastmod: '2026-12-04', changefreq: 'hourly', priority: '0.3' })),
-    ...ETH_TOKENS.map(t => ({ loc: abs(`/embed/${t.id}`), lastmod: '2026-12-04', changefreq: 'hourly', priority: '0.3' })),
+    // /embed and /embed/{id} stay live for iframes. They are not listed here.
     { loc: abs('/independent'), lastmod: '2026-11-06', changefreq: 'monthly', priority: '0.5' },
     { loc: abs('/alerts'), lastmod: liveDate, changefreq: 'daily', priority: '0.5' },
     { loc: abs('/snapshots'), lastmod: SNAPSHOTS[0]?.week ?? legalDate, changefreq: 'weekly', priority: '0.6' },
@@ -345,7 +342,7 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
   }
   for (const row of [...urls]) {
     const path = row.loc.startsWith(SITE_URL) ? row.loc.slice(SITE_URL.length) || '/' : row.loc;
-    if (!isLocaleInnerPath(path)) continue;
+    if (!hasLocaleRoute(path)) continue;
     for (const loc of ['es', 'ja', 'ko'] as const) {
       const href = abs(localizedHref(loc, path));
       if (!byPath.has(href)) {
@@ -365,7 +362,7 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
   }
   for (const row of added) {
     const path = row.loc.startsWith(SITE_URL) ? row.loc.slice(SITE_URL.length) || '/' : row.loc;
-    if (path === '/llms.txt' || path === '/llms-full.txt' || !isLocaleInnerPath(path)) continue;
+    if (path === '/llms.txt' || path === '/llms-full.txt' || !hasLocaleRoute(path)) continue;
     for (const loc of ['es', 'ja', 'ko'] as const) {
       const href = abs(localizedHref(loc, path));
       if (byPath.has(href)) continue;
@@ -378,9 +375,8 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
   const xhtmlFor = (loc: string): string => {
     const path = pathOf(loc);
     const bare = stripLocale(path).path;
-    const translatedTop = bare === '/' || isTranslatedPath(bare);
-    if (!translatedTop && !isLocaleInnerPath(bare)) return '';
-    const links = translatedTop && (bare === '/' || isTranslatedPath(bare))
+    if (!hasLocaleRoute(bare)) return '';
+    const links = bare === '/' || isTranslatedPath(bare)
       ? alternatePaths(bare === '/' ? '/' : bare)
       : alternatePathsFor(bare);
     return links.map(a => `<xhtml:link rel="alternate" hreflang="${escAttr(a.lang)}" href="${escAttr(abs(a.path))}"/>`).join('');

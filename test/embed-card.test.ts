@@ -4,7 +4,11 @@ import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import { DGLD_CUSTODIAN_LIST, presentAttestation } from '../src/content/attestations.ts';
 import { LEARN_GUIDES } from '../src/content/learn.ts';
+import { TOKENS } from '../src/config/tokens.ts';
+import { ETH_TOKENS } from '../src/ledgers/ethereum.ts';
+import { CHAIN_TOKENS } from '../src/ledgers/registry.ts';
 import { embedDescription, embedDocument, embedTitle, type EmbedReading } from '../src/embed.ts';
+import { sitemapXml } from '../src/seo.ts';
 import { app } from '../src/server.ts';
 
 const BANNED = /\b(verified|safe|unsafe|grade|score|seal)\b/i;
@@ -20,6 +24,9 @@ test('the embed card is a supply figure and a credit link', () => {
   assert.ok(title.length <= 60, title);
   assert.ok(embedDescription(reading.name, reading.ledger).length <= 155);
   assert.match(html, /Data from ReserveWatch/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/thereservewatch\.com\/token\/stellar-xaum">/);
+  assert.equal(html.includes('rel="canonical" href="https://thereservewatch.com/embed/'), false);
+  assert.equal(/noindex/i.test(html), false);
   assert.match(html, /href="https:\/\/thereservewatch\.com\/token\/stellar-xaum"/);
   assert.match(html, /On-chain supply: 12\.5 XAUm/);
   assert.equal(BANNED.test(html), false, html.match(BANNED)?.[0]);
@@ -73,7 +80,13 @@ test('embed and learn routes render', async () => {
   const port = (server.address() as AddressInfo).port;
   const get = async (path: string) => {
     const res = await fetch(`http://127.0.0.1:${port}${path}`);
-    return { status: res.status, html: await res.text() };
+    return {
+      status: res.status,
+      html: await res.text(),
+      frame: res.headers.get('x-frame-options'),
+      csp: res.headers.get('content-security-policy') ?? '',
+      robots: res.headers.get('x-robots-tag'),
+    };
   };
   try {
     const how = await get('/embed');
@@ -83,12 +96,26 @@ test('embed and learn routes render', async () => {
     assert.match(how.html, /HowTo/);
     assert.match(how.html, /iframe/);
     assert.match(how.html, /\/internal\/beacon/);
+    const ids = [...TOKENS, ...CHAIN_TOKENS, ...ETH_TOKENS].map(token => token.id);
+    assert.equal(ids.length, 26);
+    for (const id of ids) {
+      const card = await get(`/embed/${id}`);
+      assert.equal(card.status, 200, id);
+      assert.match(card.html, new RegExp(`<link rel="canonical" href="https://thereservewatch\\.com/token/${id}">`), id);
+      assert.equal(card.html.includes(`rel="canonical" href="https://thereservewatch.com/embed/${id}"`), false, id);
+      assert.equal(/noindex/i.test(card.html), false, id);
+      assert.equal(card.robots, null, id);
+      assert.equal(card.frame, null, id);
+      assert.equal(/frame-ancestors/i.test(card.csp), false, id);
+      assert.equal(card.html.includes('/internal/beacon'), false, id);
+      assert.equal(BANNED.test(card.html), false, id);
+    }
     const card = await get('/embed/stellar-vnxau');
-    assert.equal(card.status, 200);
     assert.match(card.html, /Data from ReserveWatch/);
     assert.match(card.html, /\/token\/stellar-vnxau/);
-    assert.equal(card.html.includes('/internal/beacon'), false);
-    assert.equal(BANNED.test(card.html), false);
+    const map = await (await fetch(`http://127.0.0.1:${port}/sitemap.xml`)).text();
+    assert.equal(/\/embed(?:\/|<)/.test(map), false);
+    assert.equal(/\/embed(?:\/|$)/.test(sitemapXml('2026-12-04', '2026-12-04')), false);
     const dgld = await get('/token/solana-dgld');
     assert.match(dgld.html, /Custodian document/);
     assert.match(dgld.html, /47cb95a9653c740e4c32826f05c77233ac5ca26149b190289f7470cbedb31b16/);
