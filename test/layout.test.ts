@@ -26,16 +26,28 @@ test('token detail does not split market, controls, and identity into three equa
   assert.match(css, /\.panels>\.panel:first-child\{grid-column:1 \/ -1\}/);
 });
 
-test('the header logo stays compact, and a closed phone header is well under a third of the first screen', () => {
-  assert.match(css, /header \.brand img\{height:44px;width:auto;max-width:100%;display:block\}/);
+test('the header logo is 96px on a wide screen and fills a phone so the tagline stays readable', () => {
+  assert.match(css, /header \.wrap\{display:flex;align-items:center;justify-content:space-between;gap:8px 18px;padding-top:8px;padding-bottom:8px;flex-wrap:wrap\}/);
+  assert.match(css, /header \.brand\{flex:0 0 auto;max-width:100%;line-height:0\}/);
+  assert.equal(css.includes('max-width:min(220px,42vw)'), false);
+  assert.match(css, /header \.brand img\{height:96px;width:auto;max-width:100%;display:block\}/);
+  assert.match(css, /width="441" height="96"/);
   assert.match(css, /header \.menu-btn\{display:none\}/);
   assert.match(css, /header nav\.primary\{display:flex;/);
-  assert.match(css, /@media\(max-width:720px\)\{[\s\S]*header \.brand img\{height:36px;width:auto;max-width:100%\}/);
+  assert.match(css, /@media\(max-width:720px\)\{[\s\S]*header \.brand\{flex:1 0 auto;width:100%;max-width:min\(100%,441px\);min-width:0\}/);
+  assert.match(css, /@media\(max-width:720px\)\{[\s\S]*header \.brand img\{height:auto;width:100%;max-width:441px\}/);
+  assert.match(css, /header \.menu-btn\{display:inline-flex;align-items:center;margin-left:auto;min-height:40px;flex:0 0 auto\}/);
+  assert.match(css, /\.news-signup button,\.menu-btn\{font:inherit;font-weight:700;[^}]*padding:8px 14px/);
   assert.match(css, /header nav\.primary\{display:none;[\s\S]*header nav\.primary\.is-open\{display:flex\}/);
-  // Closed row is the 40px menu control plus 8px of padding above and below.
-  const phoneHeader = 8 + 40 + 8;
-  const thirdOfShortPhone = Math.round(667 / 3);
-  assert.ok(phoneHeader * 2 < thirdOfShortPhone, `header ${phoneHeader}px vs a third of 667px (${thirdOfShortPhone})`);
+  // The phone override does not shrink the menu label or the opened nav to make room for the logo.
+  const phone = css.slice(css.indexOf('@media(max-width:720px)'));
+  assert.equal(/\.menu-btn\{[^}]*font-size:/.test(phone), false);
+  assert.equal(/nav\.primary(?:>a)?\{[^}]*font-size:/.test(phone), false);
+  // Phone gutters are 16px. The artwork is 441×96, so a full-width logo is tall enough to read.
+  const phoneLogoHeight = (viewport: number) => Math.min(viewport - 32, 441) * (96 / 441);
+  assert.ok(phoneLogoHeight(390) >= 64, `390px logo ${phoneLogoHeight(390)}`);
+  assert.ok(phoneLogoHeight(375) >= 64, `375px logo ${phoneLogoHeight(375)}`);
+  assert.ok(phoneLogoHeight(320) >= 60, `320px logo ${phoneLogoHeight(320)}`);
 });
 
 test('a phone width stays a single column inside the side padding', () => {

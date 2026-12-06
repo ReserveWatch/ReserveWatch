@@ -237,10 +237,10 @@ body{font-family:var(--sans);font-size:17px;line-height:1.5;margin:0;background:
 .skip:focus{top:12px}
 header{background:#fff;border-bottom:1px solid var(--rw-border)}
 header .wrap,main,footer .wrap{max-width:2200px;margin:auto;padding-left:40px;padding-right:40px}
-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px 18px;padding-top:8px;padding-bottom:8px;flex-wrap:nowrap}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px 18px;padding-top:8px;padding-bottom:8px;flex-wrap:wrap}
 header a{color:var(--rw-navy);text-decoration:none}
-header .brand{flex:0 1 auto;max-width:min(220px,42vw);line-height:0}
-header .brand img{height:44px;width:auto;max-width:100%;display:block}
+header .brand{flex:0 0 auto;max-width:100%;line-height:0}
+header .brand img{height:96px;width:auto;max-width:100%;display:block}
 header .menu-btn{display:none}
 header nav.primary{display:flex;flex:1 1 auto;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 14px;min-width:0}
 header nav.primary>a,header .more>summary{font-size:.92rem;font-weight:650;color:var(--rw-navy)}
@@ -403,9 +403,9 @@ footer nav.langs{display:block}
 @media(max-width:720px){
 header .wrap,main,footer .wrap{padding-left:16px;padding-right:16px}
 header .wrap{flex-wrap:wrap;align-items:center;gap:8px;padding-top:8px;padding-bottom:8px}
-header .brand{width:auto;max-width:calc(100% - 5.5rem)}
-header .brand img{height:36px;width:auto;max-width:100%}
-header .menu-btn{display:inline-flex;align-items:center;margin-left:auto;min-height:40px}
+header .brand{flex:1 0 auto;width:100%;max-width:min(100%,441px);min-width:0}
+header .brand img{height:auto;width:100%;max-width:441px}
+header .menu-btn{display:inline-flex;align-items:center;margin-left:auto;min-height:40px;flex:0 0 auto}
 header nav.primary{display:none;flex:1 1 100%;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:10px;width:100%;padding:4px 0 8px}
 header nav.primary.is-open{display:flex}
 header .more{width:100%}
