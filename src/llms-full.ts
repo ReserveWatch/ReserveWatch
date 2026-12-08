@@ -12,7 +12,7 @@ import { CORRECTIONS_PATH, correctionsNewestFirst } from './content/corrections.
 import { ETH_TOKENS, type EthReading } from './ledgers/ethereum.js';
 import { ethereumLlmsLines } from './ethereum-pages.js';
 import { commodityEscrowRows, lockingText, rlusdEscrowRow } from './escrow.js';
-import { CHAIN_TOKENS } from './ledgers/registry.js';
+import { CHAIN_TOKENS, nameWithCode } from './ledgers/registry.js';
 import { placeholderChainReading, presentFromChain } from './ledgers/present.js';
 import { claimableFor, solanaActivity, solanaLedgerActivity, stellarActivity, stellarLedgerActivity } from './ledgers/market-cache.js';
 import { SOLANA_VOLUME_METHOD, STELLAR_VOLUME_METHOD, type LedgerMarketActivity } from './ledgers/markets.js';
@@ -157,7 +157,7 @@ function chainTokensText(readings: ChainReading[]): string {
     const kind = def.kind === 'mint' ? 'Mint' : def.kind === 'sep41' ? 'Contract' : 'Asset code';
     const stellarZero = def.ledger === 'stellar' && live.supply === 0;
     return tokenBlock([
-      `### ${def.name}`,
+      `### ${nameWithCode(def.name, def.displayCode)}`,
       `Id: ${def.id}`,
       `Ledger: ${def.ledger === 'solana' ? 'Solana' : 'Stellar'}`,
       `${kind}: ${def.address}`,
@@ -225,7 +225,7 @@ function claimableSection(): string {
       : reading.authClawbackEnabled === false
         ? ' Issuer flag auth_clawback_enabled was not enabled in this reading.'
         : '';
-    return `- ${token.name} (${token.id}): ${shown}. ${reading.note}${claw}`;
+    return `- ${nameWithCode(token.name, token.displayCode)} (${token.id}): ${shown}. ${reading.note}${claw}`;
   });
   return `## Claimable balances (Stellar)
 
@@ -236,9 +236,11 @@ ${lines.join('\n')}`;
 
 function attestationSection(asOf: string): string {
   const lines = presentAttestations(asOf).map(entry => {
+    const chain = CHAIN_TOKENS.find(token => token.id === entry.tokenId);
+    const eth = ETH_TOKENS.find(token => token.id === entry.tokenId);
     const name = TOKENS.find(token => token.id === entry.tokenId)?.name
-      ?? CHAIN_TOKENS.find(token => token.id === entry.tokenId)?.name
-      ?? ETH_TOKENS.find(token => token.id === entry.tokenId)?.name
+      ?? (chain ? nameWithCode(chain.name, chain.displayCode) : undefined)
+      ?? (eth ? nameWithCode(eth.name, eth.displayCode) : undefined)
       ?? entry.tokenId;
     if (!entry.reserveDate) {
       return `- ${name} (${entry.tokenId}, ${entry.network}): ${entry.label}.${entry.cadenceStatement ? ` Issuer cadence: ${entry.cadenceStatement}` : ''} Report covers today's supply: Not measured.`;
@@ -294,7 +296,7 @@ function commoditySection(): string {
       ? `Tracked on the XRP Ledger: ${defs.map(token => token.name).join(', ')}.`
       : 'No public XRPL issuer is tracked for this class yet.';
     const other = chain.length
-      ? `Other ledgers, listed separately: ${chain.map(token => `${token.name} on ${token.ledger === 'solana' ? 'Solana' : 'Stellar'}`).join('; ')}.`
+      ? `Other ledgers, listed separately: ${chain.map(token => `${nameWithCode(token.name, token.displayCode)} on ${token.ledger === 'solana' ? 'Solana' : 'Stellar'}`).join('; ')}.`
       : page.slug === 'silver'
         ? 'No Solana or Stellar silver commodity token is tracked.'
         : '';

@@ -3,7 +3,7 @@
 import { attribution } from './vaults/licence.js';
 import { TOKENS } from './config/tokens.js';
 import { SOLANA_VOLUME_METHOD } from './ledgers/markets.js';
-import { CHAIN_TOKENS } from './ledgers/registry.js';
+import { CHAIN_TOKENS, nameWithCode } from './ledgers/registry.js';
 import { ETH_TOKENS } from './ledgers/ethereum.js';
 import { ATTESTATION_CHECKED, NEXT_REPORT_RULE, presentAttestation } from './content/attestations.js';
 import { CORRECTIONS, CORRECTIONS_PATH } from './content/corrections.js';
@@ -231,8 +231,8 @@ ${liveFacts ? liveFacts + '\n\n' : ''}Cite a reading as: ReserveWatch, YYYY-MM-D
 - [Home](${abs('/')}): live comparison of issuer controls, liquidity, and public verification on the XRP Ledger.
 - Ledgers: XRPL is the default (${abs('/')}). Solana: ${abs('/ledger/solana')}. Stellar: ${abs('/ledger/stellar')}. Ethereum: ${abs('/ledger/ethereum')}. All four, listed separately: ${abs('/ledger/all')}. Supplies are never added across ledgers. A reading is not a vault check.
 - Solana JSON: ${abs('/api/tokens?ledger=solana')}. Stellar JSON: ${abs('/api/tokens?ledger=stellar')}. Ethereum JSON: ${abs('/api/tokens?ledger=ethereum')}. All four, still separate: ${abs('/api/tokens?ledger=all')}. Per-token JSON uses the page id, for example ${abs('/api/tokens/solana-paxg')}. Those API responses ask search engines not to index them. They are free to cite.
-- Solana gold commodity tokens: ${CHAIN_TOKENS.filter(t => t.ledger === 'solana').map(t => `${t.name} (${abs('/token/' + t.id)})`).join('; ')}.
-- Stellar gold commodity tokens: ${CHAIN_TOKENS.filter(t => t.ledger === 'stellar').map(t => `${t.name} (${abs('/token/' + t.id)})`).join('; ')}.
+- Solana gold commodity tokens: ${CHAIN_TOKENS.filter(t => t.ledger === 'solana').map(t => `${nameWithCode(t.name, t.displayCode)} (${abs('/token/' + t.id)})`).join('; ')}.
+- Stellar gold commodity tokens: ${CHAIN_TOKENS.filter(t => t.ledger === 'stellar').map(t => `${nameWithCode(t.name, t.displayCode)} (${abs('/token/' + t.id)})`).join('; ')}.
 - Ethereum gold commodity tokens (${abs('/ledger/ethereum')}): ${ETH_TOKENS.map(t => `${t.name}, contract ${t.address} (${abs('/token/' + t.id)})`).join('; ')}. Each page shows on-chain supply compared with the issuer's attested token count, the issuer's latest report dates, live PoR feed yes or no, the issuer's bar lookup, and the issuer controls readable from the contract. Ethereum JSON: ${abs('/api/tokens?ledger=ethereum')}. Ethereum supply is not added to any other network.
 - No silver or other non-gold commodity token is tracked on Solana or Stellar. ${abs('/silver')} says so. ${abs('/gold')} links the gold tokens on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together.
 - Badges: ${abs('/badge/{id}.svg')} for every tracked id, including Solana and Stellar. The image is a supply line, not a rating and not a vault check.
