@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import { TOKENS } from '../src/config/tokens.ts';
 import {
-  ageDays, allAttestations, ATTESTATION_DISCLAIMER, freshnessLabel, freshnessStatus, nextReportExpectedBy, presentAttestation, PUBLIC_RECORD_DISCLAIMER, REPORT_GRACE_DAYS,
+  ageDays, allAttestations, ATTESTATION_CHECKED, ATTESTATION_DISCLAIMER, freshnessLabel, freshnessStatus, nextReportExpectedBy, presentAttestation, PUBLIC_RECORD_DISCLAIMER, REPORT_GRACE_DAYS,
 } from '../src/content/attestations.ts';
 import { ETH_TOKENS } from '../src/ledgers/ethereum.ts';
 import { CHAIN_TOKENS } from '../src/ledgers/registry.ts';
@@ -53,7 +53,7 @@ test('the registry covers every tracked token, keeps report fields separate, and
     assert.ok(row.independentFirm, id);
     assert.match(row.sourcePdfUrl ?? '', /^https:\/\/.+/);
     assert.match(row.sourcePdfSha256 ?? '', /^[0-9a-f]{64}$/);
-    assert.equal(row.registryCheckedDate, '2026-12-01');
+    assert.equal(row.registryCheckedDate, ATTESTATION_CHECKED);
     assert.equal(row.checkedDate, row.registryCheckedDate);
     assert.equal(row.reportDate, row.reserveDate);
     assert.equal(row.accountingFirm, row.independentFirm);

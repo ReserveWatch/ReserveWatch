@@ -4,7 +4,15 @@
 // issuer page that this checker has not seen before. A person reads any flagged PDF before the
 // registry changes.
 //
-// Usage: npx tsx scripts/check-issuer-reports.ts [--out DIR]
+// It also (4) lists reports whose "next report expected by" date is within 21 days or has passed, and
+// (5) flags a registry checked date older than 7 days. Pages that block a script (a bot check, HTTP 403)
+// are reported UNREACHABLE and need a person with a browser; this script never works around a block.
+//
+// Usage: npx tsx scripts/check-issuer-reports.ts [--out DIR] [--stamp]
+// --stamp rewrites ATTESTATION_CHECKED in src/content/attestations.ts to today (UTC) ONLY when every
+// registry report that can be fetched is unchanged and none of them is flagged or unreachable. It edits
+// that one constant and nothing else; a person commits it. Rows with a registryNote (read without a
+// download) keep their own date and never block or receive a stamp.
 // Writes DIR/YYYY-MM-DD.json, DIR/latest.json, DIR/latest.md and DIR/state.json (seen PDF links).
 // Exit code 0 when the run completed (even with findings), 1 only on a crash.
 
@@ -12,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ISSUER_REPORTS, ATTESTATION_CHECKED, type IssuerReport } from '../src/content/attestations.ts';
+import { ISSUER_REPORTS, ATTESTATION_CHECKED, nextReportExpectedBy, ageDays, type IssuerReport } from '../src/content/attestations.ts';
 
 const UA = 'ReserveWatch-issuer-report-checker/1.0 (+https://thereservewatch.com/attestations)';
 const outArg = process.argv.indexOf('--out');
@@ -22,7 +30,7 @@ const MONTHS: Record<string, string> = {
   jan: '01', feb: '02', mar: '03', apr: '04', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
 };
 
-type Level = 'NEW_REPORT' | 'PDF_CHANGED' | 'NEW_PDF_LINK' | 'UNREACHABLE' | 'OK' | 'INFO';
+type Level = 'NEW_REPORT' | 'PDF_CHANGED' | 'NEW_PDF_LINK' | 'SHA_MISSING' | 'STALE_REGISTRY' | 'UNREACHABLE' | 'OK' | 'INFO';
 interface Finding { issuer: string; level: Level; message: string; url?: string; newestSeen?: string | null }
 interface State { seen: Record<string, string[]> }
 
@@ -99,9 +107,9 @@ async function tether(): Promise<{ finding: Finding; links: string[] }> {
 }
 
 /** Matrixdock: the docs page is markdown with "Bureau Veritas Audit Jul 2026.pdf" links. */
-async function matrixdock(): Promise<{ finding: Finding; links: string[] }> {
-  const r = reportFor('Matrixdock');
-  const md = await get('https://docs.matrixdock.com/english/gold-token-xaum/physical-gold-vault-audit.md');
+async function matrixdock(issuer = 'Matrixdock', mdUrl = 'https://docs.matrixdock.com/english/gold-token-xaum/physical-gold-vault-audit.md'): Promise<{ finding: Finding; links: string[] }> {
+  const r = reportFor(issuer);
+  const md = await get(mdUrl);
   const rows = [...md.text.matchAll(/\(<\.\.\/assets\/([^>]*Audit ([A-Za-z]{3}) (\d{4})\.pdf)>\)/g)]
     .map(m => ({ url: 'https://docs.matrixdock.com/english/assets/' + encodeURIComponent(m[1]).replace(/%2F/g, '/'), month: `${m[3]}-${MONTHS[m[2].toLowerCase()] ?? '00'}` }));
   const newest = rows.map(x => x.month).sort().at(-1) ?? null;
@@ -139,6 +147,19 @@ async function dgld(): Promise<{ finding: Finding; links: string[] }> {
   return { finding, links };
 }
 
+/** Kinesis: the audits archive has a table ("April 2026 | View | Bureau Veritas") and exposes no PDF links. kinesis.money answers
+ * scripts with HTTP 403 (a bot check). That is reported as needing a browser; it is not worked around. The archive was read in a
+ * browser on 2026-12-08: newest entry April 2026. The Kinesis rows store the audit page https://kinesis.money/audit-april-2026/ as their source. */
+async function kinesis(): Promise<{ finding: Finding; links: string[] }> {
+  const r = reportFor('Kinesis Money (KAU)');
+  const page = await get(r.reportPageUrl);
+  if (!page.ok) return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: 'UNREACHABLE', message: `HTTP ${page.status || 'no response'}. Needs a person with a browser: open https://kinesis.money/audits/ and compare the newest archive entry with the registry reserve date 2026-04-20.`, url: r.reportPageUrl }, links: [] };
+  const months = [...page.text.matchAll(/\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{4})\b/g)].map(m => `${m[2]}-${MONTHS[m[1].toLowerCase()]}`);
+  const links = [...new Set([...page.text.matchAll(/href="([^"]+\.pdf)"/gi)].map(m => new URL(m[1], r.reportPageUrl).href))];
+  const finding = compareNewest('Kinesis Money (KAU / KAG)', r, months.sort().at(-1) ?? null, r.reportPageUrl, 'month');
+  return { finding, links };
+}
+
 /** XRPL issuers with no dated report on file: list PDF links and report-like words so a new one is noticed. */
 const XRPL_PAGES: { issuer: string; url: string }[] = [
   { issuer: 'Assetiko (gold, XAUa)', url: 'https://gold.assetiko.com' },
@@ -159,10 +180,11 @@ async function xrplPage(issuer: string, url: string): Promise<{ finding: Finding
 
 /** Re-download every registry PDF and compare its SHA-256 with the stored value. */
 async function pdfHashes(): Promise<Finding[]> {
-  return Promise.all(ISSUER_REPORTS.map(async r => {
-    const pdf = await get(r.sourcePdfUrl);
+  return Promise.all(ISSUER_REPORTS.filter(r => r.sourcePdfUrl).map(async r => {
+    const pdf = await get(r.sourcePdfUrl!);
     if (!pdf.ok) return { issuer: r.issuer, level: 'UNREACHABLE' as Level, message: `Registry PDF returned HTTP ${pdf.status || 'no response'}.`, url: r.sourcePdfUrl };
     const hash = sha256(pdf.bytes);
+    if (!r.sourcePdfSha256) return { issuer: r.issuer, level: 'SHA_MISSING' as Level, message: `Registry has no stored SHA-256 and the PDF is now readable. SHA-256 is ${hash}. Read the PDF, then store it.`, url: r.sourcePdfUrl };
     return hash === r.sourcePdfSha256
       ? { issuer: r.issuer, level: 'OK' as Level, message: 'Registry PDF bytes match the stored SHA-256.', url: r.sourcePdfUrl }
       : { issuer: r.issuer, level: 'PDF_CHANGED' as Level, message: `Registry PDF SHA-256 is now ${hash}; stored ${r.sourcePdfSha256}. The file at that URL changed.`, url: r.sourcePdfUrl };
@@ -177,6 +199,7 @@ async function main() {
   const started = new Date();
   const checks = await Promise.all([
     paxos(), tether(), matrixdock(), vnx(), dgld(),
+    matrixdock('Matrixdock (XAGm)', 'https://docs.matrixdock.com/english/silver-token-xagm/physical-silver-vault-audit.md'), kinesis(),
     ...XRPL_PAGES.map(p => xrplPage(p.issuer, p.url)),
   ]);
   const findings: Finding[] = checks.map(c => c.finding);
@@ -190,8 +213,18 @@ async function main() {
     state.seen[key] = [...new Set([...seen, ...c.links])].sort();
   }
   findings.push(...await pdfHashes());
+  // Calendar: reports due soon or past their computed date, and a stale registry date.
+  const day0 = started.toISOString().slice(0, 10);
+  for (const r of ISSUER_REPORTS) {
+    const due = nextReportExpectedBy(r);
+    if (!due) continue;
+    const left = ageDays(day0, due);
+    if (left <= 21) findings.push({ issuer: r.issuer, level: 'INFO', message: left < 0 ? `Calendar: expected by ${due} (${-left} day(s) ago). Check the issuer page.` : `Calendar: expected by ${due} (in ${left} day(s)).` });
+  }
+  const regAge = ageDays(ATTESTATION_CHECKED, day0);
+  if (regAge > 7) findings.push({ issuer: 'Registry', level: 'STALE_REGISTRY', message: `Registry checked date ${ATTESTATION_CHECKED} is ${regAge} days old. If nothing else is flagged, run with --stamp.` });
   const day = started.toISOString().slice(0, 10);
-  const flagged = findings.filter(f => f.level === 'NEW_REPORT' || f.level === 'PDF_CHANGED' || f.level === 'NEW_PDF_LINK');
+  const flagged = findings.filter(f => f.level === 'NEW_REPORT' || f.level === 'PDF_CHANGED' || f.level === 'NEW_PDF_LINK' || f.level === 'SHA_MISSING' || f.level === 'STALE_REGISTRY');
   const unreachable = findings.filter(f => f.level === 'UNREACHABLE');
   const result = {
     checkedAt: started.toISOString(),
@@ -217,6 +250,22 @@ async function main() {
   console.log(result.summary);
   for (const f of [...flagged, ...unreachable]) console.log(`${f.level} ${f.issuer}: ${f.message}${f.url ? ` ${f.url}` : ''}`);
   console.log(`Wrote ${path.join(OUT, 'latest.md')}`);
+  if (process.argv.includes('--stamp')) stampRegistry(findings, day0);
+}
+
+/** Rewrite ATTESTATION_CHECKED only when every fetchable registry report is unchanged. */
+function stampRegistry(findings: Finding[], day: string) {
+  const autoIssuers = new Set(ISSUER_REPORTS.filter(r => !r.registryNote).map(r => r.issuer));
+  const blocking = findings.filter(f => (autoIssuers.has(f.issuer) || ['Paxos', 'Tether Gold (XAUT / XAUt0)', 'Matrixdock', 'VNX Commodities AG', 'Gold Token SA'].includes(f.issuer))
+    && ['NEW_REPORT', 'PDF_CHANGED', 'NEW_PDF_LINK', 'SHA_MISSING', 'UNREACHABLE'].includes(f.level));
+  if (blocking.length) { console.log(`Not stamped: ${blocking.length} registry finding(s) need a person first.`); return; }
+  if (day === ATTESTATION_CHECKED) { console.log(`Already stamped ${day}.`); return; }
+  const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../src/content/attestations.ts');
+  const src = fs.readFileSync(file, 'utf8');
+  const next = src.replace(/export const ATTESTATION_CHECKED = '\d{4}-\d{2}-\d{2}';/, `export const ATTESTATION_CHECKED = '${day}';`);
+  if (next === src) { console.log('Not stamped: ATTESTATION_CHECKED line not found.'); return; }
+  fs.writeFileSync(file, next);
+  console.log(`Stamped ATTESTATION_CHECKED = ${day} in src/content/attestations.ts. Review the diff and commit it.`);
 }
 
 main().catch(e => { console.error(e); process.exit(1); });

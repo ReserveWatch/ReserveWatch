@@ -295,6 +295,7 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs('/state'), lastmod: liveDate, changefreq: 'daily', priority: '0.9' },
     ...CLASS_PAGES.map(c => ({ loc: abs(classPublicPath(c.slug)), lastmod: TOKENS.some(t => c.codes.includes(t.metal)) ? liveDate : legalDate, changefreq: 'weekly', priority: TOKENS.some(t => c.codes.includes(t.metal)) ? '0.8' : '0.5' })),
     { loc: abs('/attestations'), lastmod: ATTESTATION_CHECKED, changefreq: 'daily', priority: '0.7' },
+    { loc: abs('/attestations/calendar'), lastmod: ATTESTATION_CHECKED, changefreq: 'daily', priority: '0.7' },
     { loc: abs(CORRECTIONS_PATH), lastmod: [...CORRECTIONS.map(c => c.date)].sort().at(-1) ?? legalDate, changefreq: 'weekly', priority: '0.5' },
     { loc: abs('/compare/paxg-vs-xaut'), lastmod: '2026-12-01', changefreq: 'weekly', priority: '0.7' },
     { loc: abs('/reports'), lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.6' },
