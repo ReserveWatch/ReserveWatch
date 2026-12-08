@@ -441,15 +441,16 @@ const STELLAR_GOLD: LearnGuide = {
   h1: 'Gold tokens on Stellar, and how to read their supply',
   crumb: 'Stellar gold supply',
   description: 'Which gold tokens ReserveWatch reads on Stellar, and how Horizon and Soroban supply figures are built. Not a vault check. Not advice.',
-  blurb: 'The two Stellar gold tokens on this site, and how each supply figure is read.',
-  datePublished: '2026-12-04', dateModified: '2026-12-04',
-  body: () => `<p class="notice"><b>Short version:</b> ReserveWatch reads two gold tokens on Stellar: Matrixdock Gold (XAUm), a SEP-41 contract, and VNX Gold (VNXAU), a classic asset. Their supplies are separate numbers and are not added to each other or to any other ledger. A classic-asset supply comes from Horizon. A SEP-41 supply is the contract's <code>total_supply</code>. Both are token counts. Neither shows that gold is in a vault. This page is not investment advice.</p>
+  blurb: 'The three Stellar gold tokens on this site, and how each supply figure is read.',
+  datePublished: '2026-12-04', dateModified: '2026-12-08',
+  body: () => `<p class="notice"><b>Short version:</b> ReserveWatch reads three gold tokens on Stellar: Matrixdock Gold (XAUm), a SEP-41 contract, plus VNX Gold (VNXAU) and Assetiko Gold (XAUa), which are classic assets. Their supplies are separate numbers and are not added to each other or to any other ledger. A classic-asset supply comes from Horizon. A SEP-41 supply is the contract's <code>total_supply</code>. Both are token counts. Neither shows that gold is in a vault. This page is not investment advice.</p>
 <p class="muted">Sources read 4 December 2026: <a href="https://developers.stellar.org/docs/data/horizon/api-reference/resources/assets">Stellar Horizon assets</a>, <a href="https://developers.stellar.org/docs/tokens/control-asset-access">Stellar asset-control flags</a>, and <a href="https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md">SEP-41</a>.</p>
 
 <h2>1. Which gold tokens are on this list</h2>
 <ul>
 <li><a href="/token/stellar-xaum">Matrixdock Gold (XAUm)</a>. SEP-41 contract <code>CC2RBGYNCFBCVENIDL5BFBWPH4OUZM2UA3OD2K2N54GLMWCC4KWPVAGO</code>. Matrixdock lists this contract in its stellar.toml. Matrixdock says each token stands for one troy ounce. ReserveWatch has not checked the gold.</li>
 <li><a href="/token/stellar-vnxau">VNX Gold (VNXAU)</a>. Classic asset code <code>VNXAU</code>, issuer <code>GCKIYYQVIFBIFDRN7BNDNHL3UZSFHT5NHDAISG2N3MWCZY3WNXL3LXN3</code>. VNX says one token is one gram of gold. ReserveWatch has not checked the gold.</li>
+<li><a href="/token/stellar-assetiko-xaua">Assetiko Gold (XAUa)</a>. Classic asset code <code>XAUa</code>, issuer <code>GB2I4YQVCMSKOFRAQYPRNLMCTGMO7OKHQ4YOBSDJ77BG2MYZYNET27YE</code>. Assetiko lists this asset in its stellar.toml. Assetiko says each XAUa is intended to represent one fine troy ounce of gold exposure. ReserveWatch has not checked the gold.</li>
 </ul>
 <p>Those are the Stellar gold tokens on the ReserveWatch list. The list is not a claim that no other gold token exists on Stellar. A token is added when the issuer or a public token list names that contract or classic asset. DGLD is read on Solana, not on this Stellar list. Pages: <a href="/ledger/stellar">Stellar</a>, <a href="/gold">gold</a>, <a href="/ledger/all">all ledgers</a>.</p>
 
@@ -472,27 +473,27 @@ const STELLAR_GOLD: LearnGuide = {
 
 <h2>4. How to read the number</h2>
 <ol>
-<li>Open the token page, or <code>/api/tokens/stellar-xaum</code> and <code>/api/tokens/stellar-vnxau</code>. The Stellar list is <a href="/api/tokens?ledger=stellar">/api/tokens?ledger=stellar</a>.</li>
+<li>Open the token page, or <code>/api/tokens/stellar-xaum</code>, <code>/api/tokens/stellar-vnxau</code>, and <code>/api/tokens/stellar-assetiko-xaua</code>. The Stellar list is <a href="/api/tokens?ledger=stellar">/api/tokens?ledger=stellar</a>.</li>
 <li>Read the supply and the time on that reading. If the endpoint did not answer, the page keeps the last good figure and says the endpoint was unreachable, or it says the supply was not read. A missing figure is not a zero.</li>
 <li>Keep the unit the issuer states. XAUm and VNXAU are not the same size of gold in the issuer's own words: one names a troy ounce, the other a gram. ReserveWatch does not convert one into the other, and does not add them.</li>
 <li>Do not add a Stellar supply to a Solana, Ethereum, or XRPL supply. The same project can appear on more than one ledger. Each ledger is its own row.</li>
 </ol>
 
 <h2>5. What the supply does not show</h2>
-<p>The number is how many tokens the public ledger reported. It does not show that gold exists, sits with a custodian, matches a report, or can be redeemed. Issuer documents, when ReserveWatch has stored them, are on <a href="/attestations">/attestations</a>. A report and a ledger supply are different facts, with different dates. This page does not rank the two tokens.</p>
+<p>The number is how many tokens the public ledger reported. It does not show that gold exists, sits with a custodian, matches a report, or can be redeemed. Issuer documents, when ReserveWatch has stored them, are on <a href="/attestations">/attestations</a>. A report and a ledger supply are different facts, with different dates. This page does not rank the tokens.</p>
 
 <h2>6. Questions and answers</h2>
 <h3>Which gold tokens does ReserveWatch read on Stellar?</h3>
-<p>Matrixdock Gold (XAUm) and VNX Gold (VNXAU). XAUm is a SEP-41 contract. VNXAU is a classic asset. Supplies are listed separately.</p>
+<p>Matrixdock Gold (XAUm), VNX Gold (VNXAU), and Assetiko Gold (XAUa). XAUm is a SEP-41 contract. VNXAU and XAUa are classic assets. Supplies are listed separately.</p>
 <h3>Why can the classic-asset supply be larger than the sum of trustline balances?</h3>
 <p>Because the page adds claimable balances, liquidity-pool amounts, and contract amounts when Horizon returns those fields. Tokens locked in a claimable balance are still part of that sum. The separate claimable-balance list on the page is the same idea counted again for display. Do not add it a second time.</p>
 <h3>Does a SEP-41 total supply include claimable balances?</h3>
 <p>The figure is whatever <code>total_supply</code> returns. ReserveWatch does not query Horizon claimable balances for a SEP-41 contract, and it does not add a second number to <code>total_supply</code>.</p>
 <h3>Can I add XAUm and VNXAU?</h3>
 <p>No. They are different tokens, and the issuers state different units. They are also not added to gold tokens on other ledgers.</p>
-<p class="muted">Related: <a href="/token/stellar-xaum">Stellar XAUm</a> · <a href="/token/stellar-vnxau">Stellar VNXAU</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/gold">Gold</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/attestations">Attestations</a> · <a href="/methodology">Methodology</a> · <a href="/embed">Embed a reading</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+<p class="muted">Related: <a href="/token/stellar-xaum">Stellar XAUm</a> · <a href="/token/stellar-vnxau">Stellar VNXAU</a> · <a href="/token/stellar-assetiko-xaua">Stellar Assetiko XAUa</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/gold">Gold</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/attestations">Attestations</a> · <a href="/methodology">Methodology</a> · <a href="/embed">Embed a reading</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
   faq: () => [
-    { q: 'Which gold tokens does ReserveWatch read on Stellar?', a: 'Two. Matrixdock Gold (XAUm) is a SEP-41 contract. VNX Gold (VNXAU) is a classic asset, code VNXAU. Their supplies are separate and are not added to each other or to any other ledger. The list is not a claim that no other gold token exists on Stellar.' },
+    { q: 'Which gold tokens does ReserveWatch read on Stellar?', a: 'Three. Matrixdock Gold (XAUm) is a SEP-41 contract. VNX Gold (VNXAU) and Assetiko Gold (XAUa) are classic assets, codes VNXAU and XAUa. Their supplies are separate and are not added to each other or to any other ledger. The list is not a claim that no other gold token exists on Stellar.' },
     { q: 'How is a classic Stellar gold supply read?', a: 'ReserveWatch asks Horizon for the asset. When balances.authorized, balances.authorized_to_maintain_liabilities, claimable_balances_amount, liquidity_pools_amount, and contracts_amount all come back, the supply is their sum. If a part is missing, the page uses the asset amount instead of a partial sum. Trustlines are accounts, not holders of metal. Claimable balances are already inside that sum. Do not add the separate claimable-balance list on top.' },
     { q: 'How is a SEP-41 gold supply read?', a: 'ReserveWatch calls total_supply and decimals on the contract through a public Soroban RPC. Holder counts are not read from that RPC. Horizon claimable balances are not queried for a SEP-41 contract. The published XAUm contract controls, such as forced transfer and a blocklist, are issuer controls, not an event.' },
     { q: 'Does a Stellar supply figure show that the gold is in a vault?', a: 'No. It is a token count from a public ledger. It does not show that gold exists, sits with a custodian, matches a report, or can be redeemed. ReserveWatch has not checked any vault. The issuers\' own unit statements (a troy ounce for XAUm, a gram for VNXAU) are their statements. This page does not check them and does not convert one into the other.' },
