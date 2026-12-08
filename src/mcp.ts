@@ -8,6 +8,8 @@ import {
   vaultsMeta, VAULTS_DISCLAIMER, CALENDAR_HORIZON_DAYS, type VaultsDataCtx,
 } from './vaults/tools.js';
 import { CC_BY_URL, LICENSE_SPDX, NOTICE_URL } from './vaults/licence.js';
+import { amendmentStatusPayload, noReading, VOTES_DISCLAIMER } from './vaults/votes.js';
+import type { AmendmentReading } from './vaults/amendments.js';
 
 export const MCP_PROTOCOL = '2025-06-18';
 const SUPPORTED = new Set(['2025-06-18', '2025-03-26']);
@@ -46,6 +48,8 @@ export interface McpContext {
   claimableBalances?: (tokenId?: string) => unknown;
   /** Vault reserves data (same source as /api/vaults/v1/*). Optional; absent means the section is not enabled. */
   vaults?: () => VaultsDataCtx;
+  /** XRPL lending amendment votes (vote counts and rippled feature state). Absent means counts are Not measured. */
+  amendmentStatus?: () => { votes: import('./vaults/votes.js').VotesReading; amendments: AmendmentReading | null };
 }
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
@@ -143,6 +147,11 @@ const TOOLS = [
       properties: { tokenId: { type: 'string', description: 'Optional Stellar token id. Omit for every tracked Stellar asset.' } },
       additionalProperties: false,
     },
+  },
+  {
+    name: 'get_amendment_status',
+    description: 'XRPL lending amendments SingleAssetVault (XLS-65), LendingProtocol and LendingProtocolV1_1 (XLS-66): validator yes votes against the votes needed (more than 80% of validators heard, which is 29 of 35), whether a majority is held on the ledger, whether the amendment is enabled, and a dated history of gaining and losing a majority with mainnet ledger numbers. Counts are Not measured when the server has no live reading. Read only. The amendments are not enabled and no activation date exists. XRPL lending loans carry no on-ledger collateral. Not advice.',
+    inputSchema: noArgs,
   },
 ].map(tool => ({ ...tool, annotations: READ_ONLY }));
 const ALL_TOOLS = [...TOOLS, ...VAULT_TOOLS];
@@ -255,6 +264,11 @@ async function callTool(name: string, args: Record<string, unknown>, ctx: McpCon
       : { registryCheckedDate: ATTESTATION_CHECKED, checkedDate: ATTESTATION_CHECKED, nextReportRule: NEXT_REPORT_RULE, coverageRule: COVERAGE_RULE, entries: presentAttestations() };
     const url = tokenId ? `${SITE_URL}/token/${tokenId}` : `${SITE_URL}/attestations`;
     return toolResult(data, url);
+  }
+  if (name === 'get_amendment_status') {
+    const live = ctx.amendmentStatus?.();
+    const data = amendmentStatusPayload(live?.votes ?? noReading(), live?.amendments ?? null);
+    return toolResult(data, `${SITE_URL}/vaults#votes`, false, VOTES_DISCLAIMER);
   }
   if (name === 'get_xrpl_escrow_readiness') {
     return toolResult(await ctx.escrow(), `${SITE_URL}/#token-escrow`);

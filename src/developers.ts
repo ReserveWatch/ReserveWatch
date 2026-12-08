@@ -87,6 +87,8 @@ ${row('GET', '/api/escrow-readiness', 'XRPL allowTrustLineLocking (XLS-85) per t
 ${row('GET', '/api/commodities', 'Commodity classes and tracked token ids', '/api/commodities')}
 ${row('GET', '/api/history/{tokenId}', 'Stored reading changes for one token', '/api/history/solana-paxg')}
 ${row('GET', '/api/news', 'News summaries with source links', '/api/news')}
+${row('GET', '/api/amendments', 'XRPL lending amendments: validator yes votes against the votes needed, plus dated majority history', '/api/amendments')}
+${row('GET', '/api/amendments/history.csv', 'Majority gained and lost history as CSV (also history.json)', '/api/amendments/history.csv')}
 ${row('GET', '/snapshots/{week}.json', 'One frozen weekly commodity-token snapshot (canonical JSON)', '/snapshots')}
 ${row('GET', '/snapshots/{week}.json.sig', 'Detached Ed25519 signature of that file, when signed', null)}
 </tbody></table></div>
