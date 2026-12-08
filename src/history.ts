@@ -322,7 +322,7 @@ export function historySection(tokenId: string, dir?: string): string {
 <p class="muted">First seen ${esc(history.firstSeen)}. ${history.lastChange ? `Last change ${esc(history.lastChange)}.` : 'No day-to-day change in this series yet.'}</p>
 <svg class="spark" role="img" aria-label="Daily supply" viewBox="0 0 ${w} 36" width="${w}" height="36">${bars}</svg>
 <div class="table-wrap"><table><tr><th>Day</th><th>Supply</th><th>Troy oz</th><th>Holders</th></tr>${rows}</table></div>
-<p class="muted">JSON: <a href="/api/history/${esc(tokenId)}">/api/history/${esc(tokenId)}</a>. Not a vault check.</p></section>`;
+<p class="muted">JSON: <a href="/api/history/${esc(tokenId)}">/api/history/${esc(tokenId)}</a>. Signed, dated page for the latest day: <a href="/token/${esc(tokenId)}/on/${esc(history.days[history.days.length - 1].day)}">cite ${esc(history.days[history.days.length - 1].day)}</a>. Not a vault check.</p></section>`;
   } catch { return ''; }
 }
 
