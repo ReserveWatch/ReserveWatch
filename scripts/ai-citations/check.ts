@@ -1,6 +1,15 @@
 #!/usr/bin/env npx tsx
 /**
- * Internal weekly AI-citation check (not published).
+ * LEGACY Bing-HTML backend for the internal citation check (not published).
+ *
+ * WARNING (diagnosed 2026-12-08): Bing answers requests from the box with
+ * HTTP 200 and real-looking <li class="b_algo"> blocks, but for topic queries
+ * the organic results are unrelated pages (dictionary entries, a vape brand,
+ * adult subreddits). The parser is fine; the result list Bing serves is not.
+ * The Dec 1 and Dec 7 runs (0/47) are therefore invalid. This script now
+ * flags such result lists as "degraded" and leaves them unscored instead of
+ * counting them as "not cited". Use the Grok Bot web search tool plus
+ * score.ts (panel-v1.json) for the weekly check. See ROUTINE-PROMPT.md.
  *
  * Runs the brand-free query set through a web search backend and records
  * whether ReserveWatch or thereservewatch.com appears in the result list.
@@ -18,6 +27,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { onTopicShare, DEGRADED_BELOW, domainOf, type Result } from './lib.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_QUERIES = join(HERE, 'queries-v1.json');
@@ -30,7 +40,9 @@ type Row = {
   id: string;
   topic: string;
   query: string;
-  cited: boolean;
+  cited: boolean | null;
+  degraded?: boolean;
+  onTopicShare?: number | null;
   error?: string;
   hits: Hit[];
 };
@@ -104,7 +116,7 @@ function parseBing(html: string): Hit[] {
 }
 
 async function searchBing(query: string): Promise<Hit[]> {
-  const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}`;
+  const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}&mkt=en-US&cc=US&setlang=en-US`;
   const res = await fetch(url, {
     headers: {
       'User-Agent':
@@ -128,13 +140,14 @@ async function searchBing(query: string): Promise<Hit[]> {
 }
 
 function renderMarkdown(rows: Row[], meta: { date: string; backend: string; queriesFile: string }): string {
-  const cited = rows.filter((r) => r.cited).length;
+  const cited = rows.filter((r) => r.cited === true).length;
   const errors = rows.filter((r) => r.error).length;
-  const ran = rows.filter((r) => !r.error).length;
+  const degraded = rows.filter((r) => r.degraded).length;
+  const ran = rows.filter((r) => !r.error && !r.degraded).length;
   const byTopic = new Map<string, { n: number; cited: number }>();
   for (const r of rows) {
     const t = byTopic.get(r.topic) ?? { n: 0, cited: 0 };
-    if (!r.error) {
+    if (!r.error && !r.degraded) {
       t.n += 1;
       if (r.cited) t.cited += 1;
     }
@@ -148,8 +161,11 @@ function renderMarkdown(rows: Row[], meta: { date: string; backend: string; quer
   lines.push(`- Date (America/New_York calendar): ${meta.date}`);
   lines.push(`- Backend: ${meta.backend} (web search result pages, not an answer-engine API)`);
   lines.push(`- Query set: ${meta.queriesFile}`);
-  lines.push(`- Queries: ${rows.length} (${ran} ran, ${errors} errors)`);
-  lines.push(`- ReserveWatch cited: **${cited} / ${ran}** of successful queries`);
+  lines.push(`- Queries: ${rows.length} (${ran} scored, ${degraded} degraded, ${errors} errors)`);
+  lines.push(`- ReserveWatch cited: **${cited} / ${ran}** of scored queries`);
+  if (degraded > 0) {
+    lines.push(`- **Warning:** ${degraded} result list(s) look unrelated to their query (on-topic share < ${DEGRADED_BELOW}). Bing serves unrelated organic results to the box; treat this run as invalid, not as a zero.`);
+  }
   lines.push('');
   lines.push('## By topic');
   lines.push('');
@@ -164,7 +180,7 @@ function renderMarkdown(rows: Row[], meta: { date: string; backend: string; quer
   lines.push('| Cited | Id | Topic | Query | Top matching or first result |');
   lines.push('|---|---|---|---|---|');
   for (const r of rows) {
-    const mark = r.error ? 'error' : r.cited ? 'yes' : 'no';
+    const mark = r.error ? 'error' : r.degraded ? 'degraded' : r.cited ? 'yes' : 'no';
     const match = r.hits.find((h) => h.cites) ?? r.hits[0];
     const cell = r.error
       ? r.error.replace(/\|/g, '/')
@@ -176,7 +192,7 @@ function renderMarkdown(rows: Row[], meta: { date: string; backend: string; quer
   lines.push('');
   lines.push('## Cited queries (detail)');
   lines.push('');
-  const yes = rows.filter((r) => r.cited);
+  const yes = rows.filter((r) => r.cited === true);
   if (yes.length === 0) {
     lines.push('None in this run.');
     lines.push('');
@@ -226,9 +242,12 @@ async function main(): Promise<void> {
     process.stderr.write(`[${i + 1}/${queries.length}] ${q.id} … `);
     try {
       const hits = await searchBing(q.query);
-      const cited = hits.some((h) => h.cites);
-      rows.push({ id: q.id, topic: q.topic, query: q.query, cited, hits });
-      process.stderr.write(cited ? 'yes\n' : 'no\n');
+      const asResults: Result[] = hits.map((h, i) => ({ rank: i + 1, title: h.title, url: h.url, snippet: h.snippet, domain: domainOf(h.url) }));
+      const share = onTopicShare(q.query, asResults);
+      const degraded = share !== null && share < DEGRADED_BELOW;
+      const cited = degraded ? null : hits.some((h) => h.cites);
+      rows.push({ id: q.id, topic: q.topic, query: q.query, cited, degraded, onTopicShare: share, hits });
+      process.stderr.write(degraded ? `degraded (on-topic ${share!.toFixed(2)})\n` : cited ? 'yes\n' : 'no\n');
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       rows.push({ id: q.id, topic: q.topic, query: q.query, cited: false, error: message, hits: [] });
