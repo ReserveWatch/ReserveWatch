@@ -64,6 +64,8 @@ import { chainBlocksHtml, ledgerReadingLine, snapshotIndexClause, snapshotLedger
 import { COMPARE_PATH, COMPARE_H1, comparePageModel, compareTableHtml, compareArticleHtml } from './content/compare-paxg-xaut.js';
 import { LEARN_ATTESTATION_PATH, LEARN_ATTESTATION_SLUG, registryTableHtml, learnAttestationBody, learnAttestationJsonLd } from './content/learn-attestation.js';
 import { tokenProductFaqs, attestationsFaqs, faqBlockHtml, compareFaqs, learnAttestationFaqs } from './content/token-faqs.js';
+import { numbersDifferFaq, numbersDifferHtml } from './content/numbers-differ.js';
+import { goldProductOf } from './content/attestation-fields.js';
 import { listReports, loadReport, reportPageModel, reportsIndexHtml, reportCsv, reportJsonPayload, REPORTS_PATH, REPORTS_INDEX_TITLE, REPORTS_INDEX_DESCRIPTION } from './content/reports.js';
 import { alternatePaths, alternatePathsFor, hasLocaleRoute, isLocale, localizedHref, localizedPath, stripLocale, type Locale, type TranslatedPath } from './i18n/locales.js';
 import { msg } from './i18n/messages.js';
@@ -2451,6 +2453,7 @@ function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, l
   const faqs = [
     { q: `Is ${token.displayCode} on ${chainName} backed?`, a: `${token.name} on ${chainName} is a public ledger reading. ReserveWatch can show reported supply and issuer controls. It cannot show that gold is in a vault, that a reserve was audited, or that a holder can redeem. ReserveWatch has not checked any vault. This is not a buy or sell rating.` },
     { q: `What can the ${chainName} ledger not show for ${token.displayCode}?`, a: 'Holder counts when the endpoint does not return them, AMM pool tables, order books, xrp-ledger.toml, and the legacy OK, WARN, and CRITICAL overall are not available on this ledger. 7-day volume is a separate labeled figure. A missing volume read is not measured, not zero. Those gaps are the ledger boundary. They are not a failed check and not proof that metal is missing.' },
+    ...(goldProductOf(token.id, token.displayCode) ? [numbersDifferFaq()] : []),
     ...(token.bridged ? [{ q: `Is ${token.displayCode} on ${chainName} a bridged commodity token?`, a: `${token.name} is labeled bridged. ReserveWatch reads the ${chainName} token the project publishes. It does not check the token on another network, and it does not check a vault.` }] : []),
     ...tokenProductFaqs(token.id, (row.updatedAt || new Date().toISOString()).slice(0, 10)),
   ];
@@ -2482,6 +2485,7 @@ ${citeSummary([
       'ReserveWatch has not audited any vault, and the reading is not a buy or sell rating.',
     ])}
 ${attestationBlock(token.id)}
+${goldProductOf(token.id, token.displayCode) ? numbersDifferHtml() : ''}
 <h2>Short answers</h2>${faqs.map(item => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join('')}
 ${renderLeadShell({ presentation: view.presentation, facts: view.facts, meterVoice: 'quote' })}
 <div class="card stats grid">

@@ -2,6 +2,7 @@
 // attested token count, and the issuer controls the contract exposes. No grade, score, or seal.
 
 import { embedFoldHtml } from './embed.js';
+import { numbersDifferFaq, numbersDifferHtml } from './content/numbers-differ.js';
 import { attestationBlock, cardEvidenceHtml, citeSummary } from './evidence.js';
 import { presentAttestation, PUBLIC_RECORD_DISCLAIMER, NEXT_REPORT_RULE, COVERAGE_RULE } from './content/attestations.js';
 import { endSentence } from './content/attestation-fields.js';
@@ -88,6 +89,7 @@ export function ethTokenFaqs(token: EthToken): FaqItem[] {
     { q: `Is ${token.displayCode} on Ethereum backed?`, a: `${token.name} on Ethereum is a public ledger reading. ReserveWatch shows on-chain supply compared with the issuer's attested token count, and the issuer controls the contract exposes. It cannot show that gold is in a vault, and ReserveWatch has not checked any vault or audit. This is not a buy or sell rating.` },
     { q: `When was ${token.displayCode} last attested?`, a: view.reserveDate ? `The latest issuer report on file has a reserve date of ${view.reserveDate}${view.reportSignedDate ? `, signed ${view.reportSignedDate}` : ''}, by ${endSentence(view.independentFirm ?? 'a firm not named')} Engagement, as the report states it: ${view.engagementType ?? 'not stated'}. Registry checked ${view.registryCheckedDate}.` : 'No dated issuer report is on file.' },
     { q: `Does ${token.displayCode} have a live proof-of-reserves feed?`, a: view.livePorFeed ? `Yes. ${view.livePorName ?? 'The issuer'} publishes one.` : `No live proof-of-reserves feed from the issuer was on file when the registry was checked on ${view.registryCheckedDate}. The issuer publishes a bar or allocation lookup at ${token.barLookupUrl}.` },
+    ...(token.displayCode === 'PAXG' || token.displayCode === 'XAUT' ? [numbersDifferFaq()] : []),
     { q: `Which issuer controls does the ${token.displayCode} contract expose?`, a: `The contract is an upgradeable proxy with an admin address${token.controls.owner ? ' and an owner role' : ''}${token.controls.paused ? ', a pause function' : ''}${token.controls.restriction ? `, and ${token.controls.restriction.fn}` : ''}. Those are issuer controls, not events.` },
   ];
 }
@@ -130,6 +132,7 @@ ${attestationBlock(token.id)}
 <div class="card stats grid">
 ${controlRows(token, row)}
 </div>
+${token.displayCode === 'PAXG' || token.displayCode === 'XAUT' ? numbersDifferHtml() : ''}
 <h2>Short answers</h2>${faqs.map(item => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join('')}
 ${embedFoldHtml(token.id)}
 <details class="fold"><summary>Notes and sources</summary><div class="fold-body"><ul>${token.notes.map(n => `<li>${esc(n)}</li>`).join('')}<li>Address source: <a href="${esc(token.sourceUrl)}" target="_blank" rel="noopener">${esc(token.sourceUrl)}</a>. ${esc(token.sourceQuote)}</li><li>Bar or allocation lookup: <a href="${esc(token.barLookupUrl)}" target="_blank" rel="noopener">${esc(token.barLookupUrl)}</a></li><li>Read through public Ethereum JSON-RPC${row.rpcHost ? ` (${esc(row.rpcHost)} this run)` : ''}. Endpoints tried in order: ${esc(ethereumEndpoints().map(u => new URL(u).host).join(', '))}.</li><li>Issuer site: <a href="${esc(token.website)}" target="_blank" rel="noopener">${esc(token.website)}</a></li></ul></div></details>
