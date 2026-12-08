@@ -3,7 +3,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import {
-  COVERAGE_RULE, coverageFor, attestationFor, NEXT_REPORT_RULE, presentAttestation, presentAttestations, REPORT_GRACE_DAYS,
+  ATTESTATION_CHECKED, COVERAGE_RULE, coverageFor, attestationFor, NEXT_REPORT_RULE, presentAttestation, presentAttestations, REPORT_GRACE_DAYS,
 } from '../src/content/attestations.ts';
 import { CORRECTIONS, correctionsNewestFirst } from '../src/content/corrections.ts';
 import { ethLedgerPage, ethTokenPage, ethereumLlmsLines } from '../src/ethereum-pages.ts';
@@ -154,7 +154,7 @@ test('sitemap, llms.txt and llms-full.txt list the registry, Ethereum and correc
   for (const p of ['/ledger/ethereum', '/token/ethereum-paxg', '/token/ethereum-xaut', '/corrections']) {
     assert.match(xml, new RegExp(`<loc>https://thereservewatch\\.com${p.replace(/\//g, '\\/')}</loc>`));
   }
-  assert.match(xml, /<loc>https:\/\/thereservewatch\.com\/attestations<\/loc><lastmod>2026-12-01<\/lastmod><changefreq>daily<\/changefreq>/);
+  assert.match(xml, new RegExp(`<loc>https://thereservewatch\\.com/attestations</loc><lastmod>${ATTESTATION_CHECKED}</lastmod><changefreq>daily</changefreq>`));
   assert.equal(xml.includes('/news/ledger'), false);
   assert.equal(xml.includes('/news/tag'), false);
   const llms = llmsTxt();
@@ -175,7 +175,7 @@ test('HTTP: registry, corrections, Ethereum pages and APIs', async () => {
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
     const attest = await (await fetch(`${base}/api/attestations`)).json() as Record<string, unknown> & { entries?: Record<string, unknown>[]; tokens?: Record<string, unknown>[] };
-    assert.equal(attest.registryCheckedDate, '2026-12-01');
+    assert.equal(attest.registryCheckedDate, ATTESTATION_CHECKED);
     assert.equal(attest.reportGraceDays, 45);
     assert.equal(typeof attest.nextReportRule, 'string');
     assert.equal(typeof attest.coverageRule, 'string');

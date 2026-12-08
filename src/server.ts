@@ -27,8 +27,9 @@ import { claimableFor, claimableList, configureSolanaVolumeDir, refreshChainMark
 import type { ClaimableReading } from './ledgers/stellar-markets.js';
 import { fmtNum, troyOz } from './ledgers/parse.js';
 import { eventsRss, historySection, readEvents, readingFromChain, readingFromXrpl, recordHistory, supplyThreshold, tokenHistory } from './history.js';
-import { ATTESTATION_CHECKED, ATTESTATION_DISCLAIMER, COVERAGE_RULE, NEXT_REPORT_RULE, presentAttestation, presentAttestations, PUBLIC_RECORD_DISCLAIMER, REPORT_GRACE_DAYS, setAttestationSupplyLookup } from './content/attestations.js';
+import { ATTESTATION_CHECKED, ATTESTATION_DISCLAIMER, COVERAGE_RULE, NEXT_REPORT_RULE, presentAttestation, presentAttestations, presentRegistryOnly, PUBLIC_RECORD_DISCLAIMER, REPORT_GRACE_DAYS, setAttestationSupplyLookup } from './content/attestations.js';
 import { CORRECTIONS_PATH, correctionsNewestFirst } from './content/corrections.js';
+import { CALENDAR_API_PATH, CALENDAR_DESCRIPTION, CALENDAR_H1, CALENDAR_ICS_PATH, CALENDAR_PATH, CALENDAR_TITLE, calendarBodyHtml, calendarData, calendarIcs, registryOnlyTableHtml } from './content/attestation-calendar.js';
 import { ETH_TOKENS, ethTokenById, readEthereumLedger, ethereumEndpoints, type EthReading } from './ledgers/ethereum.js';
 import { ETHEREUM_LEDGER_PATH, ethereumBoardCard, ethereumVolumeMarket, ethLedgerPage, ethTokenPage, publicEth, type PageParts } from './ethereum-pages.js';
 import { attestationBlock, attestationsOverviewHtml, cardEvidenceHtml, chainExplorers, chainFlags, citeSummary, dgldCustodianNoteHtml, evidenceRowHtml, xrplExplorers, xrplFlags } from './evidence.js';
@@ -441,7 +442,7 @@ function currentSection(path: string | undefined): string {
   if (bare === '/news' || bare.startsWith('/news/')) return 'news';
   if (bare === '/methodology') return 'methodology';
   if (bare === '/snapshots' || bare.startsWith('/snapshots/')) return 'snapshots';
-  if (bare === '/attestations') return 'attestations';
+  if (bare === '/attestations' || bare.startsWith('/attestations/')) return 'attestations';
   if (bare === '/faq') return 'faq';
   if (bare === '/about') return 'about';
   if (bare === '/vaults' || bare.startsWith('/vaults/')) return 'vaults';
@@ -3108,7 +3109,7 @@ function attestationsPage(locale: Locale, asOf: string): string {
 <p class="muted">Registry checked ${esc(ATTESTATION_CHECKED)}. Dates below are computed on ${esc(asOf)}. A missing date stays "Not published / none found". Each network is a separate row and is never added to another.</p>`
     : attestationsLocaleIntro(locale, asOf, ATTESTATION_CHECKED);
   const links = locale === 'en'
-    ? `<p>See also: <a href="/compare/paxg-vs-xaut">PAXG vs XAUT attestation facts</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/reports">Monthly reports</a>.</p>`
+    ? `<p>See also: <a href="${CALENDAR_PATH}">Report calendar: next expected dates</a> · <a href="/compare/paxg-vs-xaut">PAXG vs XAUT attestation facts</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/reports">Monthly reports</a>.</p>`
     : localeSectionNav(locale);
   const method = `<h2 id="method">How these dates are computed</h2>
 <ul>
@@ -3134,6 +3135,7 @@ function attestationsPage(locale: Locale, asOf: string): string {
 ${intro}
 ${table}
 ${dgldCustodianNoteHtml(locale)}
+${locale === 'en' ? registryOnlyTableHtml(asOf) : ''}
 ${locale === 'en' ? method : `<p>${esc(ui(locale).datesComputed)}</p><p><a href="${CORRECTIONS_PATH}">${esc(ui(locale).correctionsLog)}</a></p>`}
 ${links}
 ${locale === 'en' ? faqBlockHtml(faqs, copy.shortAnswers) : ''}
@@ -3248,6 +3250,26 @@ function reportIssuePage(id: string): string | null {
 }
 
 app.get('/attestations', (_q, r) => { r.send(attestationsPage('en', todayUtc())); });
+app.get(CALENDAR_PATH, (_q, r) => {
+  const asOf = todayUtc();
+  r.send(page({
+    title: CALENDAR_TITLE,
+    description: CALENDAR_DESCRIPTION,
+    path: CALENDAR_PATH,
+    jsonLd: [breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Attestations', path: '/attestations' }, { name: 'Report calendar', path: CALENDAR_PATH }])],
+    body: `<div class="legal legal-wide"><h1>${esc(CALENDAR_H1)}</h1>
+${calendarBodyHtml(calendarData(asOf))}
+${citeLine(CALENDAR_PATH, asOf)}</div>`,
+  }));
+});
+app.get(CALENDAR_ICS_PATH, (_q, r) => {
+  r.set('Content-Type', 'text/calendar; charset=utf-8');
+  r.set('Cache-Control', 'public, max-age=3600');
+  r.send(calendarIcs(calendarData(todayUtc()), SITE_URL));
+});
+app.get(CALENDAR_API_PATH, (_q, r) => {
+  r.json({ canonicalUrl: `${SITE_URL}${CALENDAR_PATH}`, icsUrl: `${SITE_URL}${CALENDAR_ICS_PATH}`, disclaimer: ATTESTATION_DISCLAIMER, ...calendarData(todayUtc()) });
+});
 app.get(COMPARE_PATH, (_q, r) => { r.send(comparePage('en', todayUtc())); });
 app.get(REPORTS_PATH, (_q, r) => { r.send(reportsIndexPage()); });
 app.get(`${REPORTS_PATH}/:id.json`, (q, r) => { sendReportDownload(String(q.params.id), 'json', r); });
@@ -3651,6 +3673,8 @@ app.get('/api/attestations', (_q, r) => {
     coverageRule: COVERAGE_RULE,
     correctionsUrl: `${SITE_URL}${CORRECTIONS_PATH}`,
     entries: presentAttestations(asOf),
+    registryOnlyEntries: presentRegistryOnly(asOf),
+    calendarUrl: `${SITE_URL}${CALENDAR_PATH}`,
   });
 });
 app.get('/api/escrow-readiness', async (_q, r) => {

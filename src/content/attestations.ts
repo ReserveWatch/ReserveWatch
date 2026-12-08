@@ -8,7 +8,7 @@ import { CHAIN_TOKENS } from '../ledgers/registry.js';
 import { ETH_TOKENS } from '../ledgers/ethereum.js';
 
 /** Date the registry rows were last re-read against the issuer pages. */
-export const ATTESTATION_CHECKED = '2026-12-01';
+export const ATTESTATION_CHECKED = '2026-12-08';
 /**
  * Publication grace added after the issuer's next stated reserve date before a report is
  * "Overdue per issuer's stated cadence". On 2026-12-01 the latest reports were published 17 to 31
@@ -54,9 +54,9 @@ export interface IssuerReport {
   independentFirm: string;
   /** Issuer page that lists the reports. */
   reportPageUrl: string;
-  sourcePdfUrl: string;
+  sourcePdfUrl: string | null;
   /** SHA-256 of the PDF bytes as downloaded on the registry-checked date. */
-  sourcePdfSha256: string;
+  sourcePdfSha256: string | null;
   /** Issuer-stated cadence in days, or null when the issuer does not state one. */
   cadenceDays: number | null;
   /** The issuer's own words about cadence, or why none is stored. */
@@ -75,6 +75,10 @@ export interface IssuerReport {
   registryCheckedDate: string;
   /** Custodian documents on file. They do not replace the independent report above. */
   custodianDocuments?: CustodianDocument[];
+  /** How this row was read, when a step could not be done (for example a page that blocked the fetch). */
+  registryNote?: string | null;
+  /** Factual sentence shown under the status on the calendar, when there is one. */
+  statusDetail?: string | null;
 }
 
 /** A custodian inventory list or similar file. Not an independent report and not a ReserveWatch finding. */
@@ -138,6 +142,12 @@ export interface AttestationEntry {
   /** @deprecated Same value as registryCheckedDate. */
   checkedDate: string;
   custodianDocuments?: CustodianDocument[];
+  /** How this row was read, when a step could not be done. Null when every step was done. */
+  registryNote?: string | null;
+  /** True for a row whose token ReserveWatch does not read on-chain. It has no token page. */
+  registryOnly?: boolean;
+  /** Factual sentence shown under the status on the calendar, when there is one. */
+  statusDetail?: string | null;
 }
 
 export interface CoverageFact {
@@ -232,7 +242,7 @@ const MATRIXDOCK_REPORT: IssuerReport = {
   sourcePdfUrl: 'https://docs.matrixdock.com/english/assets/Matrixdock%20Gold%20Bureau%20Veritas%20Audit%20Jul%202026.pdf',
   sourcePdfSha256: 'ee6eb7b6e2001d4997cf0bbcc2892a9eaa3c0e84d74d536a4d0a63c55004646b',
   cadenceDays: null,
-  cadenceStatement: 'Matrixdock lists January and July reports and says audits are "regular". No day count was found on 2026-12-01, so no next-report date is computed.',
+  cadenceStatement: 'Matrixdock lists January and July reports and says audits are "regular". No day count was found on 2026-12-01 or on 2026-12-08, so no next-report date is computed.',
   cadenceSourceUrl: 'https://www.matrixdock.com/xaum',
   networkCounts: null,
   reportStatedTotal: null,
@@ -303,6 +313,86 @@ const VNX_REPORT: IssuerReport = {
   registryCheckedDate: ATTESTATION_CHECKED,
 };
 
+/**
+ * Matrixdock XAGm (silver). Matrixdock publishes one Bureau Veritas report for gold and silver, so the
+ * file is the same PDF as the XAUm report (same SHA-256). The silver lines of the report are used here.
+ * The docs page lists only the July 2026 silver report, and no cadence is stated for silver.
+ */
+const MATRIXDOCK_XAGM_REPORT: IssuerReport = {
+  issuer: 'Matrixdock (XAGm)',
+  reserveDate: '2026-06-30',
+  reserveAsOfText: "'Parcel Ownership List' as of 30 June 2026 (bars attended on 03, 08 and 15 July 2026)",
+  reportSignedDate: '2026-07-17',
+  engagementType: 'Audit report: 100% physical audit of the bar inventory (physical inspection)',
+  engagementStandard: null,
+  independentFirm: 'Bureau Veritas (Shanghai) Limited / Bureau Veritas (S) Pte Ltd',
+  reportPageUrl: 'https://docs.matrixdock.com/#/english/silver-token-xagm/physical-silver-vault-audit.md',
+  sourcePdfUrl: 'https://docs.matrixdock.com/english/assets/Matrixdock%20Silver%20Bureau%20Veritas%20Audit%20Jul%202026.pdf',
+  sourcePdfSha256: 'ee6eb7b6e2001d4997cf0bbcc2892a9eaa3c0e84d74d536a4d0a63c55004646b',
+  cadenceDays: null,
+  cadenceStatement: 'Matrixdock lists one silver report (July 2026) and says audits are provided. No day count was found on 2026-12-08, so no next-report date is computed.',
+  cadenceSourceUrl: 'https://www.matrixdock.com/xagm',
+  networkCounts: null,
+  reportStatedTotal: null,
+  metalStated: 'Sixty-six (66) Good Delivery silver bars of 1000 troy oz (the report counts bars; it gives no token count and no fine-ounce total). The same PDF also covers 508 gold kilo bars.',
+  barLookupUrl: null,
+  livePorFeed: false,
+  livePorName: null,
+  livePorUrl: null,
+  registryCheckedDate: ATTESTATION_CHECKED,
+};
+
+const KINESIS_STATUS_DETAIL =
+  'No report after the 2026-04-20 reserve date is listed on the issuer\'s audits page as of 2026-12-08.';
+
+const KINESIS_AUDIT_PAGE = 'https://kinesis.money/audit-april-2026/';
+const KINESIS_ARCHIVE = 'https://kinesis.money/audits/';
+const KINESIS_NOTE =
+  'Read from the issuer\'s audit page https://kinesis.money/audit-april-2026/ and the audits archive https://kinesis.money/audits/ in a browser on 2026-12-08. ' +
+  'No PDF hash is stored because the issuer page shows no downloadable PDF. ' +
+  'The letter on the audit page is dated 3 June 2026; that letter date is stored as the report date. ' +
+  'The letter says the audit was conducted by Inspectorate International; the issuer\'s audits archive names Bureau Veritas as auditor. ' +
+  'No report after the 2026-04-20 reserve date is listed on the issuer\'s audits page as of 2026-12-08.';
+
+/** Kinesis KAU (gold). Issuer: Kinesis Money. */
+const KINESIS_KAU_REPORT: IssuerReport = {
+  issuer: 'Kinesis Money (KAU)',
+  reserveDate: '2026-04-20',
+  reserveAsOfText: 'Allocated Bullion Exchange inventory report of 20 April 2026; the letter says the independent audit was undertaken over 21 to 24 April 2026',
+  reportSignedDate: '2026-06-03',
+  engagementType: 'Kinesis letter of 3 June 2026 presenting the results of its "latest independent audit and holdings verification" (the letter names no engagement standard)',
+  engagementStandard: null,
+  independentFirm: 'Inspectorate International (the Kinesis letter); Bureau Veritas (the issuer\'s audits archive)',
+  reportPageUrl: KINESIS_AUDIT_PAGE,
+  sourcePdfUrl: null,
+  sourcePdfSha256: null,
+  cadenceDays: 182,
+  cadenceStatement: 'Kinesis audits page: "Independent third-party audits are conducted biannually" and "two times a year". Stored as 182 days.',
+  cadenceSourceUrl: KINESIS_ARCHIVE,
+  networkCounts: [
+    { network: 'Kinesis', tokens: 2_565_133.465, basis: 'Kinesis letter of 3 June 2026: KAU in circulation as of ledger number 43137668, 20 April 2026 (one KAU per gram of gold)' },
+  ],
+  reportStatedTotal: null,
+  metalStated: 'Kinesis letter of 3 June 2026: "Gold (9999 fine equivalent): 2,567,133.466g". The letter adds that Kinesis carries an additional 2 x 1kg 9999 gold bars as reserve.',
+  barLookupUrl: null,
+  livePorFeed: false,
+  livePorName: null,
+  livePorUrl: null,
+  registryCheckedDate: '2026-12-08',
+  registryNote: KINESIS_NOTE,
+  statusDetail: KINESIS_STATUS_DETAIL,
+};
+
+/** Kinesis KAG (silver). Same letter as KAU. */
+const KINESIS_KAG_REPORT: IssuerReport = {
+  ...KINESIS_KAU_REPORT,
+  issuer: 'Kinesis Money (KAG)',
+  networkCounts: [
+    { network: 'Kinesis', tokens: 3_683_448.057, basis: 'Kinesis letter of 3 June 2026: KAG in circulation as of ledger number 43174022, 20 April 2026 (one KAG per troy ounce of silver)' },
+  ],
+  metalStated: 'Kinesis letter of 3 June 2026: "Silver (999 fine equivalent): 3,688,827.985ozt". The letter adds that Kinesis carries an additional 5 x ~1000ozt 999 silver bars as reserve.',
+};
+
 /** Which report each tracked token points at, and the network name the report uses for it. */
 const TOKEN_REPORTS: Record<string, { report: IssuerReport; network: string }> = {
   'solana-paxg': { report: PAXOS_REPORT, network: 'Solana' },
@@ -314,10 +404,23 @@ const TOKEN_REPORTS: Record<string, { report: IssuerReport; network: string }> =
   'solana-dgld': { report: DGLD_REPORT, network: 'Solana' },
   'solana-vnxau': { report: VNX_REPORT, network: 'Solana' },
   'stellar-vnxau': { report: VNX_REPORT, network: 'Stellar' },
+  'matrixdock-xagm': { report: MATRIXDOCK_XAGM_REPORT, network: 'Not read by ReserveWatch' },
+  'kinesis-kau': { report: KINESIS_KAU_REPORT, network: 'Kinesis' },
+  'kinesis-kag': { report: KINESIS_KAG_REPORT, network: 'Kinesis' },
 };
 
+/**
+ * Tokens with an issuer report on file that ReserveWatch does not read on-chain. They have no token page,
+ * no supply reading, and are not in the tracked-token list. Their rows say so.
+ */
+export const REGISTRY_ONLY_TOKENS: { tokenId: string; name: string; metal: string; ledger: string }[] = [
+  { tokenId: 'matrixdock-xagm', name: 'Matrixdock Silver (XAGm)', metal: 'Silver', ledger: 'Not read by ReserveWatch' },
+  { tokenId: 'kinesis-kau', name: 'Kinesis Gold (KAU)', metal: 'Gold', ledger: 'Kinesis (not read by ReserveWatch)' },
+  { tokenId: 'kinesis-kag', name: 'Kinesis Silver (KAG)', metal: 'Silver', ledger: 'Kinesis (not read by ReserveWatch)' },
+];
+
 /** Every distinct issuer report on file. The daily checker reads this list. */
-export const ISSUER_REPORTS: IssuerReport[] = [PAXOS_REPORT, TETHER_GOLD_REPORT, MATRIXDOCK_REPORT, DGLD_REPORT, VNX_REPORT];
+export const ISSUER_REPORTS: IssuerReport[] = [PAXOS_REPORT, TETHER_GOLD_REPORT, MATRIXDOCK_REPORT, DGLD_REPORT, VNX_REPORT, MATRIXDOCK_XAGM_REPORT, KINESIS_KAU_REPORT, KINESIS_KAG_REPORT];
 
 const STATED_CADENCE: Record<string, { days: number; statement: string; url: string }> = {
   'assetiko-xaua': { days: 90, statement: "Assetiko's gold page says independent reports are quarterly and will be posted once issued.", url: 'https://gold.assetiko.com' },
@@ -368,6 +471,9 @@ function fromReport(tokenId: string, report: IssuerReport, network: string): Att
     officialReportUrl: report.reportPageUrl,
     checkedDate: report.registryCheckedDate,
     custodianDocuments: report.custodianDocuments,
+    registryNote: report.registryNote ?? null,
+    registryOnly: REGISTRY_ONLY_TOKENS.some(row => row.tokenId === tokenId),
+    statusDetail: report.statusDetail ?? null,
   };
 }
 
@@ -415,6 +521,11 @@ export function attestationFor(tokenId: string): AttestationEntry {
 
 export function trackedTokenIds(): string[] {
   return [...TOKENS.map(token => token.id), ...CHAIN_TOKENS.map(token => token.id), ...ETH_TOKENS.map(token => token.id)];
+}
+
+/** Issuer reports for tokens ReserveWatch does not read on-chain. Kept apart from allAttestations(). */
+export function registryOnlyAttestations(): AttestationEntry[] {
+  return REGISTRY_ONLY_TOKENS.map(row => attestationFor(row.tokenId));
 }
 
 export function allAttestations(): AttestationEntry[] {
@@ -484,6 +595,9 @@ export function coverageFor(entry: AttestationEntry, lookup: SupplyLookup = supp
   }
   const live = lookup(entry.tokenId);
   const reportPart = { reportTokens: count.tokens, reportTokensBasis: count.basis };
+  if (entry.registryOnly) {
+    return notMeasured(`Not measured: ReserveWatch does not read ${entry.network} supply. The report counts ${fmtCount(count.tokens)} tokens on ${entry.network} as of ${entry.reserveDate}.`, reportPart);
+  }
   if (!live || live.supply == null || !(live.supply > 0)) {
     return notMeasured(`Not measured: ${entry.network} supply was not read this run. The report counts ${fmtCount(count.tokens)} tokens on ${entry.network}.`, reportPart);
   }
@@ -512,6 +626,10 @@ export function presentAttestation(tokenId: string, asOf = new Date().toISOStrin
     overduePerStatedCadence: due ? asOf > due : null,
     coverage: coverageFor(entry, lookup),
   };
+}
+
+export function presentRegistryOnly(asOf = new Date().toISOString().slice(0, 10), lookup: SupplyLookup = supplyLookup): FreshnessView[] {
+  return REGISTRY_ONLY_TOKENS.map(row => presentAttestation(row.tokenId, asOf, lookup));
 }
 
 export function presentAttestations(asOf = new Date().toISOString().slice(0, 10), lookup: SupplyLookup = supplyLookup): FreshnessView[] {
