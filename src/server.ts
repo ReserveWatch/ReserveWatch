@@ -17,7 +17,9 @@ import { presentFromReport, PRESENTATION_MODEL, type PresentItem, type PresentTo
 import { renderCardShell, renderDetailLead, renderHomeCard, renderLeadShell } from './face.js';
 import { activityPlain, industryTotal, isoWeek, loadActivities, pctLabel, rememberWeek, unknownActivity, VOLUME_METHOD, VOLUME_SOURCE, type VolumeWeek } from './volume.js';
 import { stateAnswer, summarizeState, type StateToken } from './state.js';
-import { badgeEmbed, badgeSvg } from './badge.js';
+import { BADGE_HEIGHT, BADGE_PAGE_DESCRIPTION, BADGE_PAGE_PATH, BADGE_PAGE_TITLE, BADGE_WIDTH, badgeEmbed, badgePageBody, factBadgeSvg, type BadgeListRow } from './badge.js';
+import { LEDGER_NAME, dayBodyHtml, dayDescription, dayPath, dayTitle, neighbourDays, pointForDay, tokenDayRecord, tokenDaySha256, tokenDaySig, tokenDayText, validDay, type DayTokenInfo } from './cite-day.js';
+import { attestationFor } from './content/attestations.js';
 import { clipAtWord, dayNeighbors, describeHeadlines, latestNews, loadNews, newsAnchor, newsByLedger, newsByTag, newsDayTitle, newsDays, newsItemPath, newsLongDay, newsMonDay, newsMonths, newsRss, newsTagTitle, newsText, newsWeek, newsWeekTitle, NEWS_ARCHIVE_TITLE, NEWS_INDEX_TITLE, NEWS_LEDGERS, NEWS_TAGS, snapshotPath, weekItems, type NewsFile, type NewsItem, type NewsLedger, type NewsTag } from './content/news.js';
 import { CHAIN_TOKENS, chainTokenById, chainTokensByClass } from './ledgers/registry.js';
 import { readChainLedgers, SOLANA_ENDPOINT, HORIZON_ENDPOINT, SOROBAN_ENDPOINT, type ChainReading } from './ledgers/read.js';
@@ -1292,7 +1294,7 @@ ${sparkSection(t.id, DATA_DIR)}
 </div></details>
 <details class="fold"><summary>Notes</summary><div class="fold-body"><ul>${t.notes.map(n => `<li>${esc(n)}</li>`).join('')}${t.website ? `<li>Issuer info: <a href="${esc(t.website)}" target="_blank" rel="noopener">${esc(t.website)}</a></li>` : ''}</ul></div></details>
 ${t.errors.length ? `<h3>Fetch errors</h3><ul>${t.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
-<details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(t.id)}.svg" alt="${esc(t.name)} on ReserveWatch" width="320" height="64"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + t.id, imageUrl: SITE_URL + '/badge/' + t.id + '.svg', name: t.name, symbol: t.displayCode }))}</code></pre></div></details>
+<details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(t.id)}.svg" alt="${esc(t.name)} on ReserveWatch" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + t.id, imageUrl: SITE_URL + '/badge/' + t.id + '.svg', name: t.name, symbol: t.displayCode }))}</code></pre></div></details>
 ${embedFoldHtml(t.id)}
 ${vaultsPublic() ? tokenVaultLine(vaultsSnap, t.issuer, t.currency) : ''}
 <p class="muted">JSON: <a href="/api/tokens/${esc(t.id)}">/api/tokens/${esc(t.id)}</a> · More ${esc(METAL_NAME[t.metal] ?? t.metal)} tokens: <a href="${classHref(commodityMeta(t.metal).slug)}">${esc(commodityMeta(t.metal).title)} on XRPL</a> · <a href="/methodology">How checks work</a></p>
@@ -2499,7 +2501,7 @@ ${token.ledger === 'stellar' ? claimableTokenSection(token.id, token.displayCode
 ${sparkSection(token.id, DATA_DIR)}
 <details class="fold"><summary>AMM pools, order book, and trust-line stats</summary><div class="fold-body"><p>Not available on this ledger. ReserveWatch does not publish an AMM table, an order book, a trust-line freeze count, or a legacy OK / WARN / CRITICAL overall for this token.</p></div></details>
 <details class="fold"><summary>Notes</summary><div class="fold-body"><ul>${token.notes.map(n => `<li>${esc(n)}</li>`).join('')}<li>Explorer: <a href="${esc(token.explorerUrl)}" target="_blank" rel="noopener">${esc(token.explorerUrl)}</a></li><li>Address source: <a href="${esc(token.sourceUrl)}" target="_blank" rel="noopener">${esc(token.sourceUrl)}</a></li><li>Issuer site: <a href="${esc(token.website)}" target="_blank" rel="noopener">${esc(token.website)}</a></li></ul></div></details>
-<details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(token.id)}.svg" alt="${esc(token.name)} on ReserveWatch" width="320" height="64"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + token.id, imageUrl: SITE_URL + '/badge/' + token.id + '.svg', name: token.name, symbol: token.displayCode }))}</code></pre></div></details>
+<details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(token.id)}.svg" alt="${esc(token.name)} on ReserveWatch" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + token.id, imageUrl: SITE_URL + '/badge/' + token.id + '.svg', name: token.name, symbol: token.displayCode }))}</code></pre></div></details>
 ${embedFoldHtml(token.id)}
 <p class="muted">JSON: <a href="/api/tokens/${esc(token.id)}">/api/tokens/${esc(token.id)}</a> · <a href="/ledger/${token.ledger}">${chainName} commodity tokens</a> · <a href="/gold">Gold commodity tokens</a>${siblingLinks ? ` · Also on ${chainName}: ${siblingLinks}` : ''}${twinLinks ? ` · Other ledger: ${twinLinks}` : ''} · <a href="/methodology">How checks work</a> · <a href="/disclaimer">Not investment advice and not an audit.</a></p>
 ${historySection(token.id, DATA_DIR)}
@@ -2629,6 +2631,7 @@ app.get('/sitemap.xml', (_q, r) => {
   const live = (snap?.updatedAt ?? new Date().toISOString()).slice(0, 10);
   const xml = sitemapXml(/^\d{4}-\d{2}-\d{2}$/.test(live) ? live : new Date().toISOString().slice(0, 10), LEGAL_UPDATED_ISO, undefined, [
     // /developers is noindex on a test-network preview, so it is listed only in unset and mainnet modes.
+    { path: BADGE_PAGE_PATH, lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.5' },
     ...(isTestNetwork(VAULTS.network) ? [] : [{ path: '/developers', lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.5' }]),
     ...(!VAULTS.network ? [{ path: VAULTS_PATH, lastmod: new Date().toISOString().slice(0, 10), changefreq: 'hourly', priority: '0.7' }] : []),
     ...(vaultsPublic() ? vaultsSitemapUrls() : []),
@@ -2997,29 +3000,97 @@ ${citeLine('/state', summary.asOf)}</div>`,
   });
 }
 app.get('/state', (_q, r) => { r.send(statePage()); });
-app.get('/badge/:file', (q, r) => {
-  const id = String(q.params.file).replace(/\.svg$/i, '');
-  const send = (name: string, symbol: string, line: string, status = 200) => {
-    r.status(status);
-    r.set('Content-Type', 'image/svg+xml; charset=utf-8');
-    r.set('Cache-Control', 'public, max-age=300');
-    r.set('X-Content-Type-Options', 'nosniff');
-    r.send(badgeSvg({ name, symbol, line }));
-  };
+/** One tracked token on any ledger, with its newest saved reading. Never sums across ledgers. */
+interface TrackedFacts extends DayTokenInfo { supply: number | null; readAt: string | null; gramsPerToken: number }
+function trackedFacts(id: string): TrackedFacts | null {
   const def = TOKENS.find(x => x.id === id);
   if (def) {
     const t = snap?.tokens.find(x => x.id === id);
-    return void send(def.name, def.displayCode, t?.activity ? activityPlain(t.activity) : 'Reading not loaded');
+    return { id, name: def.name, displayCode: def.displayCode, ledger: 'xrpl', supply: t?.supply.circulating ?? null, readAt: t?.updatedAt ?? null, gramsPerToken: def.gramsPerToken };
   }
   const chain = chainTokenById(id);
-  if (!chain) return void send('Unknown token', '—', 'Not on ReserveWatch', 404);
-  const live = chainReadings.find(row => row.id === chain.id);
-  const line = !live || live.supply == null
-    ? 'Supply not in this reading'
-    : live.supply === 0 && chain.ledger === 'stellar'
-      ? '0 issued on Stellar'
-      : `${fmtNum(troyOz(live.supply, chain.gramsPerToken))} troy oz listed`;
-  send(chain.name, chain.displayCode, line);
+  if (chain) {
+    const live = chainReadings.find(row => row.id === chain.id);
+    return { id, name: chain.name, displayCode: chain.displayCode, ledger: chain.ledger, supply: live?.supply ?? null, readAt: live?.updatedAt ?? null, gramsPerToken: chain.gramsPerToken };
+  }
+  const eth = ethTokenById(id);
+  if (eth) {
+    const live = ethReadings.find(row => row.id === eth.id);
+    return { id, name: eth.name, displayCode: eth.displayCode, ledger: 'ethereum', supply: live?.supply ?? null, readAt: live?.updatedAt ?? null, gramsPerToken: 0 };
+  }
+  return null;
+}
+/** Issuer's own latest report date on file (reserve date), or null. */
+function issuerReportDate(id: string): string | null {
+  try { const a = attestationFor(id); return a.reserveDate ?? a.reportDate ?? null; } catch { return null; }
+}
+function badgeRows(): BadgeListRow[] {
+  const ids = [...TOKENS.map(x => x.id), ...CHAIN_TOKENS.map(x => x.id), ...ETH_TOKENS.map(x => x.id)];
+  return ids.map(id => trackedFacts(id)).filter((x): x is TrackedFacts => !!x).map(x => ({ id: x.id, name: x.name, code: x.displayCode, ledger: LEDGER_NAME[x.ledger] }));
+}
+app.get(BADGE_PAGE_PATH, (_q, r) => {
+  r.set('Cache-Control', 'public, max-age=600');
+  r.send(page({ title: BADGE_PAGE_TITLE, description: BADGE_PAGE_DESCRIPTION, path: BADGE_PAGE_PATH, jsonLd: [breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Token facts badge', path: BADGE_PAGE_PATH }])], body: badgePageBody(badgeRows(), SITE_URL) }));
+});
+app.get('/badge/:file', (q, r) => {
+  const id = String(q.params.file).replace(/\.svg$/i, '');
+  const f = trackedFacts(id);
+  r.set('Content-Type', 'image/svg+xml; charset=utf-8');
+  r.set('X-Content-Type-Options', 'nosniff');
+  r.set('X-Robots-Tag', 'noindex');
+  // The image follows the ledger poll. Five minutes in browsers and shared caches, then a stale copy may be served while it refreshes.
+  if (!f) {
+    r.status(404).set('Cache-Control', 'public, max-age=60');
+    return void r.send(factBadgeSvg({ name: 'Unknown token', code: '—', ledger: 'Not tracked', supply: null, issuerReportDate: null, readAt: null }));
+  }
+  r.set('Cache-Control', 'public, max-age=300, s-maxage=300, stale-while-revalidate=3600');
+  r.send(factBadgeSvg({ name: f.name, code: f.displayCode, ledger: LEDGER_NAME[f.ledger], supply: f.supply, issuerReportDate: issuerReportDate(id), readAt: f.readAt }));
+});
+
+// ---------- Cite this day: /token/{id}/on/{YYYY-MM-DD}, plus .json and .json.sig ----------
+/** Noindex on purpose, so ~90 days of pages per token do not become thin indexed pages. They stay out of the sitemap. */
+function dayNotFound(urlPath: string, message: string) {
+  return page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: urlPath, noindex: true, body: `<h1>Not found</h1><p>${esc(message)} <a href="/commodities">Browse tracked tokens</a>.</p>` });
+}
+app.get('/token/:id/on/:file', (q, r) => {
+  const id = String(q.params.id);
+  const file = String(q.params.file);
+  const m = /^(\d{4}-\d{2}-\d{2})(\.json|\.json\.sig)?$/.exec(file);
+  const noindex = () => r.set('X-Robots-Tag', 'noindex');
+  const f = trackedFacts(id);
+  if (!m || !validDay(m[1]) || !f) {
+    noindex();
+    if (m && m[2]) return void r.status(404).type('text/plain').send('no reading for that token and day');
+    return void r.status(404).send(dayNotFound(q.path, !f ? 'Unknown token.' : 'Use a date written YYYY-MM-DD.'));
+  }
+  const days = tokenHistory(id, DATA_DIR).days;
+  const point = pointForDay(days, m[1]);
+  if (!point) {
+    noindex();
+    if (m[2]) return void r.status(404).type('text/plain').send('no reading for that token and day');
+    return void r.status(404).send(dayNotFound(q.path, `No saved reading for ${f.displayCode} on ${m[1]}. Days are kept for a limited time.`));
+  }
+  const record = tokenDayRecord(f, point, SITE_URL);
+  const text = tokenDayText(record);
+  const open = m[1] >= new Date().toISOString().slice(0, 10);
+  const cache = open ? 'public, max-age=300' : 'public, max-age=86400';
+  noindex();
+  if (m[2] === '.json.sig') {
+    const sig = tokenDaySig(text);
+    if (sig == null) return void r.status(404).type('text/plain').send('no signature on this host right now');
+    return void r.type('text/plain; charset=utf-8').set('Cache-Control', cache).send(sig);
+  }
+  if (m[2] === '.json') {
+    return void r.set('Content-Type', 'application/json; charset=utf-8').set('Cache-Control', cache).set('X-Content-SHA256', tokenDaySha256(text)).send(text);
+  }
+  const sig = tokenDaySig(text);
+  const near = neighbourDays(days, m[1]);
+  r.set('Cache-Control', cache);
+  r.send(page({
+    title: dayTitle(f.displayCode, f.ledger, m[1]), description: dayDescription(record), path: dayPath(id, m[1]), noindex: true, canonical: true,
+    jsonLd: [breadcrumbLd([{ name: 'Home', path: '/' }, { name: f.name, path: `/token/${id}` }, { name: m[1], path: dayPath(id, m[1]) }])],
+    body: dayBodyHtml({ record, sha256: tokenDaySha256(text), signature: sig ? sig.trim() : null, siteUrl: SITE_URL, openDay: open, prev: near.prev, next: near.next }),
+  }));
 });
 
 function embedCatalog(): { id: string; name: string; ledger: string }[] {
