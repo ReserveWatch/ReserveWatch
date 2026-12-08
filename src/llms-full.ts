@@ -362,7 +362,7 @@ ${listed.join('\n')}${pending}
 - GET ${abs('/api/tokens?ledger=ethereum')} — Ethereum PAXG and XAUT readings, each with its issuer report facts
 - GET ${abs('/api/corrections')} — dated corrections log
 - GET ${abs('/openapi.json')} — OpenAPI 3.1 document
-- POST ${abs('/mcp')} — public read-only MCP (no API key). Tools: list_commodity_tokens, get_token_reading, get_attestation_freshness, get_xrpl_escrow_readiness, get_stellar_claimable_balances${vaultsPublic ? ', and for XRPL Vault reserves: list_vaults, get_vault, get_broker, list_loans, get_payment_calendar, list_vault_snapshots, get_vault_snapshot' : ''}.
+- POST ${abs('/mcp')} — public read-only MCP (no API key). Tools: list_commodity_tokens, get_token_reading, get_attestation_freshness, get_xrpl_escrow_readiness, get_stellar_claimable_balances, get_amendment_status${vaultsPublic ? ', and for XRPL Vault reserves: list_vaults, get_vault, get_broker, list_loans, get_payment_calendar, list_vault_snapshots, get_vault_snapshot' : ''}.
 - Docs with curl examples, rate limits, licence and how to cite: ${abs('/developers')}
 
 Per-token JSON is ${abs('/api/tokens/{id}')}. Cache responses. Acceptable use: ${abs('/terms')}`;
