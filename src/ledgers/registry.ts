@@ -161,6 +161,28 @@ export const CHAIN_TOKENS: ChainToken[] = [
       'ReserveWatch has not checked the gold.',
     ],
   },
+  {
+    id: 'stellar-assetiko-xaua',
+    ledger: 'stellar',
+    classSlug: 'gold',
+    name: 'Assetiko Gold (XAUa)',
+    project: 'Assetiko',
+    displayCode: 'XAUa',
+    gramsPerToken: 31.1034768,
+    address: 'XAUa',
+    issuer: 'GB2I4YQVCMSKOFRAQYPRNLMCTGMO7OKHQ4YOBSDJ77BG2MYZYNET27YE',
+    kind: 'classic',
+    bridged: false,
+    website: 'https://gold.assetiko.com/',
+    sourceUrl: 'https://gold.assetiko.com/.well-known/stellar.toml',
+    explorerUrl: 'https://stellar.expert/explorer/public/asset/XAUa-GB2I4YQVCMSKOFRAQYPRNLMCTGMO7OKHQ4YOBSDJ77BG2MYZYNET27YE',
+    notes: [
+      'Assetiko lists this classic Stellar asset as XAUa, issuer GB2I4YQVCMSKOFRAQYPRNLMCTGMO7OKHQ4YOBSDJ77BG2MYZYNET27YE, in its stellar.toml (gold.assetiko.com/.well-known/stellar.toml). The issuer account\'s home domain is gold.assetiko.com.',
+      'Assetiko says native Stellar XAUa and native XRPL XAUa are separate network assets under the same product framework and are not automatically interchangeable on-chain. The XRPL XAUa is tracked separately as Assetiko XAUa on the XRP Ledger.',
+      'Assetiko describes its reserve as a diversified reserve portfolio that may include allocated physical gold, gold ETFs, gold certificates, cash and cash-equivalent assets, not only physical gold. That is the issuer\'s own statement.',
+      'Assetiko says each XAUa is intended to represent one fine troy ounce of gold exposure. ReserveWatch has not checked the gold.',
+    ],
+  },
 ];
 
 export const chainTokenById = (id: string) => CHAIN_TOKENS.find(t => t.id === id);

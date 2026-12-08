@@ -2092,8 +2092,9 @@ const briefKindLabel: Record<Brief['kind'], string> = {
 function briefPage(b: Brief) {
   const tokens = b.tokenIds.map(id => {
     const def = TOKENS.find(t => t.id === id);
+    const chain = def ? undefined : chainTokenById(id);
     const live = snap?.tokens.find(t => t.id === id);
-    const name = def?.name ?? id;
+    const name = def?.name ?? (chain ? `${chain.name} on ${chain.ledger === 'solana' ? 'Solana' : 'Stellar'}` : id);
     const status = live ? `<span class="legacy-mark legacy-${live.status}">Legacy ${live.status.toUpperCase()}</span>` : '';
     return `<a href="/token/${esc(id)}">${esc(name)}</a>${status ? ' ' + status : ''}${live?.label ? `<span class="pill">${esc(live.label)}</span>` : ''}`;
   });
@@ -2194,7 +2195,7 @@ const FAQ_BLOCKS = (): { q: string; a: string; more: string }[] => [
   },
   {
     q: 'Which commodity tokens does ReserveWatch read on Solana and Stellar?',
-    a: 'Solana gold: PAX Gold (PAXG), Tether Gold (XAUT0, labeled bridged), Matrixdock Gold (XAUm), DGLD, and VNX Gold (VNXAU). Stellar gold: Matrixdock Gold (XAUm) and VNX Gold (VNXAU). Ethereum gold: PAX Gold (PAXG) and Tether Gold (XAUT). Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana or Stellar. Holder counts, when the endpoint does not return them, plus AMM pool tables, order books, xrp-ledger.toml, and the legacy overall are not available on Solana or Stellar. 7-day volume is labeled separately for each ledger and is not added into one total. Ethereum 7-day volume is not measured. None of these readings is a vault check.',
+    a: 'Solana gold: PAX Gold (PAXG), Tether Gold (XAUT0, labeled bridged), Matrixdock Gold (XAUm), DGLD, and VNX Gold (VNXAU). Stellar gold: Matrixdock Gold (XAUm), VNX Gold (VNXAU), and Assetiko Gold (XAUa). Ethereum gold: PAX Gold (PAXG) and Tether Gold (XAUT). Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana or Stellar. Holder counts, when the endpoint does not return them, plus AMM pool tables, order books, xrp-ledger.toml, and the legacy overall are not available on Solana or Stellar. 7-day volume is labeled separately for each ledger and is not added into one total. Ethereum 7-day volume is not measured. None of these readings is a vault check.',
     more: '<a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/gold">Gold</a> · <a href="/silver">Silver</a>',
   },
   {
@@ -3907,9 +3908,9 @@ function localeLearnIndex(locale: ProseLocale): string {
 function localeLearnExtra(slug: string, locale: ProseLocale): string | null {
   const text: Record<string, Record<ProseLocale, string>> = {
     'stellar-gold-supply': {
-      es: '<p>En Stellar, ReserveWatch lee dos tokens de oro: Matrixdock Gold (XAUm), un contrato SEP-41, y VNX Gold (VNXAU), un activo clásico. El suministro clásico sale de Horizon: saldos autorizados, saldos para mantener pasivos, saldos reclamables, pools y contratos, cuando esas partes llegan. El de un SEP-41 es <code>total_supply</code>. Las cifras no se suman entre sí ni con otras cadenas. Un recuento de tokens no muestra que el oro esté en una bóveda. No es asesoramiento. <a href="/learn/stellar-gold-supply">La guía en inglés</a> cita la documentación de Horizon.</p>',
-      ja: '<p>Stellarでは、ReserveWatchは二つの金トークンを読みます。SEP-41契約のMatrixdock Gold（XAUm）と、クラシック資産のVNX Gold（VNXAU）です。クラシックの供給はHorizonの数値の合計です。SEP-41は<code>total_supply</code>です。数値は互いに足さず、他の台帳とも足しません。トークンの数は、金が保管庫にあることを示しません。助言ではありません。</p>',
-      ko: '<p>Stellar에서 ReserveWatch는 금 토큰 두 개를 읽습니다. SEP-41 계약인 Matrixdock Gold(XAUm)와 클래식 자산인 VNX Gold(VNXAU)입니다. 클래식 공급은 Horizon 수치의 합입니다. SEP-41은 <code>total_supply</code>입니다. 수치는 서로 더하지 않고 다른 원장과도 더하지 않습니다. 토큰 수는 금이 금고에 있음을 보여 주지 않습니다. 자문이 아닙니다.</p>',
+      es: '<p>En Stellar, ReserveWatch lee tres tokens de oro: Matrixdock Gold (XAUm), un contrato SEP-41, y VNX Gold (VNXAU) y Assetiko Gold (XAUa), activos clásicos. El suministro clásico sale de Horizon: saldos autorizados, saldos para mantener pasivos, saldos reclamables, pools y contratos, cuando esas partes llegan. El de un SEP-41 es <code>total_supply</code>. Las cifras no se suman entre sí ni con otras cadenas. Un recuento de tokens no muestra que el oro esté en una bóveda. No es asesoramiento. <a href="/learn/stellar-gold-supply">La guía en inglés</a> cita la documentación de Horizon.</p>',
+      ja: '<p>Stellarでは、ReserveWatchは三つの金トークンを読みます。SEP-41契約のMatrixdock Gold（XAUm）と、クラシック資産のVNX Gold（VNXAU）とAssetiko Gold（XAUa）です。クラシックの供給はHorizonの数値の合計です。SEP-41は<code>total_supply</code>です。数値は互いに足さず、他の台帳とも足しません。トークンの数は、金が保管庫にあることを示しません。助言ではありません。</p>',
+      ko: '<p>Stellar에서 ReserveWatch는 금 토큰 세 개를 읽습니다. SEP-41 계약인 Matrixdock Gold(XAUm)와 클래식 자산인 VNX Gold(VNXAU), Assetiko Gold(XAUa)입니다. 클래식 공급은 Horizon 수치의 합입니다. SEP-41은 <code>total_supply</code>입니다. 수치는 서로 더하지 않고 다른 원장과도 더하지 않습니다. 토큰 수는 금이 금고에 있음을 보여 주지 않습니다. 자문이 아닙니다.</p>',
     },
     'xrpl-freeze-clawback-escrow': {
       es: '<p>Congelar, clawback y el depósito en garantía son tres ajustes distintos en el XRP Ledger. La enmienda TokenEscrow (XLS-85) se activó en mainnet el 2026-02-12. Un token de línea de confianza solo puede quedar en escrow si el emisor activó Allow Trust Line Locking. Esa marca se puede apagar después; el clawback, una vez activo, no. Ningún ajuste muestra que haya metal en una bóveda. No es asesoramiento. <a href="https://xrpl.org/docs/concepts/payment-types/escrow">Escrow en xrpl.org</a>.</p>',

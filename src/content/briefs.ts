@@ -40,6 +40,41 @@ export const HOW_TO_ADD = `Prepend to BRIEFS in src/content/briefs.ts from live 
 
 export const BRIEFS: Brief[] = [
   {
+    slug: '2026-12-08-new-issuer-assetiko-xaua-stellar',
+    date: '2026-12-08',
+    title: 'New issuer: Assetiko XAUa on Stellar',
+    description:
+      'ReserveWatch added Assetiko XAUa on Stellar, a classic asset listed in Assetiko\'s stellar.toml. Stellar and XRPL XAUa are separate assets. Not advice.',
+    kind: 'new-issuer',
+    tokenIds: ['stellar-assetiko-xaua', 'assetiko-xaua'],
+    summary:
+      'Assetiko XAUa on Stellar is now on the ReserveWatch list. Assetiko lists the classic asset in its stellar.toml and says Stellar XAUa and XRPL XAUa are separate network assets, not automatically interchangeable on-chain.',
+    bodyHtml: `
+<p class="notice"><b>Dated note, not advice.</b> This brief records a registry addition. It is not investment advice, not an audit, and not proof of reserves.</p>
+
+<h2>What was added</h2>
+<p>On 8 December 2026, ReserveWatch added <a href="/token/stellar-assetiko-xaua">Assetiko Gold (XAUa) on Stellar</a> to its list of tracked tokens. Assetiko lists this classic Stellar asset in its <a href="https://gold.assetiko.com/.well-known/stellar.toml">stellar.toml</a>: asset code <code>XAUa</code>, issuer <code>GB2I4YQVCMSKOFRAQYPRNLMCTGMO7OKHQ4YOBSDJ77BG2MYZYNET27YE</code>. The issuer account's home domain on Stellar is gold.assetiko.com.</p>
+<p>Assetiko XAUa on the XRP Ledger was already tracked as <a href="/token/assetiko-xaua">Assetiko XAUa</a>. The two are separate rows, one for each ledger. Their supplies are not added together.</p>
+
+<h2>What the issuer says</h2>
+<ul>
+<li>Assetiko's stellar.toml says: "Native Stellar XAUa and native XRPL XAUa are separate network assets under the same product framework and are not automatically interchangeable on-chain."</li>
+<li>The same file describes XAUa as "supported by a diversified reserve portfolio that may include allocated physical gold, gold ETFs, gold certificates, cash and cash-equivalent assets." That is Assetiko's own statement about its reserve mix, which it describes as including ETFs and certificates, not only physical gold. ReserveWatch has not checked the reserve.</li>
+<li>Assetiko says each XAUa is intended to represent one fine troy ounce of gold exposure. That is the issuer's own statement.</li>
+</ul>
+
+<h2>What this note does not mean</h2>
+<ul>
+<li>It is not a rating, a buy or sell signal, or an opinion on backing.</li>
+<li>A ledger supply is a token count. It does not show that gold is in a vault.</li>
+<li>A Stellar supply and an XRP Ledger supply for the same project are separate numbers and are not added together.</li>
+</ul>
+
+<h2>Related</h2>
+<p><a href="/token/stellar-assetiko-xaua">Assetiko XAUa on Stellar</a> · <a href="/token/assetiko-xaua">Assetiko XAUa on the XRP Ledger</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/methodology">Methodology</a> · <a href="/disclaimer">Disclaimer</a></p>
+`,
+  },
+  {
     slug: '2026-11-05-unverified-gold-rmeld',
     date: '2026-11-05',
     title: 'Unverified GOLD stays CRITICAL',

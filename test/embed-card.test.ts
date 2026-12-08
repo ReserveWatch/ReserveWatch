@@ -97,7 +97,7 @@ test('embed and learn routes render', async () => {
     assert.match(how.html, /iframe/);
     assert.match(how.html, /\/internal\/beacon/);
     const ids = [...TOKENS, ...CHAIN_TOKENS, ...ETH_TOKENS].map(token => token.id);
-    assert.equal(ids.length, 26);
+    assert.equal(ids.length, 27);
     for (const id of ids) {
       const card = await get(`/embed/${id}`);
       assert.equal(card.status, 200, id);
