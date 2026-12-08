@@ -10,6 +10,7 @@ import {
   type ProductAttestation,
 } from './attestation-fields.js';
 import { compareFaqs, faqBlockHtml } from './token-faqs.js';
+import { numbersDifferFaq, numbersDifferHtml } from './numbers-differ.js';
 import { breadcrumbLd, faqPageLd, SITE_URL, type SeoMeta } from '../seo.js';
 
 export const COMPARE_PATH = '/compare/paxg-vs-xaut';
@@ -77,7 +78,8 @@ ${compareTableHtml(asOf)}
 <p>Token pages:
 ${products.flatMap(row => row.tokenLinks.map(link => `<a href="/token/${esc(link.id)}">${esc(link.name)} (${esc(link.ledger)})</a>`)).join(' · ') || 'None on file'}.</p>
 <p>See also: <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/learn/commodity-token-redemption">How commodity token redemption works</a> · <a href="/attestations">Attestation freshness</a> · <a href="/reports">Monthly reports</a>.</p>
-${faqBlockHtml(faqs)}
+${numbersDifferHtml()}
+${faqBlockHtml([...faqs, numbersDifferFaq()])}
 <p class="meter-cap">${esc(PUBLIC_RECORD_DISCLAIMER)}</p>`;
 }
 
@@ -105,7 +107,7 @@ export function comparePageModel(asOf: string): SeoMeta & { bodyInner: string; h
         isAccessibleForFree: true,
         inLanguage: 'en',
       },
-      faqPageLd(faqs),
+      faqPageLd([...faqs, numbersDifferFaq()]),
     ],
     h1: COMPARE_H1,
     bodyInner: compareArticleHtml(asOf),
