@@ -1,4 +1,6 @@
 import { ATTESTATION_EXPLAINER } from './learn-attestation.js';
+import { ETHEREUM_SUPPLY, SOLANA_SUPPLY } from './learn-chains.js';
+import { CHAIN_PEG_LIQ_USD } from '../ledgers/read.js';
 
 // Learn hub pillar explainers (/learn/:slug). Clear Money Voice: plain words, on-ledger facts, issuer-neutral,
 // no investment advice, no vault-audit or proof-of-reserves claims. Rules described here must match monitor.ts.
@@ -44,29 +46,29 @@ const pill = (t: string) => `<span class="pill">${t}</span>`;
 // ---------- 1. Peg vs spot ----------
 const PEG_VS_SPOT: LearnGuide = {
   slug: 'peg-vs-spot',
-  title: 'Peg vs spot on XRPL · ReserveWatch',
-  h1: 'Peg vs spot: how ReserveWatch compares on-ledger prices with metal prices',
+  title: 'Commodity token peg vs spot · ReserveWatch',
+  h1: 'Peg vs spot: how ReserveWatch compares on-chain prices with metal prices',
   crumb: 'Peg vs spot',
-  description: 'How XRPL gold, silver, and platinum prices are compared with spot, and when a thin pool is not measured. Not advice.',
-  blurb: 'How on-ledger prices are compared with spot, and when the number means something.',
-  datePublished: '2026-10-31', dateModified: '2026-11-06',
-  body: c => `<p class="notice"><b>Short version:</b> For gold, silver, platinum and palladium tokens, ReserveWatch compares two numbers: the <b>spot price</b> of the metal a token says it represents, and the <b>price the token trades at on the XRP Ledger</b>. The gap is the <b>peg deviation</b>. We only grade that gap when the token's AMM pools hold at least about $${n0(c.lowLiqUsd)}. A thin pool or no pool is <b>not measurable</b>, not a broken peg. A peg reading describes trading prices only. It is not proof that metal exists in a vault, and it is not a signal to buy or sell.</p>
+  description: 'How tokenized gold, silver, and platinum prices are compared with spot on XRPL, Solana, and Stellar, and when a thin market is not measured. Not advice.',
+  blurb: 'How on-chain prices are compared with spot on each chain, and when the number means something.',
+  datePublished: '2026-10-31', dateModified: '2026-12-08',
+  body: c => `<p class="notice"><b>Short version:</b> For gold, silver, platinum and palladium tokens, ReserveWatch compares two numbers: the <b>spot price</b> of the metal a token says it represents, and the <b>price the token trades at on its chain</b>. The gap is the <b>peg deviation</b>. On the XRP Ledger we only grade that gap when the token's AMM pools hold at least about $${n0(c.lowLiqUsd)}. On Solana and Stellar we only grade a quoted price when the quote's liquidity is at least $${n0(CHAIN_PEG_LIQ_USD)}. On Ethereum no trading price versus spot is read, so it shows <b>Not measured</b>. A thin market or no market is <b>not measurable</b>, not a broken peg. A peg reading describes trading prices only. It is not proof that metal exists in a vault, and it is not a signal to buy or sell.</p>
 
-<h2>1. The two numbers</h2>
+<h2>1. The two numbers (XRP Ledger)</h2>
 <ul>
 <li><b>Spot price per token.</b> We load the spot price per troy ounce (31.1035 g) for gold, silver, platinum or palladium from a public price API. Then we convert it using the weight each issuer says one token represents. A 1-gram gold token's spot value is the gold price divided by 31.1035.</li>
 <li><b>On-ledger price.</b> We read the token's AMM (automated market maker) pools on the XRP Ledger against three quote assets: <b>XRP</b>, <b>RLUSD</b> and <b>USDV</b> (Valtorum USD). Each pool implies a price from the ratio of its two reserves. If a token has more than one live pool, we take a TVL-weighted average, so deeper pools count more. The token page names which pools contributed.</li>
 </ul>
 <p>Peg deviation = (on-ledger price − spot price per token) ÷ spot price per token, shown as a percentage. A positive number means the token traded above spot; a negative number means below.</p>
 
-<h2>2. Quote assets: XRP, RLUSD and USDV</h2>
+<h2>2. Quote assets on the XRP Ledger: XRP, RLUSD and USDV</h2>
 <ul>
 <li><b>XRP</b> pools are converted to US dollars with a live XRP/USD rate.</li>
 <li><b>RLUSD</b> and <b>USDV</b> pools are valued at a nominal $1 per unit. We do not check those stablecoins' own reserves, and USDV is never graded as a commodity.</li>
 <li>USDV pools were added to the count after the first ledger snapshot (October 30, 2026). Many Assetiko metal pairs trade against USDV, so their liquidity and peg readings now include USDV pools that were not counted before.</li>
 </ul>
 
-<h2>3. When the peg reading is reliable</h2>
+<h2>3. When the XRPL peg reading is reliable</h2>
 <p>A small pool can sit far from spot simply because nobody has traded it back into line. That is a liquidity fact, not a broken peg. So ReserveWatch uses a <b>liquidity gate</b>:</p>
 <ul>
 <li><b>Reliable</b> — the price comes from AMM pools holding at least about <b>$${n0(c.lowLiqUsd)}</b> in total value locked (TVL). Only then is the deviation graded. Under ${c.pegWarnPct}% the comparison says <b>price near spot</b> (measured — a trading price, not a safety rating). From ${c.pegWarnPct}% up to ${c.pegCritPct}% is a prominent caution. ${c.pegCritPct}% or more is critical. The raw check uses the same bands: ${c.badge('ok')}, ${c.badge('warn')}, ${c.badge('critical')}.</li>
@@ -76,19 +78,30 @@ const PEG_VS_SPOT: LearnGuide = {
 <h2>4. Commodities with no spot reference: "not measured"</h2>
 <p>Oil, natural gas, electricity, uranium, copper, diamonds, timber and crops have no single free, public spot price that maps cleanly onto a token. Contracts differ by grade, location and delivery terms. So for those classes ReserveWatch shows <b>"price vs spot not measured"</b> instead of a guess. Every other ledger check (supply, issuer flags, liquidity, holders, domain verification) still runs. Each <a href="/commodities">commodity page</a> explains why.</p>
 
-<h2>5. What a peg reading does — and does not — tell you</h2>
+<h2>5. Solana, Stellar, and Ethereum</h2>
+<p>The same two numbers are used on the other chains, with a quote in place of an AMM pool and a different liquidity gate. They are not blended with the XRPL reading, and a gap on one chain says nothing about the same project on another chain.</p>
+<ul>
+<li><b>Solana.</b> The on-chain price is a quoted USD price per token from the Jupiter price API, with the quote's liquidity. It is converted to a price per troy ounce using the weight the issuer states, then compared with spot.</li>
+<li><b>Stellar.</b> A classic asset is priced by a Horizon path quote into USDC. That quote carries no liquidity figure, so the reading shows the price per troy ounce and says <b>thin market, not graded</b>. A SEP-41 contract is priced by a path quote from the AQUA network AMM API, which also returns a liquidity figure.</li>
+<li><b>Graded only above the gate.</b> On Solana and Stellar a quote is graded only when its liquidity is at least $${n0(CHAIN_PEG_LIQ_USD)}. Under 3% from spot the reading says within that gap of spot, from 3% up to 10% is a caution, and 10% or more is critical. A quote under the gate, or one with no liquidity figure, is not graded.</li>
+<li><b>Ethereum.</b> ReserveWatch reads <code>totalSupply</code> and issuer controls for PAXG and XAUT. It does not read a trading price versus spot, AMM liquidity, or holders for them, so those show as Not measured. A missing price is not a peg of zero.</li>
+</ul>
+<p>Chain guides: <a href="/learn/solana-commodity-token-supply">Solana token supply</a>, <a href="/learn/stellar-gold-supply">Stellar gold supply</a>, <a href="/learn/ethereum-commodity-token-supply">Ethereum token supply</a>.</p>
+
+<h2>6. What a peg reading does — and does not — tell you</h2>
 <ul>
 <li><b>It does</b> show whether the token's on-ledger trading price is close to the value of the metal it says it represents, at the time of reading.</li>
 <li><b>It does not</b> show that the metal exists, is insured, or can be redeemed. ReserveWatch does not audit vaults or custodians, and on-ledger data is not proof of reserves.</li>
 <li><b>It does not</b> tell anyone to buy, sell or hold. A token near spot can still carry other risks (clawback, freeze, concentration); a token far from spot may simply have a thin pool.</li>
 </ul>
 
-${c.liveTable ? `<h2>6. Live readings${c.asOf ? ` <span class="muted" style="font-size:14px;font-weight:400">(as of ${c.asOf})</span>` : ''}</h2>${c.liveTable}<p class="muted">Live values update about every five minutes on each token page and in the free <a href="/api/tokens">JSON API</a> (<code>peg</code> and <code>liquidity</code> fields).</p>` : ''}
+${c.liveTable ? `<h2>7. Live XRPL readings${c.asOf ? ` <span class="muted" style="font-size:14px;font-weight:400">(as of ${c.asOf})</span>` : ''}</h2>${c.liveTable}<p class="muted">This table lists XRPL tokens. Live values update about every five minutes on each token page and in the free <a href="/api/tokens">JSON API</a> (<code>peg</code> and <code>liquidity</code> fields). Solana, Stellar, and Ethereum readings are on <a href="/ledger/all">all ledgers</a>.</p>` : ''}
 
-<p class="muted">Related: <a href="/methodology#peg">Methodology: peg</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/unverified-listings">Unverified listings explained</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+<p class="muted">Related: <a href="/methodology#peg">Methodology: peg</a> · <a href="/ledger/all">All ledgers</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/unverified-listings">Unverified listings explained</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
   faq: c => [
-    { q: 'What is peg deviation?', a: `For gold, silver, platinum and palladium tokens, ReserveWatch compares the spot price of the metal a token says it represents with the price the token trades at on the XRP Ledger. The gap is the peg deviation: (on-ledger price − spot price per token) ÷ spot price per token, shown as a percentage. A positive number means the token traded above spot; a negative number means below. A peg reading describes trading prices only. It is not proof that metal exists in a vault, and it is not a signal to buy or sell.` },
+    { q: 'What is peg deviation?', a: `For gold, silver, platinum and palladium tokens, ReserveWatch compares the spot price of the metal a token says it represents with the price the token trades at on its chain. The gap is the peg deviation: (on-ledger price − spot price per token) ÷ spot price per token, shown as a percentage. A positive number means the token traded above spot; a negative number means below. A peg reading describes trading prices only. It is not proof that metal exists in a vault, and it is not a signal to buy or sell.` },
     { q: 'When is a peg reading graded?', a: `ReserveWatch grades the gap only when the token's AMM pools hold at least about $${n0(c.lowLiqUsd)} in total value locked. Under ${c.pegWarnPct}% the comparison says price near spot (measured, not a safety rating) and the raw check is OK. From ${c.pegWarnPct}% up to ${c.pegCritPct}% is a caution, and the raw check is WARN. ${c.pegCritPct}% or more is critical on both the comparison and the raw check. Pools below that gate, or no pool at all, are not measurable: the comparison shows a gap, not a broken peg, and the raw check stays WARN. If there is no pool, the middle of the best bid and ask on the DEX order book may be shown when the spread is ${c.maxSpreadPct}% or less, but an order-book price is never graded as reliable.` },
+    { q: 'Is peg vs spot read on Solana, Stellar, and Ethereum?', a: `On Solana and Stellar, ReserveWatch compares a quoted USD price per troy ounce with spot, and grades it only when the quote's liquidity is at least $${n0(CHAIN_PEG_LIQ_USD)}: under 3% from spot is within that gap, 3% up to 10% is a caution, and 10% or more is critical. A quote under the gate, or one with no liquidity figure, is not graded. On Ethereum, no trading price versus spot is read for PAXG or XAUT, so it shows Not measured. A missing price is not a peg of zero, and each chain is a separate reading.` },
     { q: 'Which commodities show "price vs spot not measured"?', a: 'Oil, natural gas, electricity, uranium, copper, diamonds, timber and crops have no single free, public spot price that maps cleanly onto a token. For those classes ReserveWatch shows "price vs spot not measured" instead of a guess. Every other ledger check (supply, issuer flags, liquidity, holders, domain verification) still runs.' },
     { q: 'What does a peg reading not show?', a: 'It does not show that the metal exists, is insured, or can be redeemed. ReserveWatch does not audit vaults or custodians, and on-ledger data is not proof of reserves. It does not tell anyone to buy, sell or hold. A token near spot can still carry other risks (clawback, freeze, concentration); a token far from spot may simply have a thin pool.' },
   ],
@@ -188,6 +201,12 @@ export const GLOSSARY: GlossaryTerm[] = [
   { id: 'health-labels', term: 'OK / WARN / CRITICAL', def: c => `The <b>legacy overall</b>. Each raw check is ${c.badge('ok')}, ${c.badge('warn')} or ${c.badge('critical')}, and a token's legacy overall is its worst check. A feature such as clawback, or a gap such as "no pool", still makes that overall WARN. The live comparison (measured, feature, not confirmed / not measurable, caution) is separate and does not rewrite these checks. Neither model is a rating, an audit, an opinion on solvency, or advice. <a href="/methodology">How classification works</a>.` },
   { id: 'peg-deviation', term: 'Peg deviation', def: c => `How far a metal token's on-ledger price is from the spot price of the metal it represents, in percent. Graded only when AMM pools hold at least about $${n0(c.lowLiqUsd)}: under ${c.pegWarnPct}% is price near spot (measured, not a safety rating), ${c.pegWarnPct}–${c.pegCritPct}% is a caution, ${c.pegCritPct}% or more is critical. Below that gate the comparison says not measurable, and the raw check stays WARN. Not measured for commodities without a public spot reference. <a href="/learn/peg-vs-spot">More on peg vs spot</a>.` },
   { id: 'quote-assets', term: 'Quote assets (XRP / RLUSD / USDV)', def: () => `The assets a token's AMM pools are paired against. ReserveWatch reads pools against <b>XRP</b> (converted with a live XRP/USD rate), <b>RLUSD</b> and <b>USDV</b> (Valtorum USD), both valued at a nominal $1. ReserveWatch does not check those stablecoins' own reserves.` },
+  { id: 'mint-authority', term: 'Mint authority (Solana)', def: () => `An optional address on a Solana token mint that can create new tokens. If a mint has no mint authority, its supply is fixed. Setting an authority to None is permanent. It is an issuer control, not an event. <a href="/learn/solana-commodity-token-supply">More on Solana token supply</a>.` },
+  { id: 'freeze-authority', term: 'Freeze authority (Solana)', def: () => `An optional address on a Solana token mint that can freeze a token account. A frozen account keeps its owner, mint, and balance but cannot receive, transfer, or burn tokens until it is thawed. If the authority is revoked, accounts for that mint can no longer be frozen. <a href="/learn/solana-commodity-token-supply">More on Solana token supply</a>.` },
+  { id: 'token-2022', term: 'Token-2022 and permanent delegate (Solana)', def: () => `Token-2022, also called the Token Extension Program, is a superset of Solana's original Token Program with optional extensions. A <b>permanent delegate</b> is a mint-level authority that can authorize transfers and burns for any token account of the mint, and owners cannot revoke it. A <b>pausable</b> mint lets a pause authority stop transfers, mints, and burns for the whole mint. <a href="/learn/solana-commodity-token-supply">More on Token-2022</a>.` },
+  { id: 'stellar-issuer-flags', term: 'Issuer flags (Stellar)', def: () => `Settings on a Stellar issuing account. AUTH_REQUIRED means the issuer must approve an account before it can hold the asset. AUTH_REVOCABLE lets the issuer revoke a trustline's authorization, which freezes the asset held by that account. AUTH_CLAWBACK_ENABLED lets the issuer take back (burn) the asset from trustlines created afterward. AUTH_IMMUTABLE means those authorization flags can no longer be set. <a href="/learn/stellar-gold-supply">More on Stellar gold supply</a>.` },
+  { id: 'erc20-total-supply', term: 'totalSupply (Ethereum ERC-20)', def: () => `The ERC-20 function that returns a token contract's total token supply as an integer in the token's smallest unit. ReserveWatch divides it by ten to the power of the contract's <code>decimals</code>. EIP-20 defines no pause, block list, or freeze. A contract can add them. <a href="/learn/ethereum-commodity-token-supply">More on Ethereum token supply</a>.` },
+  { id: 'upgradeable-proxy', term: 'Upgradeable proxy (Ethereum)', def: () => `A contract that delegates its calls to a separate logic contract. ERC-1967 standardizes the storage slots that hold the logic address and the admin address. The logic address can change, and the standard says a change should emit an event. ReserveWatch shows the addresses it read. It does not label a proxy as good or bad. <a href="/learn/ethereum-commodity-token-supply">More on Ethereum issuer controls</a>.` },
   { id: 'unverified-listing', term: 'Unverified listing / Issuer link unconfirmed', def: () => `Labels for issuers ReserveWatch could not confirm from the project's own sources. "Unverified listing": the project's own list does not include the account (comparison: Critical records conflict; raw check stays critical). "Issuer link unconfirmed": third parties attribute the account to a project, but the project publishes nothing listing it (comparison: Not confirmed; raw check stays warn). Neither is an allegation. <a href="/learn/unverified-listings">What the labels mean</a>.` },
 ];
 
@@ -213,23 +232,29 @@ const glossaryQuestion = (term: string) => ({
   'OK / WARN / CRITICAL': 'What do OK, WARN and CRITICAL mean?',
   'Peg deviation': 'What is peg deviation?',
   'Quote assets (XRP / RLUSD / USDV)': 'What are quote assets (XRP, RLUSD and USDV)?',
+  'Mint authority (Solana)': 'What is a mint authority on Solana?',
+  'Freeze authority (Solana)': 'What is a freeze authority on Solana?',
+  'Token-2022 and permanent delegate (Solana)': 'What are Token-2022 and a permanent delegate on Solana?',
+  'Issuer flags (Stellar)': 'What are Stellar issuer flags?',
+  'totalSupply (Ethereum ERC-20)': 'What is ERC-20 totalSupply on Ethereum?',
+  'Upgradeable proxy (Ethereum)': 'What is an upgradeable proxy on Ethereum?',
   'Unverified listing / Issuer link unconfirmed': 'What do "Unverified listing" and "Issuer link unconfirmed" mean?',
 }[term] ?? `What is ${term}?`);
 
 const GLOSSARY_GUIDE: LearnGuide = {
   slug: 'glossary',
-  title: 'XRPL token glossary · ReserveWatch',
-  h1: 'Glossary: XRPL commodity token terms in plain words',
+  title: 'Commodity token glossary · ReserveWatch',
+  h1: 'Glossary: commodity token terms in plain words',
   crumb: 'Glossary',
-  description: 'Plain definitions for XRPL commodity-token terms: AMM depth, trust lines, clawback, freeze, and peg. Not advice.',
-  blurb: 'Short, plain definitions of every term on ReserveWatch pages.',
-  datePublished: '2026-10-31', dateModified: '2026-11-06',
-  body: c => `<p class="notice">Plain definitions of the words ReserveWatch uses. These describe ledger settings and readings; none of them is investment advice, and none proves reserves. Measured does not mean safe.</p>
+  description: 'Plain definitions for commodity-token terms on XRPL, Solana, Stellar, and Ethereum: AMM depth, trust lines, mint authority, totalSupply, peg. Not advice.',
+  blurb: 'Short, plain definitions of every term on ReserveWatch pages, for every chain tracked.',
+  datePublished: '2026-10-31', dateModified: '2026-12-08',
+  body: c => `<p class="notice">Plain definitions of the words ReserveWatch uses, for XRPL, Solana, Stellar, and Ethereum. These describe ledger settings and readings; none of them is investment advice, and none proves reserves. Measured does not mean safe.</p>
 <p class="muted">Jump to: ${GLOSSARY.map(g => `<a href="#${g.id}">${g.term}</a>`).join(' · ')}</p>
 <dl>${GLOSSARY.map(g => `<dt id="${g.id}" style="margin-top:16px"><h2 style="font-size:1.15em;margin:0">${g.term}</h2></dt><dd style="margin:6px 0 0 0;line-height:1.55">${g.def(c)}</dd>`).join('')}</dl>
-<p class="muted" style="margin-top:24px">Related: <a href="/methodology">Methodology</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze and trust lines</a> · <a href="/learn/xrpl-lending-vault-glossary">Lending vault glossary</a> · <a href="/learn">All guides</a></p>`,
+<p class="muted" style="margin-top:24px">Related: <a href="/methodology">Methodology</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze and trust lines</a> · <a href="/learn/solana-commodity-token-supply">Solana token supply</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/learn/ethereum-commodity-token-supply">Ethereum token supply</a> · <a href="/learn/xrpl-lending-vault-glossary">Lending vault glossary</a> · <a href="/learn">All guides</a></p>`,
   extraLd: url => [{
-    '@context': 'https://schema.org', '@type': 'DefinedTermSet', '@id': url + '#terms', name: 'ReserveWatch glossary of XRPL commodity token terms', url,
+    '@context': 'https://schema.org', '@type': 'DefinedTermSet', '@id': url + '#terms', name: 'ReserveWatch glossary of commodity token terms', url,
     hasDefinedTerm: GLOSSARY.map(g => ({ '@type': 'DefinedTerm', '@id': `${url}#${g.id}`, name: g.term, url: `${url}#${g.id}`, inDefinedTermSet: url + '#terms' })),
   }],
   faq: c => GLOSSARY.map(g => ({ q: glossaryQuestion(g.term), a: plain(g.def(c)) })),
@@ -587,7 +612,7 @@ const VAULT_GLOSSARY: LearnGuide = {
   ],
 };
 
-export const LEARN_GUIDES: LearnGuide[] = [PEG_VS_SPOT, UNVERIFIED, GLOSSARY_GUIDE, XRPL_LENDING_LOANS, ATTESTATION_EXPLAINER, DIAMOND_TOKENIZATION, COMMODITY_REDEMPTION, STELLAR_GOLD, XRPL_ESCROW_QA, VAULT_GLOSSARY];
+export const LEARN_GUIDES: LearnGuide[] = [PEG_VS_SPOT, UNVERIFIED, GLOSSARY_GUIDE, XRPL_LENDING_LOANS, ATTESTATION_EXPLAINER, DIAMOND_TOKENIZATION, COMMODITY_REDEMPTION, STELLAR_GOLD, XRPL_ESCROW_QA, VAULT_GLOSSARY, SOLANA_SUPPLY, ETHEREUM_SUPPLY];
 
 /** FAQ for the clawback pillar (body lives in server.ts). Wording matches that page; no live token lists. */
 export const CLAWBACK_FAQ: { q: string; a: string }[] = [
