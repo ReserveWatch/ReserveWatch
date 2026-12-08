@@ -1,0 +1,149 @@
+{
+  "panelVersion": "panel-v1",
+  "created": "2026-12-04",
+  "source": "/workspace/reservewatch/analytics/ai-citation-questions.md (fixed list created 2026-12-04; Dec 4 baseline run used the Grok Bot web search tool)",
+  "purpose": "Brand-free questions an analyst or answer engine might ask about tokenized commodity reserves and XRPL lending vaults. Questions never contain ReserveWatch or thereservewatch.com; the site is scored only in the results.",
+  "changePolicy": "Keep stable. Any change makes a new panelVersion (panel-v2, ...) with a dated reason, and results are only compared within the same panelVersion and backend.",
+  "panels": {
+    "core": {
+      "label": "Core (15)",
+      "baseline": {
+        "date": "2026-12-04",
+        "backend": "grok-web-search",
+        "cited": 8,
+        "ran": 15
+      }
+    },
+    "vault": {
+      "label": "Vault reserves (5)",
+      "baseline": {
+        "date": "2026-12-04",
+        "backend": "grok-web-search",
+        "cited": 0,
+        "ran": 5
+      }
+    }
+  },
+  "questions": [
+    {
+      "id": "core-xrpl-gold-backed",
+      "panel": "core",
+      "n": 1,
+      "query": "how do I check if a tokenized gold token on XRPL is backed"
+    },
+    {
+      "id": "core-paxg-solana-supply",
+      "panel": "core",
+      "n": 2,
+      "query": "PAXG on Solana supply"
+    },
+    {
+      "id": "core-xrpl-gold-freeze",
+      "panel": "core",
+      "n": 3,
+      "query": "XRPL gold token freeze flag"
+    },
+    {
+      "id": "core-stellar-gold-tokens",
+      "panel": "core",
+      "n": 4,
+      "query": "which gold tokens are on Stellar"
+    },
+    {
+      "id": "core-xls85-escrow",
+      "panel": "core",
+      "n": 5,
+      "query": "what is XLS-85 token escrow"
+    },
+    {
+      "id": "core-reserve-monitor",
+      "panel": "core",
+      "n": 6,
+      "query": "tokenized commodity reserve monitor"
+    },
+    {
+      "id": "core-xaut0-solana-reserves",
+      "panel": "core",
+      "n": 7,
+      "query": "XAUT0 Solana reserves"
+    },
+    {
+      "id": "core-xrpl-gold-list",
+      "panel": "core",
+      "n": 8,
+      "query": "XRPL tokenized gold list"
+    },
+    {
+      "id": "core-independent-por",
+      "panel": "core",
+      "n": 9,
+      "query": "independent proof of reserves tokenized gold"
+    },
+    {
+      "id": "core-attestation-vs-audit",
+      "panel": "core",
+      "n": 10,
+      "query": "tokenized gold attestation vs audit"
+    },
+    {
+      "id": "core-verify-paxg-onchain",
+      "panel": "core",
+      "n": 11,
+      "query": "how to verify PAXG reserves on-chain"
+    },
+    {
+      "id": "core-xrpl-clawback-trustline",
+      "panel": "core",
+      "n": 12,
+      "query": "XRPL clawback freeze trust line gold token"
+    },
+    {
+      "id": "core-vnxau-stellar-solana",
+      "panel": "core",
+      "n": 13,
+      "query": "VNXAU Stellar Solana supply"
+    },
+    {
+      "id": "core-silver-xrpl",
+      "panel": "core",
+      "n": 14,
+      "query": "tokenized silver tokens on XRPL"
+    },
+    {
+      "id": "core-diamonds",
+      "panel": "core",
+      "n": 15,
+      "query": "tokenized diamonds reserve monitoring"
+    },
+    {
+      "id": "vault-lending-vault",
+      "panel": "vault",
+      "n": 16,
+      "query": "what is an XRPL lending vault"
+    },
+    {
+      "id": "vault-first-loss",
+      "panel": "vault",
+      "n": 17,
+      "query": "what is first-loss cover on XRPL"
+    },
+    {
+      "id": "vault-xls65",
+      "panel": "vault",
+      "n": 18,
+      "query": "XRPL single asset vault XLS-65"
+    },
+    {
+      "id": "vault-rlusd-vault-reserves",
+      "panel": "vault",
+      "n": 19,
+      "query": "RLUSD lending vault reserves"
+    },
+    {
+      "id": "vault-impaired-loans",
+      "panel": "vault",
+      "n": 20,
+      "query": "impaired loans XRPL lending protocol"
+    }
+  ]
+}
