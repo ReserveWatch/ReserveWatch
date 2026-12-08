@@ -52,6 +52,8 @@ import { deliverChangeAlerts, deliverVaultStatuses } from './paid/dispatch.js';
 import { mountPaidRoutes, paidTermsBlock } from './paid/routes.js';
 import { developersPage, DEVELOPERS_PATH } from './developers.js';
 import { amendmentsForPage, refreshAmendments, cachedAmendments } from './vaults/amendments.js';
+import { cachedVotes, refreshVotes } from './vaults/votes.js';
+import { registerVoteRoutes } from './vaults/votes-routes.js';
 import { statusHomeTile, vaultsStatusPage, STATUS_FAQ, LEARN_LOANS_PATH } from './vaults/status.js';
 import { SNAPSHOT_KEY_PATH, snapshotPublicKeyDocument, signingKeyFromEnv } from './signing.js';
 import { weeklySnapshotOf, weeklySnapshotSha256, weeklySnapshotSig, weeklySnapshotText } from './weekly-snapshots.js';
@@ -2332,6 +2334,7 @@ function mcpContext(): McpContext {
       } : null;
     },
     vaults: () => vaultsData(),
+    amendmentStatus: () => ({ votes: cachedVotes(DATA_DIR), amendments: amendmentsForPage(DATA_DIR) }),
     claimableBalances: (tokenId?: string) => {
       if (!tokenId) return { explanation: CLAIMABLE_EXPLANATION, entries: claimableList() };
       const token = chainTokenById(tokenId);
@@ -2737,7 +2740,7 @@ function vaultsNotFound(q: express.Request, r: express.Response, what: string) {
 }
 app.get(VAULTS_PATH, (q, r, next) => {
   if (!VAULTS.network) {
-    const out = vaultsStatusPage(amendmentsForPage(DATA_DIR));
+    const out = vaultsStatusPage(amendmentsForPage(DATA_DIR), undefined, cachedVotes(DATA_DIR));
     const pageName = out.title.endsWith(' · ReserveWatch') ? out.title.slice(0, -' · ReserveWatch'.length) : out.title;
     sendVaults(r, {
       ...out,
@@ -3543,7 +3546,7 @@ async function sendLocaleVault(locale: Locale, path: string, r: express.Response
   let body = '';
   let noindex = false;
   if (path === VAULTS_PATH && !VAULTS.network) {
-    body = vaultsStatusPage(cachedAmendments(DATA_DIR)).body;
+    body = vaultsStatusPage(cachedAmendments(DATA_DIR), undefined, cachedVotes(DATA_DIR)).body;
     noindex = false;
   } else if (!VAULTS.network) {
     r.status(404).set('X-Robots-Tag', 'noindex').send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path, noindex: true, body: '<h1>Not found</h1>' }));
@@ -3653,6 +3656,7 @@ app.get('/api/attestations', (_q, r) => {
     entries: presentAttestations(asOf),
   });
 });
+registerVoteRoutes(app, DATA_DIR);
 app.get('/api/escrow-readiness', async (_q, r) => {
   const flags = (snap?.tokens ?? []).map(token => ({
     id: token.id,
@@ -3787,7 +3791,8 @@ if (entry === fileURLToPath(import.meta.url)) {
     setInterval(() => void refreshEthereum(), ETH_REFRESH_MS);
     // VAULTS_REFRESH_SEC=0 serves the cached reading only (previews, demos); nothing is read.
     void refreshAmendments(DATA_DIR);
-    setInterval(() => void refreshAmendments(DATA_DIR), 5 * 60 * 1000);
+    void refreshVotes(DATA_DIR);
+    setInterval(() => { void refreshAmendments(DATA_DIR); void refreshVotes(DATA_DIR); }, 5 * 60 * 1000);
     if (VAULTS.network) {
       try { signMissingDaily(DATA_DIR, VAULTS.network); } catch (e) { console.warn('[vaults] snapshot signatures', (e as Error).message); }
     }

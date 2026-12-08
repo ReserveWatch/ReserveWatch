@@ -4,12 +4,17 @@ import { etTime, NOT_ADVICE, VAULTS_CSS, VAULTS_PATH, type Rendered } from './pa
 import type { Locale } from '../i18n/locales.js';
 import { ui } from '../i18n/ui.js';
 import { AMENDMENT_MAJORITY_DAYS, type AmendmentReading, type MainnetAmendment } from './amendments.js';
+import {
+  cachedVotes, historyWithLive, ledgerUrl, SOURCE_LINKS, VOTE_RULE_PLAIN, RIPPLED_RULE_URL, VOTES_SOURCE_PAGE,
+  type VotesReading,
+} from './votes.js';
+import { HISTORY_SCANNED_FROM, HISTORY_VERIFIED_ON } from './votes-history.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-export const STATUS_TITLE = 'XRPL lending vault amendment status · ReserveWatch';
+export const STATUS_TITLE = 'XRPL lending amendment votes and status · ReserveWatch';
 export const STATUS_H1 = 'XRPL lending vaults are not yet active on mainnet.';
-export const STATUS_DESCRIPTION = 'Live XRPL status for Single Asset Vault and Lending Protocol amendments, with earliest activation times if the majority holds. Not advice.';
+export const STATUS_DESCRIPTION = 'Live validator votes for the XRPL Single Asset Vault and Lending Protocol amendments against the votes needed, with dated majority history. Not advice.';
 export const LEARN_LOANS_PATH = '/learn/xrpl-lending-loans-collateral';
 
 const SPEC: Record<string, { label: string; xls: string; href: string }> = {
@@ -41,12 +46,66 @@ export const STATUS_FAQ: { q: string; a: string }[] = [
     a: 'A method page, daily hashed snapshots, a free JSON API, MCP tools for AI agents, and the vault data under a CC BY 4.0 licence. Pages and API responses are ledger readings, not an audit or a safety rating. Until activation those endpoints are not served.',
   },
   {
+    q: 'How many validator votes does an XRPL amendment need?',
+    a: 'More than 80% of the trusted validators that rippled heard in the latest tally, held for 14 days in a row. rippled takes 80% of the validators heard, rounds down, and requires strictly more votes than that. With 35 validators, 80% is 28, so 29 yes votes are needed. XRPScan\'s API field named threshold shows 28, which is the number a count must beat, not the number needed.',
+  },
+  {
+    q: 'Why did the XRPL lending amendments lose their majority?',
+    a: 'All three lost their majority on Dec 1, 2026 (ledger 108,697,601, 11:51 AM ET). At 11:57 AM ET XRP Ledger Operations said on X that a final round of formal verification of the Lending Protocol found issues to fix, and that the fixes need independent review. The amendments are not enabled and no activation date has been published. ReserveWatch reports the vote counts and the dates; it does not set or predict them.',
+  },
+  {
     q: 'Are XRPL lending loans collateralized on the ledger?',
     a: 'No. XLS-66 loans carry no on-ledger collateral. They rely on off-ledger underwriting and broker terms, and on optional first-loss cover deposited by the broker. First-loss cover is not loan collateral.',
   },
 ];
 
-export function vaultsStatusPage(reading: AmendmentReading, nowIso = new Date().toISOString()): Rendered {
+const EVENT_WORDS = { gained_majority: 'Gained a majority', lost_majority: 'Lost its majority' } as const;
+
+function votesSection(votes: VotesReading, reading: AmendmentReading): string {
+  const rows = votes.counts.map(c => {
+    const spec = SPEC[c.name] ?? { label: c.name, xls: '', href: '' };
+    const a = reading.amendments.find(x => x.name === c.name);
+    const ledgerMajority = a?.enabled === true ? 'Enabled' : a?.enabled === false ? (a.majorityAt ? 'Majority held' : 'No majority') : 'Not measured';
+    const nm = (n: number | null) => (n === null ? '<span class="muted">Not measured</span>' : String(n));
+    return `<tr>
+<td><b>${esc(spec.label)}</b><div class="meter-cap"><code>${esc(c.name)}</code></div></td>
+<td>${nm(c.yes)}${c.validators !== null ? ` of ${c.validators}` : ''}</td>
+<td>${nm(c.needed)}</td>
+<td>${nm(c.short)}</td>
+<td>${esc(ledgerMajority)}</td>
+</tr>`;
+  }).join('');
+  const measured = votes.origin !== 'none';
+  const note = votes.origin === 'live'
+    ? `Vote counts read from the <a href="${esc(VOTES_SOURCE_PAGE)}" target="_blank" rel="noopener">XRPScan</a> public amendments API at ${esc(etTime(votes.asOf))}. XRPScan relays the tally of its rippled node.`
+    : votes.origin === 'cache'
+      ? `Last good reading of the XRPScan public amendments API, taken ${esc(etTime(votes.asOf))}. A fresh reading is being attempted.`
+      : 'The vote count source did not answer, so counts show Not measured. They are never estimated.';
+  const hist = historyWithLive(reading).slice().reverse().map(h => `<tr>
+<td>${esc(etTime(h.closeTimeUtc))}</td>
+<td><code>${esc(h.amendment)}</code></td>
+<td>${esc(EVENT_WORDS[h.event])}</td>
+<td>${h.ledgerIndex > 0 ? `<a href="${esc(ledgerUrl(h.ledgerIndex))}" target="_blank" rel="noopener">${h.ledgerIndex.toLocaleString('en-US')}</a>` : '<span class="muted">Not recorded yet</span>'}</td>
+</tr>`).join('');
+  return `<h2 id="votes">Validator votes against the count needed</h2>
+<p>Yes votes are validators that voted for the amendment in the latest tally. They are shown against the votes needed for a majority. ${measured ? '' : 'No count is shown until the source answers. '}${reading.amendments.some(x => x.enabled === true) ? 'At least one of the three amendments is now enabled on mainnet; see the status table above.' : 'None of the three amendments is enabled, and no activation date exists.'}</p>
+<div class="table-wrap"><table><thead><tr><th>Amendment</th><th>Yes votes</th><th>Votes needed</th><th>Short by</th><th>Majority on ledger</th></tr></thead><tbody>
+${rows}
+</tbody></table></div>
+<p class="vprov">${note}</p>
+<h3 id="rule">How many votes are needed</h3>
+<p>${esc(VOTE_RULE_PLAIN)} Source: <a href="${esc(RIPPLED_RULE_URL)}" target="_blank" rel="noopener">rippled AmendmentTable.cpp</a>, which sets the threshold to 80 percent of the validators heard, rounded down, and passes an amendment only when its votes are greater than that. The XRPL documentation says the same in words: more than 80% support, held for two weeks.</p>
+<h2 id="history">Majority history</h2>
+<p>When each amendment gained or lost a majority, read from the EnableAmendment pseudo-transaction in the named mainnet ledger. History checked ${esc(HISTORY_VERIFIED_ON)}, covering every flag ledger since Sep 15, 2026 (ledger ${HISTORY_SCANNED_FROM.ledgerIndex.toLocaleString('en-US')}); no other majority change for these three amendments appears in that window. Times are Eastern. Each row links to the ledger.</p>
+<div class="table-wrap"><table><thead><tr><th>Time</th><th>Amendment</th><th>Event</th><th>Ledger</th></tr></thead><tbody>
+${hist}
+</tbody></table></div>
+<p><b>Downloads:</b> <a href="/api/amendments/history.csv">history.csv</a> · <a href="/api/amendments/history.json">history.json</a> · <a href="/api/amendments">status and history JSON</a>. MCP tool: <code>get_amendment_status</code> at <code>/mcp</code>. Free, no key.</p>
+<h3 id="reason">Why the majorities were lost, and what is next</h3>
+<p>On Dec 1, 2026 all three amendments lost their majority in ledger 108,697,601. About seven minutes later, at 11:57 AM ET, XRP Ledger Operations posted on X that the final round of formal verification of the Lending Protocol found issues to fix, and that the fixes need independent review (<a href="${esc(SOURCE_LINKS.xrplOperationsPost.url)}" target="_blank" rel="noopener">post</a>). Related public code changes: <a href="${esc(SOURCE_LINKS.xrpld350.url)}" target="_blank" rel="noopener">xrpld 3.5.0</a>, released Dec 4, and <a href="${esc(SOURCE_LINKS.rippledPr8852.url)}" target="_blank" rel="noopener">rippled PR #8852</a>, merged Dec 8, which adds the fixLendingProtocolV1_2 amendment. ReserveWatch is not affiliated with Ripple, the XRPL Foundation or the authors of those changes, and it does not set or predict dates.</p>`;
+}
+
+export function vaultsStatusPage(reading: AmendmentReading, nowIso = new Date().toISOString(), votes: VotesReading = cachedVotes(null)): Rendered {
   const rows = reading.amendments.map(a => {
     const spec = SPEC[a.name] ?? { label: a.name, xls: '', href: '' };
     const st = stateWords(a);
@@ -63,11 +122,12 @@ export function vaultsStatusPage(reading: AmendmentReading, nowIso = new Date().
 <h1>${esc(STATUS_H1)}</h1>
 <p class="lede">ReserveWatch will publish on-chain reserve health for XRPL lending vaults when the XRP Ledger amendments that create them are enabled on mainnet. Until then this page reports amendment status only. ${esc(NOT_ADVICE)}</p>
 <h2 id="status">Amendment status</h2>
-<p>Status is read from the public rippled <code>feature</code> method. Activation needs 80% of validators for ${AMENDMENT_MAJORITY_DAYS} consecutive days. The earliest times below hold only if the majority holds. One lost vote resets the 14-day clock. These are not guaranteed launch times, and ReserveWatch does not control them.</p>
+<p>Status is read from the public rippled <code>feature</code> method. Activation needs more than 80% of validators for ${AMENDMENT_MAJORITY_DAYS} consecutive days. The earliest times below hold only if the majority holds. One lost vote resets the 14-day clock. These are not guaranteed launch times, and ReserveWatch does not control them.</p>
 <div class="table-wrap"><table><thead><tr><th>Amendment</th><th>Majority status</th><th>Majority since</th><th>Earliest activation</th></tr></thead><tbody>
 ${rows}
 </tbody></table></div>
 <p class="vprov">${esc(originNote(reading))} As of ${esc(asOf)}. Page rendered ${esc(etTime(nowIso))}.</p>
+${votesSection(votes, reading)}
 <h2 id="publish">What ReserveWatch will publish at activation</h2>
 <p>When <code>SingleAssetVault</code> is enabled on mainnet, this page is replaced by the live vault section. ReserveWatch will then publish:</p>
 <ul>

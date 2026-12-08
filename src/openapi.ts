@@ -342,6 +342,28 @@ export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unkno
           },
         },
       },
+      '/api/amendments': {
+        get: {
+          operationId: 'getAmendmentStatus',
+          summary: 'XRPL lending amendment votes and majority history',
+          description: 'Yes votes for SingleAssetVault (XLS-65), LendingProtocol and LendingProtocolV1_1 (XLS-66) against the votes needed, read from the public XRPScan amendments API, plus a dated history of each amendment gaining and losing a majority with mainnet ledger numbers. votesNeeded is more than 80% of the validators heard, rounded as rippled does: 29 of 35. xrpscanThresholdField is XRPScan\'s raw threshold (28), the number a count must beat. Values are null when not measured. The amendments are not enabled; no activation date exists. Not advice.',
+          responses: { '200': json({ type: 'object', additionalProperties: true }, 'Status, rule, history and sources.') },
+        },
+      },
+      '/api/amendments/history.json': {
+        get: {
+          operationId: 'getAmendmentHistory',
+          summary: 'Majority gained and lost history (JSON)',
+          responses: { '200': json({ type: 'object', additionalProperties: true }, 'History rows with ledger index, close time and EnableAmendment transaction hash.') },
+        },
+      },
+      '/api/amendments/history.csv': {
+        get: {
+          operationId: 'getAmendmentHistoryCsv',
+          summary: 'Majority gained and lost history (CSV)',
+          responses: { '200': { description: 'CSV with amendment, event, ledger_index, ledger_close_time_utc, enable_amendment_tx_hash, ledger_url, recorded_from_live_feature, note.', content: { 'text/csv': { schema: { type: 'string' } } } } },
+        },
+      },
       '/api/escrow-readiness': {
         get: {
           operationId: 'escrowReadiness',

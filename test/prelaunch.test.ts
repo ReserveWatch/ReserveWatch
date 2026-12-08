@@ -234,7 +234,7 @@ test('OpenAPI Vault schema is additive documentation of existing fields', () => 
 });
 
 test('developers page lists all 12 MCP tools in every mode', () => {
-  const names = ['list_commodity_tokens', 'get_token_reading', 'get_attestation_freshness', 'get_xrpl_escrow_readiness', 'get_stellar_claimable_balances', 'list_vaults', 'get_vault', 'get_broker', 'list_loans', 'get_payment_calendar', 'list_vault_snapshots', 'get_vault_snapshot'];
+  const names = ['list_commodity_tokens', 'get_token_reading', 'get_attestation_freshness', 'get_xrpl_escrow_readiness', 'get_stellar_claimable_balances', 'get_amendment_status', 'list_vaults', 'get_vault', 'get_broker', 'list_loans', 'get_payment_calendar', 'list_vault_snapshots', 'get_vault_snapshot'];
   for (const mode of [null, 'mainnet', 'devnet'] as const) {
     const html = developersPage({ siteUrl: 'https://thereservewatch.com', vaults: mode, daily: [], rateLimitPerMin: 120 }).body;
     for (const n of names) assert.match(html, new RegExp(`<code>${n}</code>`), `${mode} ${n}`);
