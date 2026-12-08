@@ -17,10 +17,12 @@ import { presentFromReport, PRESENTATION_MODEL, type PresentItem, type PresentTo
 import { renderCardShell, renderDetailLead, renderHomeCard, renderLeadShell } from './face.js';
 import { activityPlain, industryTotal, isoWeek, loadActivities, pctLabel, rememberWeek, unknownActivity, VOLUME_METHOD, VOLUME_SOURCE, type VolumeWeek } from './volume.js';
 import { stateAnswer, summarizeState, type StateToken } from './state.js';
-import { badgeEmbed, badgeSvg } from './badge.js';
+import { BADGE_HEIGHT, BADGE_PAGE_DESCRIPTION, BADGE_PAGE_PATH, BADGE_PAGE_TITLE, BADGE_WIDTH, badgeEmbed, badgePageBody, factBadgeSvg, type BadgeListRow } from './badge.js';
+import { LEDGER_NAME, dayBodyHtml, dayDescription, dayPath, dayTitle, neighbourDays, pointForDay, tokenDayRecord, tokenDaySha256, tokenDaySig, tokenDayText, validDay, type DayTokenInfo } from './cite-day.js';
+import { attestationFor } from './content/attestations.js';
 import { clipAtWord, dayNeighbors, describeHeadlines, latestNews, loadNews, newsAnchor, newsByLedger, newsByTag, newsDayTitle, newsDays, newsItemPath, newsLongDay, newsMonDay, newsMonths, newsRss, newsTagTitle, newsText, newsWeek, newsWeekTitle, NEWS_ARCHIVE_TITLE, NEWS_INDEX_TITLE, NEWS_LEDGERS, NEWS_TAGS, snapshotPath, weekItems, type NewsFile, type NewsItem, type NewsLedger, type NewsTag } from './content/news.js';
 import { CHAIN_TOKENS, chainTokenById, chainTokensByClass } from './ledgers/registry.js';
-import { readChainLedgers, SOLANA_ENDPOINT, HORIZON_ENDPOINT, SOROBAN_ENDPOINT, type ChainReading } from './ledgers/read.js';
+import { readChainLedgers, CHAIN_PEG_LIQ_USD, SOLANA_ENDPOINT, HORIZON_ENDPOINT, SOROBAN_ENDPOINT, type ChainReading } from './ledgers/read.js';
 import { placeholderChainReading, presentFromChain } from './ledgers/present.js';
 import { CLAIMABLE_EXPLANATION, SOLANA_VOLUME_METHOD, STELLAR_VOLUME_METHOD, separateLedgers, type LedgerMarketActivity, type TokenMarketActivity } from './ledgers/markets.js';
 import { claimableFor, claimableList, configureSolanaVolumeDir, refreshChainMarkets, solanaActivity, solanaLedgerActivity, stellarActivity, stellarLedgerActivity, type ChainMarketFact } from './ledgers/market-cache.js';
@@ -53,6 +55,8 @@ import { deliverChangeAlerts, deliverVaultStatuses } from './paid/dispatch.js';
 import { mountPaidRoutes, paidTermsBlock } from './paid/routes.js';
 import { developersPage, DEVELOPERS_PATH } from './developers.js';
 import { amendmentsForPage, refreshAmendments, cachedAmendments } from './vaults/amendments.js';
+import { cachedVotes, refreshVotes } from './vaults/votes.js';
+import { registerVoteRoutes } from './vaults/votes-routes.js';
 import { statusHomeTile, vaultsStatusPage, STATUS_FAQ, LEARN_LOANS_PATH } from './vaults/status.js';
 import { SNAPSHOT_KEY_PATH, snapshotPublicKeyDocument, signingKeyFromEnv } from './signing.js';
 import { weeklySnapshotOf, weeklySnapshotSha256, weeklySnapshotSig, weeklySnapshotText } from './weekly-snapshots.js';
@@ -60,6 +64,8 @@ import { chainBlocksHtml, ledgerReadingLine, snapshotIndexClause, snapshotLedger
 import { COMPARE_PATH, COMPARE_H1, comparePageModel, compareTableHtml, compareArticleHtml } from './content/compare-paxg-xaut.js';
 import { LEARN_ATTESTATION_PATH, LEARN_ATTESTATION_SLUG, registryTableHtml, learnAttestationBody, learnAttestationJsonLd } from './content/learn-attestation.js';
 import { tokenProductFaqs, attestationsFaqs, faqBlockHtml, compareFaqs, learnAttestationFaqs } from './content/token-faqs.js';
+import { numbersDifferFaq, numbersDifferHtml } from './content/numbers-differ.js';
+import { goldProductOf } from './content/attestation-fields.js';
 import { listReports, loadReport, reportPageModel, reportsIndexHtml, reportCsv, reportJsonPayload, REPORTS_PATH, REPORTS_INDEX_TITLE, REPORTS_INDEX_DESCRIPTION } from './content/reports.js';
 import { alternatePaths, alternatePathsFor, hasLocaleRoute, isLocale, localizedHref, localizedPath, stripLocale, type Locale, type TranslatedPath } from './i18n/locales.js';
 import { msg } from './i18n/messages.js';
@@ -1292,7 +1298,7 @@ ${sparkSection(t.id, DATA_DIR)}
 </div></details>
 <details class="fold"><summary>Notes</summary><div class="fold-body"><ul>${t.notes.map(n => `<li>${esc(n)}</li>`).join('')}${t.website ? `<li>Issuer info: <a href="${esc(t.website)}" target="_blank" rel="noopener">${esc(t.website)}</a></li>` : ''}</ul></div></details>
 ${t.errors.length ? `<h3>Fetch errors</h3><ul>${t.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
-<details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(t.id)}.svg" alt="${esc(t.name)} on ReserveWatch" width="320" height="64"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + t.id, imageUrl: SITE_URL + '/badge/' + t.id + '.svg', name: t.name, symbol: t.displayCode }))}</code></pre></div></details>
+<details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(t.id)}.svg" alt="${esc(t.name)} on ReserveWatch" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + t.id, imageUrl: SITE_URL + '/badge/' + t.id + '.svg', name: t.name, symbol: t.displayCode }))}</code></pre></div></details>
 ${embedFoldHtml(t.id)}
 ${vaultsPublic() ? tokenVaultLine(vaultsSnap, t.issuer, t.currency) : ''}
 <p class="muted">JSON: <a href="/api/tokens/${esc(t.id)}">/api/tokens/${esc(t.id)}</a> · More ${esc(METAL_NAME[t.metal] ?? t.metal)} tokens: <a href="${classHref(commodityMeta(t.metal).slug)}">${esc(commodityMeta(t.metal).title)} on XRPL</a> · <a href="/methodology">How checks work</a></p>
@@ -1351,9 +1357,9 @@ const METHODOLOGY = () => `
 <p>A reading is an automated pull of public data, plus fields derived from those numbers under the rules on this page. The sources are:</p>
 <ul>
 <li><b>XRP Ledger.</b> Public mainnet servers: account info, gateway balances, trust lines, AMM pools, and order books. Issuer settings such as freeze, clawback, and Allow Trust Line Locking are read from the account.</li>
-<li><b>Solana.</b> A public RPC: <code>getTokenSupply</code> and <code>getAccountInfo</code> for supply and mint or freeze authority.</li>
+<li><b>Solana.</b> A public RPC: <code>getTokenSupply</code> and <code>getAccountInfo</code> for supply and mint or freeze authority. How it works: <a href="/learn/solana-commodity-token-supply">Solana token supply</a>.</li>
 <li><b>Stellar.</b> Horizon for a classic asset, and a public Soroban RPC <code>total_supply</code> for a SEP-41 contract. How the Stellar gold figures are built: <a href="/learn/stellar-gold-supply">Stellar gold supply</a>.</li>
-<li><b>Ethereum.</b> Public JSON-RPC: <code>totalSupply</code>, <code>decimals</code>, and the issuer controls the contract exposes. Each contract address comes from the issuer's own published list.</li>
+<li><b>Ethereum.</b> Public JSON-RPC: <code>totalSupply</code>, <code>decimals</code>, and the issuer controls the contract exposes. Each contract address comes from the issuer's own published list. How it works: <a href="/learn/ethereum-commodity-token-supply">Ethereum token supply</a>.</li>
 <li><b>Metal prices.</b> A public spot price per troy ounce for gold, silver, platinum, and palladium, converted by the weight the issuer says one token represents. Other commodities are not compared with a guessed spot price.</li>
 <li><b>Issuer reports.</b> The <a href="/attestations">registry</a> stores dates, the engagement type in the report's words, the firm, and the PDF with its SHA-256. A custodian list, when one is on file, is labeled as a custodian document and does not replace the independent report.</li>
 </ul>
@@ -1893,7 +1899,7 @@ function clawbackArticleHtml(): string {
 
 <h2>How to check it yourself</h2>
 <p>On XRPL, open the issuer address on a public explorer (each ReserveWatch token page links to one) and read the account flags, or call the ledger's <code>account_info</code> method. On Solana, read the mint account for mint authority, freeze authority, and any permanent delegate. On Stellar, read the issuing account's flags. On Ethereum, read the contract functions the token page names. ReserveWatch shows the same public fields on each token page and in the free <a href="/api/tokens">JSON API</a>.</p>
-<p class="muted">Related: <a href="/methodology">How the checks work</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/xrpl-freeze-clawback-escrow">Freeze, clawback, and token escrow</a> · <a href="/learn/how-diamond-tokenization-works">Diamond tokenization</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/ledger/ethereum">Ethereum</a> · <a href="/ledger/all">All ledgers</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`;
+<p class="muted">Related: <a href="/methodology">How the checks work</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/unverified-listings">Unverified listings</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/xrpl-freeze-clawback-escrow">Freeze, clawback, and token escrow</a> · <a href="/learn/how-diamond-tokenization-works">Diamond tokenization</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/learn/solana-commodity-token-supply">Solana token supply</a> · <a href="/learn/ethereum-commodity-token-supply">Ethereum token supply</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/ledger/ethereum">Ethereum</a> · <a href="/ledger/all">All ledgers</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`;
 }
 
 function clawbackPillar() {
@@ -1962,11 +1968,11 @@ function chainClassSection(c: ClassPage): string {
   const block = (ledger: 'solana' | 'stellar', ledgerName: string) => {
     const rows = tokens.filter(token => token.ledger === ledger);
     if (!rows.length) return '';
-    const supplyGuide = ledger === 'stellar' && c.slug === 'gold' ? ` · <a href="/learn/stellar-gold-supply">How to read Stellar gold supply</a>` : '';
+    const supplyGuide = c.slug !== 'gold' ? '' : ledger === 'stellar' ? ` · <a href="/learn/stellar-gold-supply">How to read Stellar gold supply</a>` : ` · <a href="/learn/solana-commodity-token-supply">How to read Solana token supply</a>`;
     return `<h2>${esc(label)} commodity tokens on ${ledgerName}</h2><ul>${rows.map(token => `<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a> <span class="muted">— ${esc(token.project)}${token.bridged ? ' · bridged' : ''}. Public ${ledgerName} supply and issuer controls. Not a vault check.</span></li>`).join('')}</ul><p><a href="/ledger/${ledger}">All ${ledgerName} commodity tokens</a>${supplyGuide}</p>`;
   };
   const eth = c.slug === 'gold'
-    ? `<h2>${esc(label)} commodity tokens on Ethereum</h2><ul>${ETH_TOKENS.map(token => `<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a> <span class="muted">— ${esc(token.project)}. On-chain supply compared with the issuer's attested token count, and issuer controls. Not a vault check.</span></li>`).join('')}</ul><p><a href="${ETHEREUM_LEDGER_PATH}">All Ethereum commodity tokens</a></p>`
+    ? `<h2>${esc(label)} commodity tokens on Ethereum</h2><ul>${ETH_TOKENS.map(token => `<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a> <span class="muted">— ${esc(token.project)}. On-chain supply compared with the issuer's attested token count, and issuer controls. Not a vault check.</span></li>`).join('')}</ul><p><a href="${ETHEREUM_LEDGER_PATH}">All Ethereum commodity tokens</a> · <a href="/learn/ethereum-commodity-token-supply">How to read Ethereum token supply</a></p>`
     : '';
   return block('solana', 'Solana') + block('stellar', 'Stellar') + eth;
 }
@@ -2197,7 +2203,7 @@ const FAQ_BLOCKS = (): { q: string; a: string; more: string }[] => [
   {
     q: 'Which commodity tokens does ReserveWatch read on Solana and Stellar?',
     a: 'Solana gold: PAX Gold (PAXG), Tether Gold (XAUT0, labeled bridged), Matrixdock Gold (XAUm), DGLD, and VNX Gold (VNXAU). Stellar gold: Matrixdock Gold (XAUm), VNX Gold (VNXAU), and Assetiko Gold (XAUa). Ethereum gold: PAX Gold (PAXG) and Tether Gold (XAUT). Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana or Stellar. Holder counts, when the endpoint does not return them, plus AMM pool tables, order books, xrp-ledger.toml, and the legacy overall are not available on Solana or Stellar. 7-day volume is labeled separately for each ledger and is not added into one total. Ethereum 7-day volume is not measured. None of these readings is a vault check.',
-    more: '<a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/gold">Gold</a> · <a href="/silver">Silver</a>',
+    more: '<a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/learn/solana-commodity-token-supply">Solana token supply</a> · <a href="/learn/ethereum-commodity-token-supply">Ethereum token supply</a> · <a href="/gold">Gold</a> · <a href="/silver">Silver</a>',
   },
   {
     q: 'How should I cite a Solana or Stellar reading?',
@@ -2334,6 +2340,7 @@ function mcpContext(): McpContext {
       } : null;
     },
     vaults: () => vaultsData(),
+    amendmentStatus: () => ({ votes: cachedVotes(DATA_DIR), amendments: amendmentsForPage(DATA_DIR) }),
     claimableBalances: (tokenId?: string) => {
       if (!tokenId) return { explanation: CLAIMABLE_EXPLANATION, entries: claimableList() };
       const token = chainTokenById(tokenId);
@@ -2446,6 +2453,7 @@ function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, l
   const faqs = [
     { q: `Is ${token.displayCode} on ${chainName} backed?`, a: `${token.name} on ${chainName} is a public ledger reading. ReserveWatch can show reported supply and issuer controls. It cannot show that gold is in a vault, that a reserve was audited, or that a holder can redeem. ReserveWatch has not checked any vault. This is not a buy or sell rating.` },
     { q: `What can the ${chainName} ledger not show for ${token.displayCode}?`, a: 'Holder counts when the endpoint does not return them, AMM pool tables, order books, xrp-ledger.toml, and the legacy OK, WARN, and CRITICAL overall are not available on this ledger. 7-day volume is a separate labeled figure. A missing volume read is not measured, not zero. Those gaps are the ledger boundary. They are not a failed check and not proof that metal is missing.' },
+    ...(goldProductOf(token.id, token.displayCode) ? [numbersDifferFaq()] : []),
     ...(token.bridged ? [{ q: `Is ${token.displayCode} on ${chainName} a bridged commodity token?`, a: `${token.name} is labeled bridged. ReserveWatch reads the ${chainName} token the project publishes. It does not check the token on another network, and it does not check a vault.` }] : []),
     ...tokenProductFaqs(token.id, (row.updatedAt || new Date().toISOString()).slice(0, 10)),
   ];
@@ -2477,6 +2485,7 @@ ${citeSummary([
       'ReserveWatch has not audited any vault, and the reading is not a buy or sell rating.',
     ])}
 ${attestationBlock(token.id)}
+${goldProductOf(token.id, token.displayCode) ? numbersDifferHtml() : ''}
 <h2>Short answers</h2>${faqs.map(item => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join('')}
 ${renderLeadShell({ presentation: view.presentation, facts: view.facts, meterVoice: 'quote' })}
 <div class="card stats grid">
@@ -2499,7 +2508,7 @@ ${token.ledger === 'stellar' ? claimableTokenSection(token.id, token.displayCode
 ${sparkSection(token.id, DATA_DIR)}
 <details class="fold"><summary>AMM pools, order book, and trust-line stats</summary><div class="fold-body"><p>Not available on this ledger. ReserveWatch does not publish an AMM table, an order book, a trust-line freeze count, or a legacy OK / WARN / CRITICAL overall for this token.</p></div></details>
 <details class="fold"><summary>Notes</summary><div class="fold-body"><ul>${token.notes.map(n => `<li>${esc(n)}</li>`).join('')}<li>Explorer: <a href="${esc(token.explorerUrl)}" target="_blank" rel="noopener">${esc(token.explorerUrl)}</a></li><li>Address source: <a href="${esc(token.sourceUrl)}" target="_blank" rel="noopener">${esc(token.sourceUrl)}</a></li><li>Issuer site: <a href="${esc(token.website)}" target="_blank" rel="noopener">${esc(token.website)}</a></li></ul></div></details>
-<details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(token.id)}.svg" alt="${esc(token.name)} on ReserveWatch" width="320" height="64"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + token.id, imageUrl: SITE_URL + '/badge/' + token.id + '.svg', name: token.name, symbol: token.displayCode }))}</code></pre></div></details>
+<details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(token.id)}.svg" alt="${esc(token.name)} on ReserveWatch" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + token.id, imageUrl: SITE_URL + '/badge/' + token.id + '.svg', name: token.name, symbol: token.displayCode }))}</code></pre></div></details>
 ${embedFoldHtml(token.id)}
 <p class="muted">JSON: <a href="/api/tokens/${esc(token.id)}">/api/tokens/${esc(token.id)}</a> · <a href="/ledger/${token.ledger}">${chainName} commodity tokens</a> · <a href="/gold">Gold commodity tokens</a>${siblingLinks ? ` · Also on ${chainName}: ${siblingLinks}` : ''}${twinLinks ? ` · Other ledger: ${twinLinks}` : ''} · <a href="/methodology">How checks work</a> · <a href="/disclaimer">Not investment advice and not an audit.</a></p>
 ${historySection(token.id, DATA_DIR)}
@@ -2629,6 +2638,7 @@ app.get('/sitemap.xml', (_q, r) => {
   const live = (snap?.updatedAt ?? new Date().toISOString()).slice(0, 10);
   const xml = sitemapXml(/^\d{4}-\d{2}-\d{2}$/.test(live) ? live : new Date().toISOString().slice(0, 10), LEGAL_UPDATED_ISO, undefined, [
     // /developers is noindex on a test-network preview, so it is listed only in unset and mainnet modes.
+    { path: BADGE_PAGE_PATH, lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.5' },
     ...(isTestNetwork(VAULTS.network) ? [] : [{ path: '/developers', lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.5' }]),
     ...(!VAULTS.network ? [{ path: VAULTS_PATH, lastmod: new Date().toISOString().slice(0, 10), changefreq: 'hourly', priority: '0.7' }] : []),
     ...(vaultsPublic() ? vaultsSitemapUrls() : []),
@@ -2739,7 +2749,7 @@ function vaultsNotFound(q: express.Request, r: express.Response, what: string) {
 }
 app.get(VAULTS_PATH, (q, r, next) => {
   if (!VAULTS.network) {
-    const out = vaultsStatusPage(amendmentsForPage(DATA_DIR));
+    const out = vaultsStatusPage(amendmentsForPage(DATA_DIR), undefined, cachedVotes(DATA_DIR));
     const pageName = out.title.endsWith(' · ReserveWatch') ? out.title.slice(0, -' · ReserveWatch'.length) : out.title;
     sendVaults(r, {
       ...out,
@@ -2997,29 +3007,97 @@ ${citeLine('/state', summary.asOf)}</div>`,
   });
 }
 app.get('/state', (_q, r) => { r.send(statePage()); });
-app.get('/badge/:file', (q, r) => {
-  const id = String(q.params.file).replace(/\.svg$/i, '');
-  const send = (name: string, symbol: string, line: string, status = 200) => {
-    r.status(status);
-    r.set('Content-Type', 'image/svg+xml; charset=utf-8');
-    r.set('Cache-Control', 'public, max-age=300');
-    r.set('X-Content-Type-Options', 'nosniff');
-    r.send(badgeSvg({ name, symbol, line }));
-  };
+/** One tracked token on any ledger, with its newest saved reading. Never sums across ledgers. */
+interface TrackedFacts extends DayTokenInfo { supply: number | null; readAt: string | null; gramsPerToken: number }
+function trackedFacts(id: string): TrackedFacts | null {
   const def = TOKENS.find(x => x.id === id);
   if (def) {
     const t = snap?.tokens.find(x => x.id === id);
-    return void send(def.name, def.displayCode, t?.activity ? activityPlain(t.activity) : 'Reading not loaded');
+    return { id, name: def.name, displayCode: def.displayCode, ledger: 'xrpl', supply: t?.supply.circulating ?? null, readAt: t?.updatedAt ?? null, gramsPerToken: def.gramsPerToken };
   }
   const chain = chainTokenById(id);
-  if (!chain) return void send('Unknown token', '—', 'Not on ReserveWatch', 404);
-  const live = chainReadings.find(row => row.id === chain.id);
-  const line = !live || live.supply == null
-    ? 'Supply not in this reading'
-    : live.supply === 0 && chain.ledger === 'stellar'
-      ? '0 issued on Stellar'
-      : `${fmtNum(troyOz(live.supply, chain.gramsPerToken))} troy oz listed`;
-  send(chain.name, chain.displayCode, line);
+  if (chain) {
+    const live = chainReadings.find(row => row.id === chain.id);
+    return { id, name: chain.name, displayCode: chain.displayCode, ledger: chain.ledger, supply: live?.supply ?? null, readAt: live?.updatedAt ?? null, gramsPerToken: chain.gramsPerToken };
+  }
+  const eth = ethTokenById(id);
+  if (eth) {
+    const live = ethReadings.find(row => row.id === eth.id);
+    return { id, name: eth.name, displayCode: eth.displayCode, ledger: 'ethereum', supply: live?.supply ?? null, readAt: live?.updatedAt ?? null, gramsPerToken: 0 };
+  }
+  return null;
+}
+/** Issuer's own latest report date on file (reserve date), or null. */
+function issuerReportDate(id: string): string | null {
+  try { const a = attestationFor(id); return a.reserveDate ?? a.reportDate ?? null; } catch { return null; }
+}
+function badgeRows(): BadgeListRow[] {
+  const ids = [...TOKENS.map(x => x.id), ...CHAIN_TOKENS.map(x => x.id), ...ETH_TOKENS.map(x => x.id)];
+  return ids.map(id => trackedFacts(id)).filter((x): x is TrackedFacts => !!x).map(x => ({ id: x.id, name: x.name, code: x.displayCode, ledger: LEDGER_NAME[x.ledger] }));
+}
+app.get(BADGE_PAGE_PATH, (_q, r) => {
+  r.set('Cache-Control', 'public, max-age=600');
+  r.send(page({ title: BADGE_PAGE_TITLE, description: BADGE_PAGE_DESCRIPTION, path: BADGE_PAGE_PATH, jsonLd: [breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Token facts badge', path: BADGE_PAGE_PATH }])], body: badgePageBody(badgeRows(), SITE_URL) }));
+});
+app.get('/badge/:file', (q, r) => {
+  const id = String(q.params.file).replace(/\.svg$/i, '');
+  const f = trackedFacts(id);
+  r.set('Content-Type', 'image/svg+xml; charset=utf-8');
+  r.set('X-Content-Type-Options', 'nosniff');
+  r.set('X-Robots-Tag', 'noindex');
+  // The image follows the ledger poll. Five minutes in browsers and shared caches, then a stale copy may be served while it refreshes.
+  if (!f) {
+    r.status(404).set('Cache-Control', 'public, max-age=60');
+    return void r.send(factBadgeSvg({ name: 'Unknown token', code: '—', ledger: 'Not tracked', supply: null, issuerReportDate: null, readAt: null }));
+  }
+  r.set('Cache-Control', 'public, max-age=300, s-maxage=300, stale-while-revalidate=3600');
+  r.send(factBadgeSvg({ name: f.name, code: f.displayCode, ledger: LEDGER_NAME[f.ledger], supply: f.supply, issuerReportDate: issuerReportDate(id), readAt: f.readAt }));
+});
+
+// ---------- Cite this day: /token/{id}/on/{YYYY-MM-DD}, plus .json and .json.sig ----------
+/** Noindex on purpose, so ~90 days of pages per token do not become thin indexed pages. They stay out of the sitemap. */
+function dayNotFound(urlPath: string, message: string) {
+  return page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: urlPath, noindex: true, body: `<h1>Not found</h1><p>${esc(message)} <a href="/commodities">Browse tracked tokens</a>.</p>` });
+}
+app.get('/token/:id/on/:file', (q, r) => {
+  const id = String(q.params.id);
+  const file = String(q.params.file);
+  const m = /^(\d{4}-\d{2}-\d{2})(\.json|\.json\.sig)?$/.exec(file);
+  const noindex = () => r.set('X-Robots-Tag', 'noindex');
+  const f = trackedFacts(id);
+  if (!m || !validDay(m[1]) || !f) {
+    noindex();
+    if (m && m[2]) return void r.status(404).type('text/plain').send('no reading for that token and day');
+    return void r.status(404).send(dayNotFound(q.path, !f ? 'Unknown token.' : 'Use a date written YYYY-MM-DD.'));
+  }
+  const days = tokenHistory(id, DATA_DIR).days;
+  const point = pointForDay(days, m[1]);
+  if (!point) {
+    noindex();
+    if (m[2]) return void r.status(404).type('text/plain').send('no reading for that token and day');
+    return void r.status(404).send(dayNotFound(q.path, `No saved reading for ${f.displayCode} on ${m[1]}. Days are kept for a limited time.`));
+  }
+  const record = tokenDayRecord(f, point, SITE_URL);
+  const text = tokenDayText(record);
+  const open = m[1] >= new Date().toISOString().slice(0, 10);
+  const cache = open ? 'public, max-age=300' : 'public, max-age=86400';
+  noindex();
+  if (m[2] === '.json.sig') {
+    const sig = tokenDaySig(text);
+    if (sig == null) return void r.status(404).type('text/plain').send('no signature on this host right now');
+    return void r.type('text/plain; charset=utf-8').set('Cache-Control', cache).send(sig);
+  }
+  if (m[2] === '.json') {
+    return void r.set('Content-Type', 'application/json; charset=utf-8').set('Cache-Control', cache).set('X-Content-SHA256', tokenDaySha256(text)).send(text);
+  }
+  const sig = tokenDaySig(text);
+  const near = neighbourDays(days, m[1]);
+  r.set('Cache-Control', cache);
+  r.send(page({
+    title: dayTitle(f.displayCode, f.ledger, m[1]), description: dayDescription(record), path: dayPath(id, m[1]), noindex: true, canonical: true,
+    jsonLd: [breadcrumbLd([{ name: 'Home', path: '/' }, { name: f.name, path: `/token/${id}` }, { name: m[1], path: dayPath(id, m[1]) }])],
+    body: dayBodyHtml({ record, sha256: tokenDaySha256(text), signature: sig ? sig.trim() : null, siteUrl: SITE_URL, openDay: open, prev: near.prev, next: near.next }),
+  }));
 });
 
 function embedCatalog(): { id: string; name: string; ledger: string }[] {
@@ -3566,7 +3644,7 @@ async function sendLocaleVault(locale: Locale, path: string, r: express.Response
   let body = '';
   let noindex = false;
   if (path === VAULTS_PATH && !VAULTS.network) {
-    body = vaultsStatusPage(cachedAmendments(DATA_DIR)).body;
+    body = vaultsStatusPage(cachedAmendments(DATA_DIR), undefined, cachedVotes(DATA_DIR)).body;
     noindex = false;
   } else if (!VAULTS.network) {
     r.status(404).set('X-Robots-Tag', 'noindex').send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path, noindex: true, body: '<h1>Not found</h1>' }));
@@ -3678,6 +3756,7 @@ app.get('/api/attestations', (_q, r) => {
     calendarUrl: `${SITE_URL}${CALENDAR_PATH}`,
   });
 });
+registerVoteRoutes(app, DATA_DIR);
 app.get('/api/escrow-readiness', async (_q, r) => {
   const flags = (snap?.tokens ?? []).map(token => ({
     id: token.id,
@@ -3812,7 +3891,8 @@ if (entry === fileURLToPath(import.meta.url)) {
     setInterval(() => void refreshEthereum(), ETH_REFRESH_MS);
     // VAULTS_REFRESH_SEC=0 serves the cached reading only (previews, demos); nothing is read.
     void refreshAmendments(DATA_DIR);
-    setInterval(() => void refreshAmendments(DATA_DIR), 5 * 60 * 1000);
+    void refreshVotes(DATA_DIR);
+    setInterval(() => { void refreshAmendments(DATA_DIR); void refreshVotes(DATA_DIR); }, 5 * 60 * 1000);
     if (VAULTS.network) {
       try { signMissingDaily(DATA_DIR, VAULTS.network); } catch (e) { console.warn('[vaults] snapshot signatures', (e as Error).message); }
     }
@@ -3917,7 +3997,7 @@ function localeLearnIndex(locale: ProseLocale): string {
   const title = locale === 'es' ? 'Guías · ReserveWatch' : locale === 'ja' ? '案内 · ReserveWatch' : '안내 · ReserveWatch';
   const attestation = ['/learn/attestation-vs-audit-vs-proof-of-reserves', locale === 'es' ? 'Atestación, auditoría y prueba de reservas' : locale === 'ja' ? '証明、監査、準備金の証明' : '증명, 감사, 준비금 증명'] as const;
   const before = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary'];
-  const after = ['how-diamond-tokenization-works', 'commodity-token-redemption'];
+  const after = ['how-diamond-tokenization-works', 'commodity-token-redemption', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply'];
   const guides = [
     ...before.map(slug => [`/learn/${slug}`, localeLearnCopy(locale, slug).h1] as const),
     attestation,
@@ -3931,6 +4011,16 @@ function localeLearnIndex(locale: ProseLocale): string {
 }
 function localeLearnExtra(slug: string, locale: ProseLocale): string | null {
   const text: Record<string, Record<ProseLocale, string>> = {
+    'solana-commodity-token-supply': {
+      es: '<p>En Solana, un token es una cuenta de emisión (mint). El mint guarda el suministro total, los decimales, una autoridad de emisión opcional que puede crear más tokens y una autoridad de congelación opcional que puede congelar la cuenta de un tenedor. Sin autoridad de emisión, el suministro es fijo. Un mint de Token-2022 puede añadir un delegado permanente, que puede autorizar transferencias y quemas de cualquier cuenta, o una pausa. ReserveWatch lee el suministro con getTokenSupply y muestra las autoridades que devuelve el punto de acceso público. El suministro de Solana no se suma al de otras cadenas. Un recuento de tokens no muestra que el oro esté en una bóveda. No es asesoramiento. <a href="/learn/solana-commodity-token-supply">La guía en inglés</a> cita la documentación de Solana.</p>',
+      ja: '<p>Solanaでは、トークンはミントアカウントです。ミントには総供給、小数桁、新しいトークンを作れる任意のミント権限、保有者のトークンアカウントを凍結できる任意の凍結権限があります。ミント権限がなければ供給は固定です。Token-2022のミントには、どのアカウントの移転やバーンも承認できる永続デリゲートや、一時停止を加えられます。ReserveWatchはgetTokenSupplyで供給を読み、公開エンドポイントが返す権限を示します。Solanaの供給は他のチェーンと足しません。トークンの数は、金が保管庫にあることを示しません。助言ではありません。<a href="/learn/solana-commodity-token-supply">英語の案内</a>はSolanaの公式文書を引用しています。</p>',
+      ko: '<p>Solana에서 토큰은 민트 계정입니다. 민트에는 총공급, 소수 자릿수, 새 토큰을 만들 수 있는 선택적 민트 권한, 보유자의 토큰 계정을 동결할 수 있는 선택적 동결 권한이 있습니다. 민트 권한이 없으면 공급은 고정입니다. Token-2022 민트는 모든 계정의 이전과 소각을 승인할 수 있는 영구 위임자나 일시 중지를 추가할 수 있습니다. ReserveWatch는 getTokenSupply로 공급을 읽고 공개 엔드포인트가 돌려주는 권한을 보여 줍니다. Solana의 공급은 다른 체인과 더하지 않습니다. 토큰 수는 금이 금고에 있음을 보여 주지 않습니다. 자문이 아닙니다. <a href="/learn/solana-commodity-token-supply">영어 안내</a>는 Solana 공식 문서를 인용합니다.</p>',
+    },
+    'ethereum-commodity-token-supply': {
+      es: '<p>En Ethereum, un token de oro es un contrato inteligente que sigue el estándar ERC-20 (EIP-20). El estándar da a cada token la función totalSupply(), que devuelve el suministro total. ReserveWatch la lee para PAX Gold (PAXG) y Tether Gold (XAUT). EIP-20 no define una pausa, una lista de bloqueo ni una congelación de direcciones. Un contrato puede añadirlas, y ReserveWatch lee las que cada contrato expone. El suministro de Ethereum no se suma al de otras cadenas. Un recuento de tokens no muestra que el oro esté en una bóveda. No es asesoramiento. <a href="/learn/ethereum-commodity-token-supply">La guía en inglés</a> cita EIP-20 y ERC-1967.</p>',
+      ja: '<p>Ethereumでは、金のトークンはERC-20（EIP-20）に従うスマートコントラクトです。標準はすべてのトークンにtotalSupply()を与え、総供給を返します。ReserveWatchはPAX Gold（PAXG）とTether Gold（XAUT）についてそれを読みます。EIP-20は一時停止、ブロックリスト、アドレス凍結を定義していません。コントラクトが追加でき、ReserveWatchは各コントラクトが公開しているものを読みます。Ethereumの供給は他のチェーンと足しません。トークンの数は、金が保管庫にあることを示しません。助言ではありません。<a href="/learn/ethereum-commodity-token-supply">英語の案内</a>はEIP-20とERC-1967を引用しています。</p>',
+      ko: '<p>Ethereum에서 금 토큰은 ERC-20(EIP-20)을 따르는 스마트 컨트랙트입니다. 이 표준은 모든 토큰에 총공급을 돌려주는 totalSupply() 함수를 줍니다. ReserveWatch는 PAX Gold(PAXG)와 Tether Gold(XAUT)에 대해 이를 읽습니다. EIP-20은 일시 중지, 차단 목록, 주소 동결을 정의하지 않습니다. 컨트랙트가 추가할 수 있으며 ReserveWatch는 각 컨트랙트가 공개하는 것을 읽습니다. Ethereum의 공급은 다른 체인과 더하지 않습니다. 토큰 수는 금이 금고에 있음을 보여 주지 않습니다. 자문이 아닙니다. <a href="/learn/ethereum-commodity-token-supply">영어 안내</a>는 EIP-20과 ERC-1967을 인용합니다.</p>',
+    },
     'stellar-gold-supply': {
       es: '<p>En Stellar, ReserveWatch lee tres tokens de oro: Matrixdock Gold (XAUm), un contrato SEP-41, y VNX Gold (VNXAU) y Assetiko Gold (XAUa), activos clásicos. El suministro clásico sale de Horizon: saldos autorizados, saldos para mantener pasivos, saldos reclamables, pools y contratos, cuando esas partes llegan. El de un SEP-41 es <code>total_supply</code>. Las cifras no se suman entre sí ni con otras cadenas. Un recuento de tokens no muestra que el oro esté en una bóveda. No es asesoramiento. <a href="/learn/stellar-gold-supply">La guía en inglés</a> cita la documentación de Horizon.</p>',
       ja: '<p>Stellarでは、ReserveWatchは三つの金トークンを読みます。SEP-41契約のMatrixdock Gold（XAUm）と、クラシック資産のVNX Gold（VNXAU）とAssetiko Gold（XAUa）です。クラシックの供給はHorizonの数値の合計です。SEP-41は<code>total_supply</code>です。数値は互いに足さず、他の台帳とも足しません。トークンの数は、金が保管庫にあることを示しません。助言ではありません。</p>',
@@ -3951,7 +4041,7 @@ function localeLearnExtra(slug: string, locale: ProseLocale): string | null {
 }
 
 function localeLearn(slug: string, locale: ProseLocale): string | null {
-  const known = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary'];
+  const known = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply'];
   if (!known.includes(slug)) return null;
   const titled = localeLearnCopy(locale, slug);
   const extra = localeLearnExtra(slug, locale);
@@ -3963,10 +4053,10 @@ function localeLearn(slug: string, locale: ProseLocale): string | null {
         : '<p>XRP Ledger에서 대출 프로토콜의 대출은 원장 위에서 담보 없는 고정 기간 대출입니다. Loan 항목에 담보 자산 칸이 없습니다. 기록을 공개하면 <code>collateral_asset</code>은 <code>null</code>입니다. 칸이 없는 것은 담보의 0이 아닙니다. 선순위 손실 커버(CoverAvailable, CoverRateMinimum, CoverRateLiquidation)는 브로커의 선택적 자본이며 대출의 담보가 아닙니다. LendingProtocolV1_1에서는 새 브로커를 폐쇄형 볼트에 대해서만 만들 수 있습니다. 자문도 감사도, 금고를 검증했다는 주장도 아닙니다.</p>')
     : slug === 'peg-vs-spot'
       ? (locale === 'es'
-        ? `<p>La paridad es la distancia entre el precio del libro y el spot del metal. Solo se marca cuando los pools AMM tienen al menos unos ${n0(LOW_LIQ_USD)} USD. Por debajo de ${PEG_WARN_PCT}% está cerca del spot. Desde ahí y por debajo de ${PEG_CRIT_PCT}% es precaución. ${PEG_CRIT_PCT}% o más, en un pool profundo, es crítico. Un pool fino o inexistente es no medible, no una paridad rota. No es prueba de que el metal esté en una bóveda.</p>`
+        ? `<p>La paridad es la distancia entre el precio en la cadena y el spot del metal. En XRPL solo se marca cuando los pools AMM tienen al menos unos ${n0(LOW_LIQ_USD)} USD. En Solana y Stellar solo se marca una cotización con liquidez de al menos ${n0(CHAIN_PEG_LIQ_USD)} USD. En Ethereum no se lee un precio frente al spot y se muestra como no medido. En XRPL, por debajo de ${PEG_WARN_PCT}% está cerca del spot. Desde ahí y por debajo de ${PEG_CRIT_PCT}% es precaución. ${PEG_CRIT_PCT}% o más, en un pool profundo, es crítico. Un pool fino o inexistente es no medible, no una paridad rota. No es prueba de que el metal esté en una bóveda.</p>`
         : locale === 'ja'
-          ? `<p>ペッグは台帳上の価格と金属のスポットとの距離です。AMMプールが少なくともおよそ${n0(LOW_LIQ_USD)}米ドルあるときだけ扱います。${PEG_WARN_PCT}%未満はスポットに近いです。そこから${PEG_CRIT_PCT}%未満は注意です。深いプールで${PEG_CRIT_PCT}%以上は重大です。薄いプールやプールがないことは測定できないのであり、ペッグの破綻ではありません。金属が保管庫にある証明ではありません。</p>`
-          : `<p>페그는 원장 가격과 금속 현물 사이의 거리입니다. AMM 풀이 적어도 약 ${n0(LOW_LIQ_USD)}달러일 때만 다룹니다. ${PEG_WARN_PCT}% 미만은 현물에 가깝습니다. 거기서 ${PEG_CRIT_PCT}% 미만은 주의입니다. 깊은 풀에서 ${PEG_CRIT_PCT}% 이상은 중대입니다. 얇거나 없는 풀은 측정할 수 없음이지 깨진 페그가 아닙니다. 금속이 금고에 있다는 증거가 아닙니다.</p>`)
+          ? `<p>ペッグはチェーン上の価格と金属のスポットとの距離です。XRPLではAMMプールが少なくともおよそ${n0(LOW_LIQ_USD)}米ドルあるときだけ扱います。SolanaとStellarでは、流動性が少なくとも${n0(CHAIN_PEG_LIQ_USD)}米ドルの気配値だけを扱います。Ethereumではスポットとの価格差を読まず、未測定と表示します。XRPLでは${PEG_WARN_PCT}%未満はスポットに近いです。そこから${PEG_CRIT_PCT}%未満は注意です。深いプールで${PEG_CRIT_PCT}%以上は重大です。薄いプールやプールがないことは測定できないのであり、ペッグの破綻ではありません。金属が保管庫にある証明ではありません。</p>`
+          : `<p>페그는 체인 위 가격과 금속 현물 사이의 거리입니다. XRPL에서는 AMM 풀이 적어도 약 ${n0(LOW_LIQ_USD)}달러일 때만 다룹니다. Solana와 Stellar에서는 유동성이 적어도 ${n0(CHAIN_PEG_LIQ_USD)}달러인 호가만 다룹니다. Ethereum에서는 현물 대비 가격을 읽지 않고 측정되지 않음으로 표시합니다. XRPL에서 ${PEG_WARN_PCT}% 미만은 현물에 가깝습니다. 거기서 ${PEG_CRIT_PCT}% 미만은 주의입니다. 깊은 풀에서 ${PEG_CRIT_PCT}% 이상은 중대입니다. 얇거나 없는 풀은 측정할 수 없음이지 깨진 페그가 아닙니다. 금속이 금고에 있다는 증거가 아닙니다.</p>`)
       : slug === 'unverified-listings'
         ? (locale === 'es'
           ? '<p>«Unverified listing» significa que la lista publicada del proyecto no incluye la cuenta del emisor. La comparación lo muestra como conflicto de registros. «Issuer link unconfirmed» significa que terceros atribuyen la cuenta, pero el proyecto no publica una página ni un xrp-ledger.toml que la liste. Nada contradice el enlace. Ninguna etiqueta es una acusación ni dice que el token carezca de respaldo. No es una auditoría.</p>'
@@ -3975,10 +4065,10 @@ function localeLearn(slug: string, locale: ProseLocale): string | null {
             : '<p>«Unverified listing»은 프로젝트의 공개 목록에 발행자 계정이 없다는 뜻입니다. 비교는 기록 충돌로 보여 줍니다. «Issuer link unconfirmed»는 제3자가 계정을 프로젝트에 돌리지만, 프로젝트가 페이지나 xrp-ledger.toml을 내지 않는다는 뜻입니다. 연결을 부정하는 것은 없습니다. 두 라벨 모두 고발이 아니고, 토큰에 담보가 없다고 말하지 않습니다. 감사가 아닙니다.</p>')
         : slug === 'glossary'
           ? (locale === 'es'
-            ? '<p>Línea de confianza: el enlace que hay que abrir para tener un token. Clawback: el emisor puede retirar tokens si activó allowTrustLineClawback. Global Freeze: detiene el token para todos. NoFreeze: renuncia a la congelación individual y a deep freeze, no a Global Freeze. RequireAuth: el emisor aprueba cada línea. AMM TVL: el valor en dólares del pool. Paridad: distancia al spot, solo si el pool es profundo. Suministro circulante: obligaciones menos tesorería. Cuenta tokens, no prueba el metal. OK, WARN y CRITICAL son el agregado legado, no una recomendación.</p>'
+            ? '<p>Línea de confianza: el enlace que hay que abrir para tener un token. Clawback: el emisor puede retirar tokens si activó allowTrustLineClawback. Global Freeze: detiene el token para todos. NoFreeze: renuncia a la congelación individual y a deep freeze, no a Global Freeze. RequireAuth: el emisor aprueba cada línea. AMM TVL: el valor en dólares del pool. Paridad: distancia al spot, solo si el pool es profundo. Suministro circulante: obligaciones menos tesorería. En Solana, la autoridad de emisión puede crear tokens y la de congelación puede congelar una cuenta. En Stellar, AUTH_REQUIRED, AUTH_REVOCABLE y AUTH_CLAWBACK_ENABLED son marcas del emisor. En Ethereum, totalSupply() devuelve el suministro total. Cuenta tokens, no prueba el metal. OK, WARN y CRITICAL son el agregado legado, no una recomendación.</p>'
             : locale === 'ja'
-              ? '<p>トラストラインは、トークンを持つために開く接続です。Clawbackは、allowTrustLineClawbackがオンなら発行者がトークンを引き戻せることです。Global Freezeは全員の移動を止めます。NoFreezeは個別凍結とディープフリーズの放棄であり、Global Freezeを止めません。RequireAuthは各ラインの承認です。AMM TVLはプールのドル価値です。ペッグはスポットとの距離で、プールが深いときだけです。流通供給は債務から財務を引いたものです。トークンを数え、金属は証明しません。OK、WARN、CRITICALは従来の総合であり、推奨ではありません。</p>'
-              : '<p>트러스트 라인은 토큰을 보유하려고 여는 연결입니다. Clawback은 allowTrustLineClawback이 켜져 있으면 발행자가 토큰을 거둬 갈 수 있다는 뜻입니다. Global Freeze는 모두의 이동을 멈춥니다. NoFreeze는 개별 동결과 딥 프리즈의 포기이며 Global Freeze를 막지 않습니다. RequireAuth는 각 라인의 승인입니다. AMM TVL은 풀의 달러 가치입니다. 페그는 현물과의 거리이며 풀이 깊을 때만입니다. 유통 공급은 채무에서 금고를 뺀 값입니다. 토큰을 세지 금속을 증명하지 않습니다. OK, WARN, CRITICAL은 이전 종합이며 추천이 아닙니다.</p>')
+              ? '<p>トラストラインは、トークンを持つために開く接続です。Clawbackは、allowTrustLineClawbackがオンなら発行者がトークンを引き戻せることです。Global Freezeは全員の移動を止めます。NoFreezeは個別凍結とディープフリーズの放棄であり、Global Freezeを止めません。RequireAuthは各ラインの承認です。AMM TVLはプールのドル価値です。ペッグはスポットとの距離で、プールが深いときだけです。流通供給は債務から財務を引いたものです。Solanaではミント権限が新しいトークンを作れ、凍結権限がアカウントを凍結できます。StellarのAUTH_REQUIRED、AUTH_REVOCABLE、AUTH_CLAWBACK_ENABLEDは発行者のフラグです。EthereumではERC-20のtotalSupply()が総供給を返します。トークンを数え、金属は証明しません。OK、WARN、CRITICALは従来の総合であり、推奨ではありません。</p>'
+              : '<p>트러스트 라인은 토큰을 보유하려고 여는 연결입니다. Clawback은 allowTrustLineClawback이 켜져 있으면 발행자가 토큰을 거둬 갈 수 있다는 뜻입니다. Global Freeze는 모두의 이동을 멈춥니다. NoFreeze는 개별 동결과 딥 프리즈의 포기이며 Global Freeze를 막지 않습니다. RequireAuth는 각 라인의 승인입니다. AMM TVL은 풀의 달러 가치입니다. 페그는 현물과의 거리이며 풀이 깊을 때만입니다. 유통 공급은 채무에서 금고를 뺀 값입니다. Solana에서는 민트 권한이 새 토큰을 만들 수 있고 동결 권한이 계정을 동결할 수 있습니다. Stellar의 AUTH_REQUIRED, AUTH_REVOCABLE, AUTH_CLAWBACK_ENABLED는 발행자 플래그입니다. Ethereum에서는 ERC-20의 totalSupply()가 총공급을 돌려줍니다. 토큰을 세지 금속을 증명하지 않습니다. OK, WARN, CRITICAL은 이전 종합이며 추천이 아닙니다.</p>')
           : slug === 'how-diamond-tokenization-works'
             ? (locale === 'es'
               ? '<p>Un token de diamante es un registro de un reclamo, no la piedra. El libro puede mostrar el emisor, el suministro y los controles del emisor. No muestra que la piedra exista, esté en una bóveda, coincida con un informe de graduación o tenga un precio correcto. No hay un precio spot único, a diferencia del oro. No es asesoramiento, y ReserveWatch no ha revisado ninguna bóveda.</p>'

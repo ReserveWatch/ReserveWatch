@@ -200,3 +200,32 @@ test('translated top pages use hreflang, keep live data, and stay in the sitemap
     assert.match(sitemap.html, /hreflang="es"/);
   });
 });
+
+test('"Why the numbers differ" is on the PAXG and XAUT token pages and the compare page, with dated, neutral copy', async () => {
+  await withServer(async get => {
+    for (const path of ['/token/ethereum-paxg', '/token/ethereum-xaut', '/token/solana-paxg', '/token/solana-xaut0', '/compare/paxg-vs-xaut']) {
+      const page = await get(path);
+      assert.equal(page.status, 200, path);
+      assert.equal((page.html.match(/id="why-the-numbers-differ"/g) ?? []).length, 1, path);
+      assert.match(page.html, /<h2>Why the numbers differ<\/h2>/, path);
+      assert.match(page.html, /never added together/, path);
+      assert.match(page.html, /448,141 on-chain, 4 networks, 8 Dec 2026/, path);
+      assert.match(page.html, /764,372 XAUt troy ounces/, path);
+      assert.match(page.html, /827,417\.63 on-chain, less 77,994\.065468 held by the issuer/, path);
+      assert.match(page.html, /29 Jan 2027/, path);
+      assert.match(page.html, /lists no Proof of Reserve feed for PAXG and none for XAUT/, path);
+      assert.equal(page.html.includes('442,364'), false, path);
+      const faq = jsonLdBlocks(page.html).filter(block => (block as { '@type'?: string })['@type'] === 'FAQPage') as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] }[];
+      assert.equal(faq.length, 1, path);
+      const item = faq[0].mainEntity.find(q => q.name === 'Why do trackers report different PAXG and XAUT supply figures?');
+      assert.ok(item, path);
+      assert.equal(/<[^>]+>/.test(item!.acceptedAnswer.text), false, path);
+      assert.equal(COMPARE_BANNED.test(item!.acceptedAnswer.text), false, path);
+    }
+    for (const path of ['/token/solana-xaum', '/token/stellar-xaum', '/es/compare/paxg-vs-xaut']) {
+      const page = await get(path);
+      assert.equal(page.status, 200, path);
+      assert.equal(page.html.includes('id="why-the-numbers-differ"'), false, path);
+    }
+  });
+});
