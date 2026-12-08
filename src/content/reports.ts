@@ -59,7 +59,9 @@ export interface ReportListItem {
   path: string;
 }
 
-const REPORT_IDS = ['2026-11'] as const;
+// An id is listed only when its JSON file exists (loadReport returns null otherwise), so the
+// December 2026 issue appears when its file is generated on Jan 1.
+const REPORT_IDS = ['2026-11', '2026-12'] as const;
 
 export function reportPath(id: string): string {
   return `${REPORTS_PATH}/${id}`;

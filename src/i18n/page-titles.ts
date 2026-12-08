@@ -137,9 +137,9 @@ const LEDGER: Record<string, Record<ProseLocale, Copy>> = {
 
 const LEARN: Record<string, Record<ProseLocale, Copy>> = {
   'peg-vs-spot': {
-    es: { h1: 'Paridad y spot en XRPL' },
-    ja: { h1: 'XRPLのペッグとスポット' },
-    ko: { h1: 'XRPL 페그와 현물' },
+    es: { h1: 'Paridad y spot de tokens commodity' },
+    ja: { h1: 'コモディティトークンのペッグとスポット' },
+    ko: { h1: '원자재 토큰의 페그와 현물' },
   },
   'unverified-listings': {
     es: { h1: 'Listados no confirmados' },
@@ -147,9 +147,9 @@ const LEARN: Record<string, Record<ProseLocale, Copy>> = {
     ko: { h1: '확인되지 않은 상장' },
   },
   glossary: {
-    es: { h1: 'Glosario de tokens XRPL' },
-    ja: { h1: 'XRPLの用語' },
-    ko: { h1: 'XRPL 토큰 용어' },
+    es: { h1: 'Glosario de tokens commodity' },
+    ja: { h1: 'コモディティトークンの用語' },
+    ko: { h1: '원자재 토큰 용어' },
   },
   'clawback-freeze-trust-lines': {
     es: { h1: 'Clawback y congelación en tokens commodity' },
@@ -175,6 +175,16 @@ const LEARN: Record<string, Record<ProseLocale, Copy>> = {
     es: { h1: 'Oro en Stellar y su suministro' },
     ja: { h1: 'Stellarの金トークン供給' },
     ko: { h1: 'Stellar 금 토큰 공급' },
+  },
+  'solana-commodity-token-supply': {
+    es: { h1: 'Suministro de tokens commodity en Solana' },
+    ja: { h1: 'Solanaのコモディティトークン供給' },
+    ko: { h1: 'Solana 원자재 토큰 공급' },
+  },
+  'ethereum-commodity-token-supply': {
+    es: { h1: 'Suministro de tokens commodity en Ethereum' },
+    ja: { h1: 'Ethereumのコモディティトークン供給' },
+    ko: { h1: 'Ethereum 원자재 토큰 공급' },
   },
   'xrpl-freeze-clawback-escrow': {
     es: { h1: 'Freeze y escrow en XRPL' },
