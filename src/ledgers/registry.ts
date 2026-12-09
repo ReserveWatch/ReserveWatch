@@ -165,7 +165,7 @@ export const CHAIN_TOKENS: ChainToken[] = [
     id: 'stellar-assetiko-xaua',
     ledger: 'stellar',
     classSlug: 'gold',
-    name: 'Assetiko Gold (XAUa)',
+    name: 'Assetiko Gold',
     project: 'Assetiko',
     displayCode: 'XAUa',
     gramsPerToken: 31.1034768,
@@ -186,6 +186,15 @@ export const CHAIN_TOKENS: ChainToken[] = [
 ];
 
 export const chainTokenById = (id: string) => CHAIN_TOKENS.find(t => t.id === id);
+
+/**
+ * Name plus display code, once. A name that already contains the code
+ * (for example "PAX Gold (PAXG)" or "DGLD") is not repeated.
+ */
+export function nameWithCode(name: string, code: string): string {
+  if (!code || name.includes(code)) return name;
+  return `${name} (${code})`;
+}
 
 /** Tokens whose commodity hub is `slug`. Silver and the other classes are empty until one is listed. */
 export const chainTokensByClass = (slug: string) => CHAIN_TOKENS.filter(token => token.classSlug === slug);

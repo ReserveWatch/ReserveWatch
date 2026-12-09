@@ -9,6 +9,9 @@ import test from 'node:test';
 import { BADGE_HEIGHT, BADGE_WIDTH, badgePageBody, factBadgeSvg } from '../src/badge.ts';
 import { dayBodyHtml, dayTitle, tokenDayRecord, tokenDayText, validDay } from '../src/cite-day.ts';
 import type { DailyPoint } from '../src/history.ts';
+import { chainTokenById } from '../src/ledgers/registry.ts';
+import { llmsFullTxt } from '../src/llms-full.ts';
+import { llmsTxt } from '../src/seo.ts';
 
 // A throwaway key and data dir, set before the server module reads them. The real key is never used here.
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-cite-'));
@@ -161,6 +164,50 @@ test('without a signing key the page still shows the hash and the .sig is 404', 
       assert.equal((await get('/token/solana-paxg/on/2026-12-01.json.sig')).status, 404);
     });
   } finally { process.env.SNAPSHOT_SIGNING_KEY = saved; }
+});
+
+test('Assetiko Gold shows the XAUa code once on the token page, badge, cite-day page, and llms files', async () => {
+  const token = chainTokenById('stellar-assetiko-xaua');
+  assert.ok(token);
+  assert.equal(token.name, 'Assetiko Gold');
+  const once = 'Assetiko Gold (XAUa)';
+  const doubled = '(XAUa) (XAUa)';
+  const count = (text: string, needle: string) => text.split(needle).length - 1;
+
+  await withServer(async get => {
+    const page = await get('/token/stellar-assetiko-xaua');
+    assert.equal(page.status, 200);
+    assert.equal(page.html.includes(doubled), false);
+    const fact = page.html.match(/<p class="reading-fact">([^<]*)<\/p>/)?.[1] ?? '';
+    assert.equal(count(fact, once), 1, fact);
+
+    const badge = await get('/badge');
+    assert.equal(badge.status, 200);
+    assert.equal(badge.html.includes(doubled), false);
+    const row = badge.html.match(/<tr><td><code>stellar-assetiko-xaua<\/code><\/td><td>([^<]*)<\/td>/)?.[1] ?? '';
+    assert.equal(row, once);
+
+    const svg = await get('/badge/stellar-assetiko-xaua.svg');
+    assert.equal(svg.status, 200);
+    assert.equal(svg.html.includes(doubled), false);
+    const title = svg.html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '';
+    assert.equal(count(title, once), 1, title);
+    assert.match(svg.html, new RegExp(`aria-label="${once.replace(/[()]/g, '\\$&')}`));
+  });
+
+  const record = tokenDayRecord(
+    { id: token.id, name: token.name, displayCode: token.displayCode, ledger: 'stellar' },
+    point('2026-12-01', 10),
+    'https://thereservewatch.com',
+  );
+  const cite = dayBodyHtml({ record, sha256: 'a'.repeat(64), signature: null, siteUrl: 'https://thereservewatch.com', openDay: false, prev: null, next: null });
+  assert.equal(cite.includes(doubled), false);
+  assert.ok(count(cite, once) >= 1);
+
+  for (const text of [llmsTxt(), llmsFullTxt({ updatedAt: '2026-12-08T00:00:00.000Z', xrplTokens: [], chainReadings: [], rlusdLock: null, xrplMarket: null, pages: [] })]) {
+    assert.equal(text.includes(doubled), false);
+    assert.equal(count(text, once) >= 1, true);
+  }
 });
 
 test('record bytes are canonical and titles stay within 60 characters', () => {
