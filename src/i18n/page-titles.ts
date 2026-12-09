@@ -171,6 +171,16 @@ const LEARN: Record<string, Record<ProseLocale, Copy>> = {
     ja: { h1: 'コモディティトークンの償還' },
     ko: { h1: '원자재 토큰 상환' },
   },
+  'what-are-commodity-tokens': {
+    es: { h1: 'Qué son los tokens commodity' },
+    ja: { h1: 'コモディティトークンとは' },
+    ko: { h1: '원자재 토큰이란' },
+  },
+  'xrpl-amm-commodity-tokens': {
+    es: { h1: 'Pools AMM y tokens commodity' },
+    ja: { h1: 'XRPLのAMMとコモディティ' },
+    ko: { h1: 'XRPL AMM과 원자재 토큰' },
+  },
   'stellar-gold-supply': {
     es: { h1: 'Oro en Stellar y su suministro' },
     ja: { h1: 'Stellarの金トークン供給' },
