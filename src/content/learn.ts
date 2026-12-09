@@ -39,6 +39,9 @@ export interface LearnGuide {
 /** Shared review date for the 2 December 2026 learn pages. */
 export const LEARN_REVIEWED_ISO = '2026-12-02';
 export const LEARN_REVIEWED_LINE = 'Last reviewed: Dec 2, 2026';
+/** Review date for the 9 December 2026 learn pages. */
+export const LEARN_DEC9_ISO = '2026-12-09';
+export const LEARN_DEC9_LINE = 'Last reviewed: Dec 9, 2026';
 
 const n0 = (n: number) => n.toLocaleString('en-US');
 const pill = (t: string) => `<span class="pill">${t}</span>`;
@@ -46,13 +49,14 @@ const pill = (t: string) => `<span class="pill">${t}</span>`;
 // ---------- 1. Peg vs spot ----------
 const PEG_VS_SPOT: LearnGuide = {
   slug: 'peg-vs-spot',
-  title: 'Commodity token peg vs spot · ReserveWatch',
-  h1: 'Peg vs spot: how ReserveWatch compares on-chain prices with metal prices',
+  title: 'Commodity peg vs spot: what deviation means · ReserveWatch',
+  h1: 'Commodity token peg vs spot: what a price deviation means',
   crumb: 'Peg vs spot',
-  description: 'How tokenized gold, silver, and platinum prices are compared with spot on XRPL, Solana, and Stellar, and when a thin market is not measured. Not advice.',
-  blurb: 'How on-chain prices are compared with spot on each chain, and when the number means something.',
-  datePublished: '2026-10-31', dateModified: '2026-12-08',
-  body: c => `<p class="notice"><b>Short version:</b> For gold, silver, platinum and palladium tokens, ReserveWatch compares two numbers: the <b>spot price</b> of the metal a token says it represents, and the <b>price the token trades at on its chain</b>. The gap is the <b>peg deviation</b>. On the XRP Ledger we only grade that gap when the token's AMM pools hold at least about $${n0(c.lowLiqUsd)}. On Solana and Stellar we only grade a quoted price when the quote's liquidity is at least $${n0(CHAIN_PEG_LIQ_USD)}. On Ethereum no trading price versus spot is read, so it shows <b>Not measured</b>. A thin market or no market is <b>not measurable</b>, not a broken peg. A peg reading describes trading prices only. It is not proof that metal exists in a vault, and it is not a signal to buy or sell.</p>
+  description: 'A commodity token peg is the gap between its market price and the metal spot price. A thin pool can look far from spot. Not a vault check. Not advice.',
+  blurb: 'How a commodity token\'s market price is compared with spot, and when a thin market is not measured.',
+  datePublished: '2026-10-31', dateModified: LEARN_DEC9_ISO, dateline: LEARN_DEC9_LINE,
+  body: c => `<p class="notice"><b>Short version:</b> For gold, silver, platinum and palladium tokens, ReserveWatch compares two numbers: the <b>spot price</b> of the metal a token says it represents, and the <b>price the token trades at on its chain</b>. The gap is the <b>peg deviation</b>. On the XRP Ledger we only grade that gap when the token's AMM pools hold at least about $${n0(c.lowLiqUsd)}. On Solana and Stellar we only grade the quoted price when the quote's liquidity is at least $${n0(CHAIN_PEG_LIQ_USD)}. On Ethereum no trading price versus spot is read, so it shows <b>Not measured</b>. A thin market or no market is <b>not measurable</b>, not a broken peg. A peg reading describes trading prices only. It is not proof that metal exists in a vault, and it is not investment advice.</p>
+<p class="muted">Sources re-checked 9 December 2026 (2026-12-09): <a href="https://www.lbma.org.uk/prices-and-data/lbma-precious-metal-prices">LBMA precious metal prices</a>, <a href="https://xrpl.org/docs/concepts/tokens/decentralized-exchange/automated-market-makers">XRPL automated market makers</a>, <a href="https://www.paxos.com/terms-and-conditions/pax-gold-terms-conditions">PAX Gold terms</a>, <a href="https://gold.tether.to/legal/termsofservice">Tether Gold terms</a>, and <a href="https://www.paxos.com/assets/paxg">Paxos PAX Gold</a>. A commodity token, in plain words: <a href="/learn/what-are-commodity-tokens">what commodity tokens are</a>.</p>
 
 <h2>1. The two numbers (XRP Ledger)</h2>
 <ul>
@@ -60,6 +64,15 @@ const PEG_VS_SPOT: LearnGuide = {
 <li><b>On-ledger price.</b> We read the token's AMM (automated market maker) pools on the XRP Ledger against three quote assets: <b>XRP</b>, <b>RLUSD</b> and <b>USDV</b> (Valtorum USD). Each pool implies a price from the ratio of its two reserves. If a token has more than one live pool, we take a TVL-weighted average, so deeper pools count more. The token page names which pools contributed.</li>
 </ul>
 <p>Peg deviation = (on-ledger price − spot price per token) ÷ spot price per token, shown as a percentage. A positive number means the token traded above spot; a negative number means below.</p>
+
+<h2>Where a token's market price comes from</h2>
+<p>The spot figure and the token's market price are different numbers, from different places.</p>
+<ul>
+<li><b>Spot.</b> For gold, silver, platinum, and palladium, ReserveWatch loads a USD price per troy ounce from a public price API, then converts it by the weight the issuer says one token represents. <a href="https://www.lbma.org.uk/prices-and-data/lbma-precious-metal-prices">LBMA publishes precious-metal price benchmarks</a> (gold, silver, platinum, and palladium) that many metal markets use as a reference. The figure on a ReserveWatch page is the API price it loaded. It is not, by itself, a claim that the figure is that day's LBMA print.</li>
+<li><b>A centralized exchange.</b> A token can also trade on an exchange order book. That book is the venue's own bids and offers. ReserveWatch does not read those books for the peg comparison.</li>
+<li><b>An on-chain pool or order book.</b> On the XRP Ledger the comparison uses AMM pools, as section 1 describes. A pool's price is the ratio of its two reserves, before the trading fee. How to read that ratio, and why a thin pool can mislead, is on <a href="/learn/xrpl-amm-commodity-tokens">XRPL AMM pools and commodity tokens</a>. If there is no pool, the middle of a tight DEX bid and ask may be shown, and it is not graded. On Solana and Stellar the comparison uses a quote, as section 5 describes.</li>
+</ul>
+<p>An issuer's redemption quote is a third number. Paxos and Tether Gold each publish terms that describe how a checked customer can ask the issuer for metal or cash. Those terms are not the trading price. <a href="https://www.paxos.com/terms-and-conditions/pax-gold-terms-conditions">PAX Gold terms</a>, <a href="https://gold.tether.to/legal/termsofservice">Tether Gold terms</a>, and <a href="/learn/commodity-token-redemption">how redemption differs from a trade</a>.</p>
 
 <h2>2. Quote assets on the XRP Ledger: XRP, RLUSD and USDV</h2>
 <ul>
@@ -92,18 +105,18 @@ const PEG_VS_SPOT: LearnGuide = {
 <ul>
 <li><b>It does</b> show whether the token's on-ledger trading price is close to the value of the metal it says it represents, at the time of reading.</li>
 <li><b>It does not</b> show that the metal exists, is insured, or can be redeemed. ReserveWatch does not audit vaults or custodians, and on-ledger data is not proof of reserves.</li>
-<li><b>It does not</b> tell anyone to buy, sell or hold. A token near spot can still carry other risks (clawback, freeze, concentration); a token far from spot may simply have a thin pool.</li>
+<li><b>It does not</b> tell anyone to acquire, dispose of, or hold a token. A token near spot can still carry other limits (clawback, freeze, concentration); a token far from spot may simply have a thin pool.</li>
 </ul>
 
 ${c.liveTable ? `<h2>7. Live XRPL readings${c.asOf ? ` <span class="muted" style="font-size:14px;font-weight:400">(as of ${c.asOf})</span>` : ''}</h2>${c.liveTable}<p class="muted">This table lists XRPL tokens. Live values update about every five minutes on each token page and in the free <a href="/api/tokens">JSON API</a> (<code>peg</code> and <code>liquidity</code> fields). Solana, Stellar, and Ethereum readings are on <a href="/ledger/all">all ledgers</a>.</p>` : ''}
 
-<p class="muted">Related: <a href="/methodology#peg">Methodology: peg</a> · <a href="/ledger/all">All ledgers</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/unverified-listings">Unverified listings explained</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+<p class="muted">Related: <a href="/methodology#peg">Methodology: peg</a> · <a href="/learn/what-are-commodity-tokens">What commodity tokens are</a> · <a href="/learn/xrpl-amm-commodity-tokens">XRPL AMM pools</a> · <a href="/ledger/all">All ledgers</a> · <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/learn/glossary">Glossary</a> · <a href="/learn/unverified-listings">Unverified listings explained</a> · <a href="/snapshots">Ledger snapshots</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
   faq: c => [
-    { q: 'What is peg deviation?', a: `For gold, silver, platinum and palladium tokens, ReserveWatch compares the spot price of the metal a token says it represents with the price the token trades at on its chain. The gap is the peg deviation: (on-ledger price − spot price per token) ÷ spot price per token, shown as a percentage. A positive number means the token traded above spot; a negative number means below. A peg reading describes trading prices only. It is not proof that metal exists in a vault, and it is not a signal to buy or sell.` },
+    { q: 'What is peg deviation?', a: `For gold, silver, platinum and palladium tokens, ReserveWatch compares the spot price of the metal a token says it represents with the price the token trades at on its chain. The gap is the peg deviation: (on-ledger price − spot price per token) ÷ spot price per token, shown as a percentage. A positive number means the token traded above spot; a negative number means below. The market price can come from an on-chain AMM pool or, on other chains, a quote. A centralized-exchange order book is a different price, and ReserveWatch does not read it for this comparison. A peg reading describes trading prices only. It is not proof that metal exists in a vault, and it is not investment advice.` },
     { q: 'When is a peg reading graded?', a: `ReserveWatch grades the gap only when the token's AMM pools hold at least about $${n0(c.lowLiqUsd)} in total value locked. Under ${c.pegWarnPct}% the comparison says price near spot (measured, not a safety rating) and the raw check is OK. From ${c.pegWarnPct}% up to ${c.pegCritPct}% is a caution, and the raw check is WARN. ${c.pegCritPct}% or more is critical on both the comparison and the raw check. Pools below that gate, or no pool at all, are not measurable: the comparison shows a gap, not a broken peg, and the raw check stays WARN. If there is no pool, the middle of the best bid and ask on the DEX order book may be shown when the spread is ${c.maxSpreadPct}% or less, but an order-book price is never graded as reliable.` },
     { q: 'Is peg vs spot read on Solana, Stellar, and Ethereum?', a: `On Solana and Stellar, ReserveWatch compares a quoted USD price per troy ounce with spot, and grades it only when the quote's liquidity is at least $${n0(CHAIN_PEG_LIQ_USD)}: under 3% from spot is within that gap, 3% up to 10% is a caution, and 10% or more is critical. A quote under the gate, or one with no liquidity figure, is not graded. On Ethereum, no trading price versus spot is read for PAXG or XAUT, so it shows Not measured. A missing price is not a peg of zero, and each chain is a separate reading.` },
     { q: 'Which commodities show "price vs spot not measured"?', a: 'Oil, natural gas, electricity, uranium, copper, diamonds, timber and crops have no single free, public spot price that maps cleanly onto a token. For those classes ReserveWatch shows "price vs spot not measured" instead of a guess. Every other ledger check (supply, issuer flags, liquidity, holders, domain verification) still runs.' },
-    { q: 'What does a peg reading not show?', a: 'It does not show that the metal exists, is insured, or can be redeemed. ReserveWatch does not audit vaults or custodians, and on-ledger data is not proof of reserves. It does not tell anyone to buy, sell or hold. A token near spot can still carry other risks (clawback, freeze, concentration); a token far from spot may simply have a thin pool.' },
+    { q: 'What does a peg reading not show?', a: 'It does not show that the metal exists, is insured, or can be redeemed. ReserveWatch does not audit vaults or custodians, and on-ledger data is not proof of reserves. It does not tell anyone to acquire, dispose of, or hold a token. A token near spot can still carry other limits (clawback, freeze, concentration); a token far from spot may simply have a thin pool. An issuer redemption quote, such as the process in the PAX Gold or Tether Gold terms, is a different number from the trading price.' },
   ],
 };
 
@@ -190,7 +203,8 @@ ${c.liveTable ? `<h2>Tokens currently carrying a label${c.asOf ? ` <span class="
 // ---------- 3. Glossary ----------
 export interface GlossaryTerm { id: string; term: string; def: (c: LearnCtx) => string }
 export const GLOSSARY: GlossaryTerm[] = [
-  { id: 'amm-tvl', term: 'AMM TVL', def: c => `<b>Automated market maker total value locked.</b> An AMM pool on the XRP Ledger holds two assets (for example a gold token and XRP) and lets anyone trade against it. TVL is the US-dollar value of everything in the pool. ReserveWatch adds up a token's pools against XRP, RLUSD and USDV. Below about $${n0(c.lowLiqUsd)}, the pool is treated as too thin for a meaningful price.` },
+  { id: 'commodity-token', term: 'Commodity token', def: () => `A token on a public ledger that represents a claim on, or a price exposure to, a physical commodity held off the chain. The token is not the commodity. A ledger can show supply and issuer flags. It cannot show that metal or goods are in a vault. <a href="/learn/what-are-commodity-tokens">What commodity tokens are</a>.` },
+  { id: 'amm-tvl', term: 'AMM TVL', def: c => `<b>Automated market maker total value locked.</b> An AMM pool on the XRP Ledger holds two assets (for example a gold token and XRP) and lets anyone trade against it. The pool price is the ratio of those two amounts. TVL is the US-dollar value of everything in the pool. ReserveWatch adds up a token's pools against XRP, RLUSD and USDV. Below about $${n0(c.lowLiqUsd)}, the pool is treated as too thin for a meaningful price. <a href="/learn/xrpl-amm-commodity-tokens">How to read an XRPL AMM pool</a>.` },
   { id: 'circulating-vs-treasury', term: 'Circulating vs treasury supply', def: () => `<b>Raw obligations</b> are every token the issuer has outstanding on trust lines. <b>Treasury</b> is the part held by wallets the issuer says it controls (pre-issued or not yet sold). <b>Circulating supply</b> is raw obligations minus treasury. On-ledger supply counts tokens; it does not prove any physical asset exists.` },
   { id: 'trust-line', term: 'Trust line', def: () => `The link an account must open to an issuer before it can hold that issuer's token. Each trust line ties one holder to one issuer for one currency code. <a href="/learn/clawback-freeze-trust-lines">More on trust lines</a>.` },
   { id: 'clawback', term: 'Clawback', def: c => `An issuer setting (<code>allowTrustLineClawback</code>) that lets the issuer pull tokens back out of a holder's account. It can only be turned on before the issuer has any trust lines, and it cannot be turned off. The comparison shows it as a <b>Feature</b>: some regulated issuers choose it, holders do not have final control of their balance, and the label does not say a clawback has happened or that the power is risk-free. The raw check is still ${c.badge('warn')}, so the legacy overall can be WARN for this feature alone.` },
@@ -221,6 +235,7 @@ const plain = (html: string) => html
 
 /** Question text for a glossary heading already on the page. */
 const glossaryQuestion = (term: string) => ({
+  'Commodity token': 'What is a commodity token?',
   'AMM TVL': 'What is AMM TVL?',
   'Circulating vs treasury supply': 'What is circulating supply versus treasury supply?',
   'Trust line': 'What is a trust line?',
@@ -248,7 +263,7 @@ const GLOSSARY_GUIDE: LearnGuide = {
   crumb: 'Glossary',
   description: 'Plain definitions for commodity-token terms on XRPL, Solana, Stellar, and Ethereum: AMM depth, trust lines, mint authority, totalSupply, peg. Not advice.',
   blurb: 'Short, plain definitions of every term on ReserveWatch pages, for every chain tracked.',
-  datePublished: '2026-10-31', dateModified: '2026-12-08',
+  datePublished: '2026-10-31', dateModified: LEARN_DEC9_ISO,
   body: c => `<p class="notice">Plain definitions of the words ReserveWatch uses, for XRPL, Solana, Stellar, and Ethereum. These describe ledger settings and readings; none of them is investment advice, and none proves reserves. Measured does not mean safe.</p>
 <p class="muted">Jump to: ${GLOSSARY.map(g => `<a href="#${g.id}">${g.term}</a>`).join(' · ')}</p>
 <dl>${GLOSSARY.map(g => `<dt id="${g.id}" style="margin-top:16px"><h2 style="font-size:1.15em;margin:0">${g.term}</h2></dt><dd style="margin:6px 0 0 0;line-height:1.55">${g.def(c)}</dd>`).join('')}</dl>
@@ -411,7 +426,7 @@ const COMMODITY_REDEMPTION: LearnGuide = {
 <li><b>Cash redemption.</b> The issuer's process for turning tokens into money, or into a gold claim the issuer then converts, again under its rules.</li>
 <li><b>A secondary-market trade.</b> One holder transfers the token to another. The issuer is not delivering metal or cash. That is not redemption.</li>
 </ul>
-<p>Who may use the first two paths is a term in the issuer's documents. For the two gold tokens below, the issuer's own text limits redemption to customers it has checked. A wallet that only holds the token on a public chain is not, by that fact alone, a customer who can redeem.</p>
+<p>Who may use the first two paths is a term in the issuer's documents. For the two gold tokens below, the issuer's own text limits redemption to customers it has checked. A wallet that only holds the token on a public chain is not, by that fact alone, a customer who can redeem. The token those terms attach to is a ledger record, not the metal. <a href="/learn/what-are-commodity-tokens">What a commodity token is</a>.</p>
 
 <h2>2. Terms to read</h2>
 <p>Before treating a token as redeemable, read the issuer's current terms for the minimum size, the fees, where metal can be delivered, how long the issuer says it may take, and whether the metal is allocated (a named bar) or unallocated (a claim for a quantity of metal). When this page quotes a figure, it cites the document and the retrieval date. Terms change. The issuer's page is the source.</p>
@@ -450,7 +465,7 @@ const COMMODITY_REDEMPTION: LearnGuide = {
 <p>No. On XRPL, tokens sent to the issuing account are destroyed, so that supply falls. On other chains, supply falls only if the process removes tokens from the reported supply. A lower number is a token count. It does not show that metal or cash moved.</p>
 <h3>Does a redemption policy prove the reserve?</h3>
 <p>No. It is a term. It is not an attestation and not a vault check. The NYDFS letter cited above is about dollar stablecoins under DFS supervision. It does not verify any commodity token.</p>
-<p class="muted">Related: <a href="/gold">Gold</a> · <a href="/silver">Silver</a> · <a href="/platinum">Platinum</a> · <a href="/compare/paxg-vs-xaut">PAXG vs XAUT attestation facts</a> · <a href="/token/ethereum-paxg">Ethereum PAXG</a> · <a href="/token/ethereum-xaut">Ethereum XAUT</a> · <a href="/token/solana-paxg">Solana PAXG</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/attestations">Attestations</a> · <a href="/ledger/all">All ledgers</a> · <a href="/ledger/ethereum">Ethereum</a> · <a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/learn/how-diamond-tokenization-works">Diamond tokenization</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+<p class="muted">Related: <a href="/gold">Gold</a> · <a href="/silver">Silver</a> · <a href="/platinum">Platinum</a> · <a href="/compare/paxg-vs-xaut">PAXG vs XAUT attestation facts</a> · <a href="/token/ethereum-paxg">Ethereum PAXG</a> · <a href="/token/ethereum-xaut">Ethereum XAUT</a> · <a href="/token/solana-paxg">Solana PAXG</a> · <a href="/learn/what-are-commodity-tokens">What commodity tokens are</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/xrpl-amm-commodity-tokens">XRPL AMM pools</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/attestations">Attestations</a> · <a href="/ledger/all">All ledgers</a> · <a href="/ledger/ethereum">Ethereum</a> · <a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/learn/how-diamond-tokenization-works">Diamond tokenization</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
   faq: () => [
     { q: 'Is trading a commodity token the same as redeeming it?', a: 'No. A secondary-market trade moves the token from one holder to another. The issuer is not delivering metal or cash. Redemption is a request to the issuer, under the issuer\'s terms, for metal or for cash.' },
     { q: 'Can every holder of PAXG or XAUT redeem with the issuer?', a: 'Not from the documents quoted on this page. As stated in the PAX Gold Terms and Conditions, retrieved Dec 2026, only a verified Paxos customer may redeem PAXG with Paxos. As stated in the Tether Gold terms and FAQ, retrieved Dec 2026, only a verified customer may redeem, and U.S. persons are prohibited from redeeming XAU₮. Holding the token in a wallet is not, by itself, a redemption right.' },
@@ -612,7 +627,184 @@ const VAULT_GLOSSARY: LearnGuide = {
   ],
 };
 
-export const LEARN_GUIDES: LearnGuide[] = [PEG_VS_SPOT, UNVERIFIED, GLOSSARY_GUIDE, XRPL_LENDING_LOANS, ATTESTATION_EXPLAINER, DIAMOND_TOKENIZATION, COMMODITY_REDEMPTION, STELLAR_GOLD, XRPL_ESCROW_QA, VAULT_GLOSSARY, SOLANA_SUPPLY, ETHEREUM_SUPPLY];
+// ---------- What are commodity tokens ----------
+const WHAT_ARE_COMMODITY_TOKENS: LearnGuide = {
+  slug: 'what-are-commodity-tokens',
+  title: 'What are commodity tokens? · ReserveWatch',
+  h1: 'What are commodity tokens?',
+  crumb: 'Commodity tokens',
+  description: 'A commodity token is a ledger claim on a physical commodity held off-chain, or a price exposure to one. It is not the metal. Not a vault check. Not advice.',
+  blurb: 'A plain definition of commodity tokens, what a ledger can show, and what a backing claim does not show.',
+  datePublished: LEARN_DEC9_ISO, dateModified: LEARN_DEC9_ISO, dateline: LEARN_DEC9_LINE,
+  body: () => `<p class="notice"><b>Short version:</b> A commodity token is a token on a public ledger. It represents a claim on a physical commodity held off the chain, or a price exposure to one. Gold, silver, platinum, diamonds, energy, and crops are examples. The token is not the bar, the stone, or the crop. A token the issuer says is backed and redeemable is not the same as a token that only tracks a price. This page is education, not investment advice. ReserveWatch reads public ledger data. It has not checked any vault.</p>
+<p class="muted">Sources read 9 December 2026 (2026-12-09): <a href="https://www.law.cornell.edu/uscode/text/7/1a">Commodity Exchange Act, 7 U.S.C. § 1a</a> (the definition of "commodity" is paragraph (9)); <a href="https://www.cftc.gov/LearnandProtect/digitalassets/index.htm">CFTC digital-asset resources</a> (the older address /digitalassets/index.htm redirects here); <a href="https://www.iosco.org/library/pubdocs/pdf/IOSCOPD809.pdf">IOSCO, Tokenization of Financial Assets (November 2025)</a>; <a href="https://www.paxos.com/assets/paxg">Paxos, PAX Gold</a>; <a href="https://gold.tether.to/">Tether Gold</a>; <a href="https://www.lbma.org.uk/good-delivery/about-good-delivery">LBMA Good Delivery</a>; <a href="https://xrpl.org/docs/concepts/tokens">XRPL tokens</a>; <a href="https://ethereum.org/developers/docs/standards/tokens/erc-20/">Ethereum ERC-20</a>; <a href="https://solana.com/docs/tokens">Solana tokens</a>; <a href="https://developers.stellar.org/docs/tokens">Stellar assets</a>.</p>
+
+<h2>1. A plain definition</h2>
+<p>The token is an entry on a ledger. The commodity stays with whoever holds it: a vault, a warehouse, or someone else the issuer names. The ledger records the token. It does not record the bar.</p>
+<p>Two designs get mixed up:</p>
+<ul>
+<li><b>Backed, or redeemable.</b> The issuer's documents say the token is a claim on metal or goods, and they describe a way to ask for delivery or cash. The claim is only as good as those documents and the party who must perform them.</li>
+<li><b>Synthetic, or price-tracking.</b> The token is built to follow a commodity price. It does not, by that design alone, give a claim on a bar or a crop.</li>
+</ul>
+<p>The name on the token does not tell you which design it is. The issuer's terms do. A trade between holders is not either design. It moves the token. It does not move the commodity.</p>
+<p>The word "commodity" in U.S. law is older than these tokens. <a href="https://www.law.cornell.edu/uscode/text/7/1a">7 U.S.C. § 1a(9)</a> defines "commodity" to include listed agricultural goods, other goods and articles (with stated exceptions), and services, rights, and interests in which futures contracts are or will be dealt in. That is a statute about commodities. It is not a definition of a token. Whether a particular token falls under that statute is a legal question. This page does not answer it. The <a href="https://www.cftc.gov/LearnandProtect/digitalassets/index.htm">CFTC's digital-asset page</a> is where that agency publishes customer materials on digital assets. Those materials are not a label for any token on this site.</p>
+<p><a href="https://www.iosco.org/library/pubdocs/pdf/IOSCOPD809.pdf">IOSCO's November 2025 report, Tokenization of Financial Assets</a>, discusses tokenization and mentions commodities among other asset types. It is a survey of market practice and regulatory issues. It is not a finding about a named token.</p>
+
+<h2>2. The parts</h2>
+<p>A commodity token usually has these pieces. They are not all on the ledger.</p>
+<ul>
+<li><b>Issuer.</b> The account or contract that creates the token and states what it stands for.</li>
+<li><b>Custodian or vault.</b> The party the documents say holds the commodity. That party is off the chain.</li>
+<li><b>The token.</b> On some ledgers this is an issued asset identified by an issuer and a code. On others it is a contract. The public record can show supply and, where the chain exposes them, holder balances and issuer flags.</li>
+<li><b>Attestation or audit reports.</b> Documents a firm signs about stated holdings on a date. They are not the same as the token's supply. <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">How those words differ</a>.</li>
+<li><b>Redemption terms.</b> The rules, if any, for asking the issuer for metal or cash. <a href="/learn/commodity-token-redemption">How redemption works</a>.</li>
+</ul>
+<p>The ledger can show supply, holders or trust lines, and issuer-account flags such as freeze or clawback. It cannot show bars in a vault, stones in a parcel, or oil in a tank.</p>
+<p>Two gold issuers publish their own pages. Paxos describes PAXG on <a href="https://www.paxos.com/assets/paxg">its product page</a> (the older /paxg/ address redirects there) and says it publishes attestation reports. Tether Gold publishes <a href="https://gold.tether.to/">a product site</a>, a FAQ, and terms. Those are the issuers' statements, retrieved Dec 2026. ReserveWatch has not checked either vault. The pages are not a preference. <a href="https://www.lbma.org.uk/good-delivery/about-good-delivery">LBMA Good Delivery</a> is the association's standard for large bars and the refiners on its list. Some gold-token terms name that standard. Naming it is the issuer's statement. It is not, by itself, proof a bar is in a vault.</p>
+
+<h2>3. Where they live</h2>
+<p>The same commodity name can appear on more than one ledger. Each ledger is its own supply. ReserveWatch does not add them together. The combined list, still separate by ledger, is <a href="/ledger/all">/ledger/all</a>.</p>
+<p><b>XRP Ledger.</b> A commodity token here is an issued currency. A holder keeps it on a trust line to one issuing account, for one currency code. Two tokens with the same code and different issuers are different tokens. <a href="https://xrpl.org/docs/concepts/tokens">XRPL's token docs</a> describe issued tokens. Tracked examples of gold and silver issued currencies include <a href="/token/meld-gld">Meld Gold GLD</a> and <a href="/token/meld-slv">Meld Gold SLV</a>. A token page states whether an AMM pool was read. A missing pool is a market fact. It is not a statement about metal. Issuer flags: <a href="/learn/clawback-freeze-trust-lines">clawback, freeze, and trust lines</a>.</p>
+<p><b>Ethereum.</b> A commodity token that follows ERC-20 exposes a total supply and balances. <a href="https://ethereum.org/developers/docs/standards/tokens/erc-20/">ethereum.org's ERC-20 page</a> describes that standard. The standard does not define a freeze. A contract can add one. Supply readings for the tokens ReserveWatch tracks are on <a href="/learn/ethereum-commodity-token-supply">Ethereum token supply</a> and <a href="/ledger/ethereum">/ledger/ethereum</a>.</p>
+<p><b>Solana.</b> A commodity token is a mint under the token program, or under Token-2022. The mint account stores the supply and the authorities that program exposes. <a href="https://solana.com/docs/tokens">Solana's token docs</a> describe those accounts. How ReserveWatch reads the supply is on <a href="/learn/solana-commodity-token-supply">Solana token supply</a>. The list is <a href="/ledger/solana">/ledger/solana</a>.</p>
+<p><b>Stellar.</b> A commodity token can be a classic asset, issued by an account and held on trustlines, or a contract. <a href="https://developers.stellar.org/docs/tokens">Stellar's asset docs</a> describe that model. ReserveWatch reads three gold tokens and explains the figures on <a href="/learn/stellar-gold-supply">Stellar gold supply</a>. The list is <a href="/ledger/stellar">/ledger/stellar</a>.</p>
+<p>Other chains issue commodity tokens too. This site reads the four ledgers above.</p>
+
+<h2>4. Questions to ask before trusting a backing claim</h2>
+<p>These are questions about documents and public data. They are not a checklist that makes a token sound, and they are not a recommendation.</p>
+<ul>
+<li><b>Who holds the commodity?</b> The terms should name the custodian, and whether the holding is allocated (a named bar or parcel) or a claim for a quantity.</li>
+<li><b>How often is the holding attested, and by whom?</b> Look for the firm, the date, and the type of engagement. <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation, audit, and proof of reserves</a> are different. Dated rows ReserveWatch stores are on <a href="/attestations">/attestations</a>.</li>
+<li><b>Can it be redeemed, and at what minimum?</b> Read who may ask, the smallest amount, the fees, and where delivery can go. <a href="/learn/commodity-token-redemption">Redemption is an issuer process</a>, not a market trade.</li>
+<li><b>Can the issuer freeze or claw tokens back?</b> On ledgers that expose the flags, the token page shows them. <a href="/learn/clawback-freeze-trust-lines">What those controls do</a>.</li>
+<li><b>Does the market price track spot?</b> Where a public spot price exists, compare it with the trading price. A gap is a trading fact. <a href="/learn/peg-vs-spot">Peg vs spot</a>. On XRPL, one trading price is an AMM pool. <a href="/learn/xrpl-amm-commodity-tokens">How to read that pool</a>.</li>
+</ul>
+
+<h2>5. Limits, in neutral terms</h2>
+<ul>
+<li><b>Custody.</b> The commodity is held off the chain. The token does not show who has it now, or that they still have it.</li>
+<li><b>Counterparty.</b> The claim runs to the issuer, and often to a custodian. If that party does not perform, the token does not perform the claim.</li>
+<li><b>Legal claim.</b> The token may be a claim on named metal, a claim for a quantity, or only a price exposure. The terms say which. The ledger does not.</li>
+<li><b>Redemption.</b> A term that names delivery or cash may be limited to checked customers, a minimum size, a place, and a fee. A term is not a completed delivery.</li>
+<li><b>Liquidity.</b> A thin market can move a long way when someone trades a large amount, or when nobody trades at all.</li>
+<li><b>Peg deviation.</b> The trading price can sit away from the spot price of the named commodity. That gap is a trading fact. It is not proof the commodity is missing.</li>
+<li><b>Issuer controls.</b> On some ledgers the issuer can freeze transfers or pull tokens back. Those settings, where the chain exposes them, are public. They say nothing about a vault.</li>
+</ul>
+
+<h2>6. How ReserveWatch monitors them</h2>
+<p>ReserveWatch reads public data on the ledgers it tracks: supply, holders or trust lines when the endpoint returns them, issuer flags, and, where a spot price and a deep enough market exist, the gap between the trading price and spot. The method is on the <a href="/methodology">methodology</a> page. Commodity classes are on <a href="/commodities">/commodities</a>, including <a href="/gold">gold</a>, <a href="/silver">silver</a>, <a href="/platinum">platinum</a>, and <a href="/diamonds">diamonds</a>. The reading is the public record. It is not a verification of a vault, a reserve, or an audit.</p>
+
+<h2>7. Questions and answers</h2>
+<h3>Are commodity tokens the same as stablecoins?</h3>
+<p>No. A stablecoin is a token that says it tracks a currency, often the U.S. dollar. A commodity token says it represents, or tracks the price of, a physical commodity. An issuer, a reserve sentence, and a redemption clause can appear in both. They are not the same product. A supervisor's writing on dollar stablecoins does not, by itself, apply to a gold token. See the comparison on <a href="/learn/commodity-token-redemption">the redemption page</a>.</p>
+<h3>Is a commodity token the same as owning the commodity?</h3>
+<p>No. It is a ledger record of a claim, or of a price exposure. The metal or goods stay off the chain. The terms say what the claim is. Holding the token is not, by itself, holding the bar.</p>
+<h3>Can tokenized commodities be redeemed?</h3>
+<p>Sometimes, under the issuer's terms. Often only a customer the issuer has checked can redeem, and physical metal may require a whole bar. A trade on a market is not redemption. Some tokens have no redemption term at all. <a href="/learn/commodity-token-redemption">How to read a redemption clause</a>.</p>
+<h3>Which blockchains issue commodity tokens?</h3>
+<p>Issued currencies on the XRP Ledger, ERC-20 contracts on Ethereum, SPL and Token-2022 mints on Solana, and classic assets or contracts on Stellar are four common forms. Other chains issue them too. ReserveWatch lists the four it reads on <a href="/ledger/all">/ledger/all</a>, each supply on its own.</p>
+<h3>How do I check a commodity token's supply?</h3>
+<p>Open the token page, or the JSON at <code>/api/tokens/{id}</code>. The supply explainers walk through the figure on <a href="/learn/solana-commodity-token-supply">Solana</a>, <a href="/learn/ethereum-commodity-token-supply">Ethereum</a>, and <a href="/learn/stellar-gold-supply">Stellar</a>. On XRPL the supply is the sum of trust-line balances, minus treasury wallets the issuer says it controls. The number is a token count. It is not a vault check.</p>
+<h3>Does an attestation prove the reserves exist?</h3>
+<p>No. An attestation is a point-in-time report by an accountant on what the engagement covers, often the issuer's stated holdings on a named date. The scope has limits: a date, a firm, and a stated subject. It is not a continuous feed, and it is not a check by ReserveWatch. <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">How an attestation differs from an audit and from a proof-of-reserves feed</a>.</p>
+<p class="muted">Related: <a href="/learn/commodity-token-redemption">Commodity token redemption</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/xrpl-amm-commodity-tokens">XRPL AMM pools</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze and trust lines</a> · <a href="/learn/glossary">Glossary</a> · <a href="/ledger/all">All ledgers</a> · <a href="/gold">Gold</a> · <a href="/silver">Silver</a> · <a href="/platinum">Platinum</a> · <a href="/diamonds">Diamonds</a> · <a href="/methodology">Methodology</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+  faq: () => [
+    { q: 'Are commodity tokens the same as stablecoins?', a: 'No. A stablecoin is a token that says it tracks a currency, often the U.S. dollar. A commodity token says it represents, or tracks the price of, a physical commodity. An issuer, a reserve sentence, and a redemption clause can appear in both. They are not the same product. A writing about dollar stablecoins does not, by itself, apply to a gold token.' },
+    { q: 'Is a commodity token the same as owning the commodity?', a: 'No. It is a ledger record of a claim on a physical commodity held off the chain, or of a price exposure to one. The metal or goods stay off the chain. The issuer\'s terms say what the claim is. Holding the token is not, by itself, holding the bar, the stone, or the crop.' },
+    { q: 'Can tokenized commodities be redeemed?', a: 'Sometimes, under the issuer\'s terms. Often only a customer the issuer has already checked can redeem, and physical metal may require a whole bar. A trade between holders is not redemption. Some tokens have no redemption term. A redemption sentence is not proof that metal is in a vault.' },
+    { q: 'Which blockchains issue commodity tokens?', a: 'Issued currencies on the XRP Ledger, ERC-20 contracts on Ethereum, SPL and Token-2022 mints on Solana, and classic assets or contracts on Stellar are four common forms. Other chains issue them too. ReserveWatch lists the four it reads separately. Supplies are not added across ledgers.' },
+    { q: 'How do I check a commodity token\'s supply?', a: 'Open the token page or /api/tokens/{id}. On XRPL the supply is trust-line balances minus treasury wallets the issuer says it controls. Solana reads the mint supply. Ethereum reads ERC-20 totalSupply. Stellar reads a Horizon figure for a classic asset or a contract total_supply for a SEP-41 token. The number is a token count. It is not a vault check.' },
+    { q: 'Does an attestation prove the reserves exist?', a: 'No. An attestation is a point-in-time accountant\'s report on what the engagement covers, often the issuer\'s stated holdings on a named date. The scope has limits: a date, a firm, and a stated subject. It is not a continuous feed, and ReserveWatch has not checked any vault. An attestation, an audit, and a proof-of-reserves feed are different documents.' },
+  ],
+};
+
+// ---------- XRPL AMM pools and commodity tokens ----------
+const XRPL_AMM_COMMODITY: LearnGuide = {
+  slug: 'xrpl-amm-commodity-tokens',
+  title: 'XRPL AMM pools and commodity tokens · ReserveWatch',
+  h1: 'XRPL AMM pools and commodity tokens: reading pool prices',
+  crumb: 'XRPL AMM pools',
+  description: 'An XRPL AMM pool price is the ratio of its two reserves. It is one market price for a commodity token, not a vault check or a spot price. Not advice.',
+  blurb: 'How an XRPL AMM pool price is read, and what that price does not say about a commodity token.',
+  datePublished: LEARN_DEC9_ISO, dateModified: LEARN_DEC9_ISO, dateline: LEARN_DEC9_LINE,
+  body: () => `<p class="notice"><b>Short version:</b> The XRP Ledger has a built-in automated market maker. Each pool holds two assets and sets a price from the ratio of those two amounts. For a commodity token, that price is one market signal. Compare it with the metal's spot price to see a peg gap, and only when the pool is deep enough to read. The pool says nothing about a vault, an attestation, or whether the token can be redeemed. This page is education, not investment advice. ReserveWatch has not checked any vault.</p>
+<p class="muted">Sources read 9 December 2026 (2026-12-09): <a href="https://xrpl.org/docs/concepts/tokens/decentralized-exchange/automated-market-makers">Automated market makers</a> (AMM amendment enabled 2024-03-22), <a href="https://xrpl.org/docs/references/http-websocket-apis/public-api-methods/path-and-order-book-methods/amm_info">amm_info</a>, <a href="https://xrpl.org/docs/references/protocol/transactions/types/ammclawback">AMMClawback</a> (enabled 2025-01-30), <a href="https://xrpl.org/docs/references/protocol/transactions/types/ammdeposit">AMMDeposit</a>, <a href="https://xrpl.org/docs/references/protocol/transactions/types/ammwithdraw">AMMWithdraw</a>, <a href="https://xrpl.org/docs/references/protocol/transactions/types/ammcreate">AMMCreate</a>, <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/freezes">Freezing tokens</a>, <a href="https://xrpl.org/resources/known-amendments">Known amendments</a>, and <a href="https://github.com/XRPLF/XRPL-Standards/tree/master/XLS-0030-automated-market-maker">XLS-30</a> in the XRPL Standards repository.</p>
+
+<h2>1. What the XRPL AMM is</h2>
+<p>The AMM amendment added native pools to the XRP Ledger's decentralized exchange. xrpl.org dates that amendment as enabled on 2024-03-22. The specification is <a href="https://github.com/XRPLF/XRPL-Standards/tree/master/XLS-0030-automated-market-maker">XLS-30</a>.</p>
+<p>Each pool holds two assets. At most one of them can be XRP. One or both can be trust-line tokens. For any pair of assets there is at most one pool. The <a href="https://xrpl.org/docs/concepts/tokens/decentralized-exchange/automated-market-makers">AMM concept page</a> says the ledger uses a geometric-mean formula with equal weights, so the pool works like a constant-product market maker: the exchange rate comes from the balance of the two assets, and a trade moves that balance.</p>
+<p>Someone who deposits assets is a liquidity provider and receives LP tokens. Those tokens are a share of the pool, including trading fees the pool has collected. Holders vote on the trading fee, each vote weighted by LP tokens. They can also bid LP tokens for the auction slot.</p>
+<p>The trading fee is 0% to 1%, in steps of 0.001%. In the ledger field, 1 unit is 0.001%, and 1000 is 1%. Up to eight liquidity providers' votes count, the eight with the most LP tokens. The fee is charged on top of the exchange rate. It is paid into the pool, not straight to a liquidity provider. A provider gets it by redeeming LP tokens for a share of the pool.</p>
+<p>The auction slot lasts 24 hours. The holder, and up to four other accounts they name, pays a trading fee equal to one tenth of the normal fee. The LP tokens they bid go back to the pool. The concept page says the slot is meant to pass some of the value of a fast price move back to liquidity providers.</p>
+<p>The AMM sits next to the built-in order book. Offers and cross-currency payments can use offers, a pool, or both, whichever path the ledger prices as cheaper. One payment can use a mix.</p>
+
+<h2>2. Why a pool matters for a commodity token</h2>
+<p>A commodity token on the XRP Ledger is an issued currency. Gold and silver examples on this site include <a href="/token/meld-gld">Meld Gold GLD</a> and <a href="/token/meld-slv">Meld Gold SLV</a>, listed with the other tracked tokens on <a href="/ledger/all">/ledger/all</a>. A token page states whether a pool was read. Some tokens have no pool. A missing pool is not a statement about the metal.</p>
+<p>When a pool exists, its price is one market price for that token. <a href="/learn/peg-vs-spot">Peg vs spot</a> compares that price with the spot price of the metal the token says it represents, and only when the pools hold enough value to grade. A gap is a trading fact. It is not proof the metal is missing, and it is not a vault check. What a commodity token is, in plain words: <a href="/learn/what-are-commodity-tokens">what commodity tokens are</a>.</p>
+
+<h2>3. How to read a pool</h2>
+<p>The <a href="https://xrpl.org/docs/references/http-websocket-apis/public-api-methods/path-and-order-book-methods/amm_info">amm_info</a> method returns the pool. The fields that matter for a price reading:</p>
+<ul>
+<li><code>amount</code> and <code>amount2</code> — how much of each asset the pool holds.</li>
+<li><code>lp_token</code> — the LP tokens outstanding, or, if the request names one account, the LP tokens that account holds.</li>
+<li><code>trading_fee</code> — the fee in units of 1/100,000. A value of 1 is 0.001%. A value of 1000 is 1%.</li>
+<li><code>vote_slots</code> — the current fee votes, when any are stored.</li>
+<li><code>auction_slot</code> — the current slot holder, when there is one. It may be omitted.</li>
+</ul>
+<p>The implied price of one asset, in units of the other, is the ratio of the two reserve amounts. A trade changes the ratio. The trading fee sits on top of that rate. A larger pool moves less for the same trade, because the trade is a smaller share of the balances. The concept page says a small pool gives a more extreme rate as a trade unbalances it. A thin pool can show a price that is a poor guide to what a larger trade would receive, and a poor guide to spot.</p>
+<p class="notice"><b>Example only.</b> The numbers below are made up so the arithmetic is easy to follow. They are not a live pool, not a ReserveWatch reading, and not a claim about any issuer or any token on this site.</p>
+<ul>
+<li>Suppose a pool holds 100 units of a made-up gold token and 260,000 units of a dollar quote. The ratio is 260,000 / 100 = 2,600 dollars per token, before the trading fee.</li>
+<li>Suppose the spot value of the weight that token's issuer says it represents is 2,500 dollars. The pool price is 100 dollars above that spot: (2,600 − 2,500) / 2,500 = 4%.</li>
+<li>A thin pool with 0.2 token and 800 dollars implies 4,000 dollars per token. Against the same 2,500-dollar spot, that is a 60% gap. One small trade, or no trade at all, can leave a thin pool at a ratio like that. The gap is a liquidity fact. It is not evidence about a vault.</li>
+<li>If <code>trading_fee</code> were 500, the docs' unit makes that 0.5% (500 / 100,000). That fee is charged on top of the ratio. It is not part of the 2,600 figure above.</li>
+</ul>
+
+<h2>4. What a pool price does not tell you</h2>
+<p>The ratio is a trading price at one moment. It does not show:</p>
+<ul>
+<li>that a commodity sits in a vault;</li>
+<li>that an attestation is current, or what its scope was;</li>
+<li>that a holder can redeem the token for metal or cash.</li>
+</ul>
+<p><a href="/learn/attestation-vs-audit-vs-proof-of-reserves">An attestation, an audit, and a proof-of-reserves feed</a> are documents or feeds. A pool is neither. <a href="/learn/commodity-token-redemption">Redemption</a> is an issuer process under the issuer's terms. A swap against the pool is not that process.</p>
+
+<h2>5. Issuer controls, freeze, and clawback</h2>
+<p>The <a href="https://xrpl.org/resources/known-amendments">known amendments</a> entry for AMMClawback says that amendment allows tokens whose issuer has clawback enabled to be used in an AMM. It adds the <a href="https://xrpl.org/docs/references/protocol/transactions/types/ammclawback">AMMClawback</a> transaction, so the issuer can claw back tokens a holder has deposited in a pool, when clawback is enabled for that token. The transaction reference dates the amendment as enabled on 2025-01-30. If the named holder has no LP tokens in that pool, the transaction fails with <code>tecAMM_BALANCE</code>.</p>
+<p>The AMM concept page still includes a line that creating a pool fails if the issuer has clawback turned on. The amendment entry says the later change allows those tokens in an AMM. This page follows the amendment entry and the AMMClawback reference for what clawback can do inside a pool. Clawback on a trust line, outside a pool, is a different transaction. <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze, and trust lines</a>. <a href="/learn/xrpl-freeze-clawback-escrow">Freeze, clawback, and token escrow</a>.</p>
+<p>Frozen trust lines and pools, as the current references state them:</p>
+<ul>
+<li><a href="https://xrpl.org/docs/references/protocol/transactions/types/ammdeposit">AMMDeposit</a> says you cannot deposit either asset if at least one pooled asset is frozen by the issuer. The error <code>tecFROZEN</code> covers a token frozen globally, for the sender, or for the AMM account. A freeze on one asset blocks deposits of both. The known-amendments entry says AMMClawback also changed AMMDeposit so frozen tokens cannot be deposited.</li>
+<li><a href="https://xrpl.org/docs/references/protocol/transactions/types/ammwithdraw">AMMWithdraw</a> says <code>tecFROZEN</code> applies when a token being withdrawn is frozen globally for the AMM account, or deep-frozen for the sender. It says a regular freeze on the sender does not cause that error.</li>
+<li>The concept page says that if the pool holds at least one frozen asset, the LP token is frozen too. The holder cannot send that LP token to other accounts.</li>
+<li>The <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/freezes">freezes page</a> says an AMMClawback can override a freeze to take tokens deposited in an AMM, except that, without the fixCleanup3_4_0 amendment, it cannot claw back funds if the issuer has frozen the AMM's trust line. That page lists fixCleanup3_4_0 as open for voting, not as enabled.</li>
+</ul>
+
+<h2>6. A pool is not a lending vault</h2>
+<p>An AMM pool and a Single Asset Vault are different ledger objects. The pool holds two assets so people can trade. A lending vault holds one asset for deposits and, under the lending protocol, for loans. <a href="https://xrpl.org/docs/references/protocol/transactions/types/ammcreate">AMMCreate</a> says the shares of a Single Asset Vault cannot be one of the two assets in a pool. Loans under that protocol have no collateral field on the ledger. <a href="/learn/xrpl-lending-loans-collateral">XRPL lending loans have no on-ledger collateral</a>. The words on the vault pages are in <a href="/learn/xrpl-lending-vault-glossary">the lending vault glossary</a>. Neither object is a commodity vault, and neither shows that metal exists.</p>
+
+<h2>7. Questions and answers</h2>
+<h3>Does the XRPL have an AMM?</h3>
+<p>Yes. The AMM amendment is enabled. xrpl.org dates it 2024-03-22. Pools of two assets sit beside the order-book exchange. Payments can use offers, a pool, or both.</p>
+<h3>How is the AMM price calculated?</h3>
+<p>The implied price is the ratio of the two reserve amounts in the pool. A trade moves that ratio. The trading fee, from 0% to 1%, is charged on top. <code>amm_info</code> returns <code>amount</code>, <code>amount2</code>, <code>lp_token</code>, <code>trading_fee</code>, <code>vote_slots</code>, and, when one exists, <code>auction_slot</code>. A thin pool's ratio can sit far from a larger market because a small trade moves it a lot.</p>
+<h3>Is an AMM price the same as the spot gold price?</h3>
+<p>No. The pool price is a trading price for the two assets in that pool. Spot is the price of the metal. They can differ, especially in a thin pool. <a href="/learn/peg-vs-spot">Peg vs spot</a> is the comparison, and only where a public spot price exists and the pool is deep enough to grade.</p>
+<h3>Can an issuer claw back tokens from an AMM pool?</h3>
+<p>The AMMClawback amendment, enabled 2025-01-30, adds a transaction for that. The issuer must already have clawback enabled. The transaction claws back tokens a named holder deposited in the pool. The known-amendments page says the same amendment allows clawback-enabled tokens to be used in an AMM. It does not show that a clawback has happened, and it does not show anything about a vault.</p>
+<h3>What is an LP token on XRPL?</h3>
+<p>It is a trust-line token issued by the pool's special account. It represents a share of the two assets in the pool, including fees the pool has collected. Depositing issues LP tokens. Withdrawing redeems them for a share of the pool. If the pool holds a frozen asset, the LP token is frozen and the holder cannot send it on.</p>
+<p class="muted">Related: <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/what-are-commodity-tokens">What commodity tokens are</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze and trust lines</a> · <a href="/learn/xrpl-freeze-clawback-escrow">Freeze, clawback, and escrow</a> · <a href="/learn/xrpl-lending-loans-collateral">Lending loans</a> · <a href="/learn/xrpl-lending-vault-glossary">Lending vault glossary</a> · <a href="/learn/glossary">Glossary</a> · <a href="/ledger/all">All ledgers</a> · <a href="/token/meld-gld">Meld Gold GLD</a> · <a href="/token/meld-slv">Meld Gold SLV</a> · <a href="/methodology">Methodology</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+  faq: () => [
+    { q: 'Does the XRPL have an AMM?', a: 'Yes. The AMM amendment added native two-asset pools to the XRP Ledger decentralized exchange. xrpl.org dates the amendment as enabled on 2024-03-22. The pools sit beside the order book. A payment can use offers, a pool, or both, whichever path the ledger prices as cheaper.' },
+    { q: 'How is the AMM price calculated?', a: 'The implied price of one asset, in units of the other, is the ratio of the two reserve amounts. A trade moves that ratio. The trading fee, from 0% to 1%, is charged on top of the rate. The amm_info method returns amount, amount2, lp_token, trading_fee, vote_slots, and auction_slot when a slot holder exists. A thin pool can show a ratio far from a larger market because a small trade moves it a lot.' },
+    { q: 'Is an AMM price the same as the spot gold price?', a: 'No. An AMM price is the trading price implied by one pool\'s two reserves. Spot is the price of the metal the token says it represents. They can differ, especially when the pool is thin. Peg vs spot compares them only where a public spot price exists and the pool is deep enough to grade. The pool price is not a vault check.' },
+    { q: 'Can an issuer claw back tokens from an AMM pool?', a: 'The AMMClawback amendment, which xrpl.org dates as enabled on 2025-01-30, adds a transaction for tokens a holder deposited in a pool, when that issuer has clawback enabled. The known-amendments page says the amendment allows clawback-enabled tokens to be used in an AMM. If the holder has no LP tokens in the pool, the transaction fails. A clawback flag does not show that a clawback has happened, and it does not show that metal is in a vault.' },
+    { q: 'What is an LP token on XRPL?', a: 'An LP token is a trust-line token issued by the AMM account. It represents a share of the two assets in the pool, including trading fees the pool has collected. A deposit issues LP tokens. A withdrawal redeems them for a proportional share of the pool. If the pool holds at least one frozen asset, the LP token is frozen and the holder cannot send it to other accounts.' },
+  ],
+};
+
+export const LEARN_GUIDES: LearnGuide[] = [PEG_VS_SPOT, UNVERIFIED, GLOSSARY_GUIDE, XRPL_LENDING_LOANS, ATTESTATION_EXPLAINER, DIAMOND_TOKENIZATION, COMMODITY_REDEMPTION, WHAT_ARE_COMMODITY_TOKENS, XRPL_AMM_COMMODITY, STELLAR_GOLD, XRPL_ESCROW_QA, VAULT_GLOSSARY, SOLANA_SUPPLY, ETHEREUM_SUPPLY];
 
 /** FAQ for the clawback pillar (body lives in server.ts). Wording matches that page; no live token lists. */
 export const CLAWBACK_FAQ: { q: string; a: string }[] = [
