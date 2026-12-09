@@ -9,7 +9,9 @@ import test from 'node:test';
 import { BADGE_HEIGHT, BADGE_WIDTH, badgePageBody, factBadgeSvg } from '../src/badge.ts';
 import { dayBodyHtml, dayTitle, tokenDayRecord, tokenDayText, validDay } from '../src/cite-day.ts';
 import type { DailyPoint } from '../src/history.ts';
-import { chainTokenById } from '../src/ledgers/registry.ts';
+import { TOKENS } from '../src/config/tokens.ts';
+import { ETH_TOKENS } from '../src/ledgers/ethereum.ts';
+import { CHAIN_TOKENS, chainTokenById, nameWithCode } from '../src/ledgers/registry.ts';
 import { llmsFullTxt } from '../src/llms-full.ts';
 import { llmsTxt } from '../src/seo.ts';
 
@@ -164,6 +166,48 @@ test('without a signing key the page still shows the hash and the .sig is 404', 
       assert.equal((await get('/token/solana-paxg/on/2026-12-01.json.sig')).status, 404);
     });
   } finally { process.env.SNAPSHOT_SIGNING_KEY = saved; }
+});
+
+test('nameWithCode keeps a code that is already a whole word', () => {
+  assert.equal(nameWithCode('PAX Gold (PAXG)', 'PAXG'), 'PAX Gold (PAXG)');
+  assert.equal(nameWithCode('Assetiko XAUa', 'XAUa'), 'Assetiko XAUa');
+  assert.equal(nameWithCode('Meld Gold GLD', 'GLD'), 'Meld Gold GLD');
+  assert.equal(nameWithCode('DGLD', 'DGLD'), 'DGLD');
+  assert.equal(nameWithCode('BPG XAU (GateHub)', 'XAU'), 'BPG XAU (GateHub)');
+  assert.equal(nameWithCode('Tether Gold (XAUT0)', 'XAUT0'), 'Tether Gold (XAUT0)');
+  assert.equal(nameWithCode('Assetiko Gold', 'XAUa'), 'Assetiko Gold (XAUa)');
+  assert.equal(nameWithCode('Ctrl Alt Diamonds: AD Collection 1', 'DIA-AD-COL1'), 'Ctrl Alt Diamonds: AD Collection 1 (DIA-AD-COL1)');
+  assert.equal(nameWithCode('Matrixdock Gold (XAUm)', 'XAU'), 'Matrixdock Gold (XAUm) (XAU)');
+});
+
+test('/badge and every token page show each code once in the name', async () => {
+  const tokens = [
+    ...TOKENS.map(token => ({ id: token.id, name: token.name, code: token.displayCode })),
+    ...CHAIN_TOKENS.map(token => ({ id: token.id, name: token.name, code: token.displayCode })),
+    ...ETH_TOKENS.map(token => ({ id: token.id, name: token.name, code: token.displayCode })),
+  ];
+  const doubled = (html: string, code: string) => [
+    `(${code}) (${code})`,
+    `${code} (${code})`,
+    `${code}) (${code}`,
+  ].filter(pattern => html.includes(pattern));
+  const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+  await withServer(async get => {
+    const badge = await get('/badge');
+    assert.equal(badge.status, 200);
+    for (const token of tokens) {
+      const label = nameWithCode(token.name, token.code);
+      const cell = badge.html.match(new RegExp(`<code>${token.id}</code></td><td>([^<]*)</td>`))?.[1];
+      assert.equal(cell, esc(label), token.id);
+      assert.deepEqual(doubled(badge.html, token.code), [], `${token.id} on /badge`);
+      const page = await get(`/token/${token.id}`);
+      assert.ok(page.status === 200 || page.status === 503, `${token.id} ${page.status}`);
+      assert.deepEqual(doubled(page.html, token.code), [], `${token.id} token page`);
+      const svg = await get(`/badge/${token.id}.svg`);
+      assert.equal(svg.status, 200, token.id);
+      assert.deepEqual(doubled(svg.html, token.code), [], `${token.id} badge svg`);
+    }
+  });
 });
 
 test('Assetiko Gold shows the XAUa code once on the token page, badge, cite-day page, and llms files', async () => {

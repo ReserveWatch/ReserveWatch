@@ -3,6 +3,7 @@
 // No grade, score, safe/unsafe label, investment advice, or reserve claim.
 import { commodityMeta } from './config/tokens.js';
 import { tokenHistory } from './history.js';
+import { nameWithCode } from './ledgers/registry.js';
 import type { Locale } from './i18n/locales.js';
 import { formatCount, formatUsd } from './i18n/ui.js';
 
@@ -118,16 +119,17 @@ export function readingFactText(fact: ReadingFact): string {
   const asOf = day(fact.asOf, fact.locale);
   const volume = volumeText(fact.volume, fact.locale);
   const change = changeText(fact);
+  const label = nameWithCode(fact.name, fact.code);
   if (fact.locale === 'es') {
-    return `La última lectura pública de ${fact.name} (${fact.code}) en ${fact.ledger} es un token de ${commodity}. El suministro en circulación es ${supply}. Los tenedores son ${holders}. La fecha de la lectura es ${asOf}. ${change} El volumen de 7 días en este libro es ${volume}. Esa cifra no se suma a ningún otro libro.`;
+    return `La última lectura pública de ${label} en ${fact.ledger} es un token de ${commodity}. El suministro en circulación es ${supply}. Los tenedores son ${holders}. La fecha de la lectura es ${asOf}. ${change} El volumen de 7 días en este libro es ${volume}. Esa cifra no se suma a ningún otro libro.`;
   }
   if (fact.locale === 'ja') {
-    return `${fact.ledger}の${commodity}トークン${fact.name}（${fact.code}）の最新の公開読取りです。流通供給は${supply}です。保有者は${holders}です。読取りの日付は${asOf}です。${change}この台帳の7日出来高は${volume}です。この数字は他の台帳には足しません。`;
+    return `${fact.ledger}の${commodity}トークン${label}の最新の公開読取りです。流通供給は${supply}です。保有者は${holders}です。読取りの日付は${asOf}です。${change}この台帳の7日出来高は${volume}です。この数字は他の台帳には足しません。`;
   }
   if (fact.locale === 'ko') {
-    return `${fact.ledger}의 ${commodity} 토큰 ${fact.name}(${fact.code})에 대한 최신 공개 판독입니다. 유통 공급은 ${supply}입니다. 보유자는 ${holders}입니다. 판독 날짜는 ${asOf}입니다. ${change} 이 원장의 7일 거래량은 ${volume}입니다. 이 수치는 다른 원장에 더하지 않습니다.`;
+    return `${fact.ledger}의 ${commodity} 토큰 ${label}에 대한 최신 공개 판독입니다. 유통 공급은 ${supply}입니다. 보유자는 ${holders}입니다. 판독 날짜는 ${asOf}입니다. ${change} 이 원장의 7일 거래량은 ${volume}입니다. 이 수치는 다른 원장에 더하지 않습니다.`;
   }
-  return `The latest public reading of ${fact.name} (${fact.code}) on ${fact.ledger} is one ${commodity} commodity token. Circulating supply is ${supply}. Holders are ${holders}. The reading date is ${asOf}. ${change} Seven-day volume on this ledger is ${volume}. That figure is not added to any other ledger.`;
+  return `The latest public reading of ${label} on ${fact.ledger} is one ${commodity} commodity token. Circulating supply is ${supply}. Holders are ${holders}. The reading date is ${asOf}. ${change} Seven-day volume on this ledger is ${volume}. That figure is not added to any other ledger.`;
 }
 
 export function historyCue(tokenId: string, dir?: string): { changedOn: string | null; historyDays: number } {

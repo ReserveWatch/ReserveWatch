@@ -188,11 +188,16 @@ export const CHAIN_TOKENS: ChainToken[] = [
 export const chainTokenById = (id: string) => CHAIN_TOKENS.find(t => t.id === id);
 
 /**
- * Name plus display code, once. A name that already contains the code
- * (for example "PAX Gold (PAXG)" or "DGLD") is not repeated.
+ * Name plus display code, once. A name that already contains the code as a whole
+ * word is left as it is: "PAX Gold (PAXG)", "Assetiko XAUa", "Meld Gold GLD",
+ * "DGLD", "BPG XAU (GateHub)". A shorter code is not treated as present inside a
+ * longer one, so "XAU" does not match "XAUa" or "XAUT".
  */
 export function nameWithCode(name: string, code: string): string {
-  if (!code || name.includes(code)) return name;
+  if (!name) return name;
+  if (!code) return name;
+  const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (new RegExp(`(?:^|[^A-Za-z0-9])${escaped}(?:$|[^A-Za-z0-9])`).test(name)) return name;
   return `${name} (${code})`;
 }
 

@@ -3,6 +3,7 @@
 // no claim about a vault, a reserve or an audit, and supply is never summed across ledgers.
 // A missing figure is "Not measured". Signatures reuse the weekly snapshot key (src/signing.ts).
 import { createHash } from 'node:crypto';
+import { nameWithCode } from './ledgers/registry.js';
 import { canonicalJson } from './vaults/snapshots.js';
 import { signBytes, signingKeyFromEnv } from './signing.js';
 import type { DailyPoint } from './history.js';
@@ -111,7 +112,8 @@ export function dayDescription(record: TokenDayRecord): string {
 }
 
 export function citationText(record: TokenDayRecord, siteUrl: string): string {
-  return `ReserveWatch, "${record.tokenName} (${record.displayCode}) on ${LEDGER_NAME[record.ledger]}: reading for ${record.day}", ${siteUrl}${dayPath(record.tokenId, record.day)}, retrieved [date you retrieved it].`;
+  const label = nameWithCode(record.tokenName, record.displayCode);
+  return `ReserveWatch, "${label} on ${LEDGER_NAME[record.ledger]}: reading for ${record.day}", ${siteUrl}${dayPath(record.tokenId, record.day)}, retrieved [date you retrieved it].`;
 }
 
 export interface DayPageInput {
@@ -130,6 +132,7 @@ export interface DayPageInput {
 export function dayBodyHtml(i: DayPageInput): string {
   const r = i.record;
   const ledger = LEDGER_NAME[r.ledger];
+  const label = esc(nameWithCode(r.tokenName, r.displayCode));
   const base = `${i.siteUrl}${dayPath(r.tokenId, r.day)}`;
   const flags = Object.entries(r.issuerControlFlags);
   const flagRows = flags.length
@@ -150,12 +153,12 @@ export function dayBodyHtml(i: DayPageInput): string {
 <p>Files: <a href="${dayPath(r.tokenId, r.day)}.json">${esc(dayPath(r.tokenId, r.day))}.json</a> · <a href="${dayPath(r.tokenId, r.day)}.json.sig">.sig</a> · public key <a href="/.well-known/reservewatch-snapshot-key">/.well-known/reservewatch-snapshot-key</a> · <a href="/developers#verify-signatures">how to verify</a>. The signature covers the exact bytes of the .json file.</p>`
     : `<p>SHA-256 of the JSON bytes: <code>${esc(i.sha256)}</code></p>
 <p>This host has no signature for this day right now. The hash still identifies the file: <a href="${dayPath(r.tokenId, r.day)}.json">${esc(dayPath(r.tokenId, r.day))}.json</a>.</p>`;
-  return `<div class="legal legal-wide"><h1>${esc(r.tokenName)} (${esc(r.displayCode)}) on ${esc(ledger)}: reading for ${esc(r.day)}</h1>
+  return `<div class="legal legal-wide"><h1>${label} on ${esc(ledger)}: reading for ${esc(r.day)}</h1>
 <p class="answer">On ${esc(r.day)} the last saved ${esc(ledger)} reading shows circulating supply of ${r.circulatingSupply == null ? 'Not measured' : esc(num(r.circulatingSupply, 2)) + ' ' + esc(r.displayCode)}. It was read at ${esc(r.readAt)}. This ledger is not added to any other.</p>
 ${i.openDay ? '<p class="muted">This UTC day is still open. The reading can change until 00:00 UTC. Cite it after the day ends.</p>' : ''}
 <div class="table-wrap"><table>
 <tr><th>Fact</th><th>Reading</th></tr>
-<tr><td>Token</td><td>${esc(r.tokenName)} (${esc(r.displayCode)})</td></tr>
+<tr><td>Token</td><td>${label}</td></tr>
 <tr><td>Ledger</td><td>${esc(ledger)}</td></tr>
 <tr><td>UTC day</td><td>${esc(r.day)}</td></tr>
 <tr><td>Read at</td><td>${esc(r.readAt)}</td></tr>

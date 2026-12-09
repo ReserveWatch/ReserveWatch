@@ -1,16 +1,17 @@
 // Compact status image issuers and writers can embed. It links back from the HTML snippet, not from inside the SVG.
+import { nameWithCode } from './ledgers/registry.js';
+
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 export function badgeSvg(input: { name: string; symbol: string; line: string }): string {
-  const name = esc(input.name).slice(0, 42);
-  const symbol = esc(input.symbol).slice(0, 12);
+  const label = esc(nameWithCode(input.name, input.symbol)).slice(0, 48);
   const line = esc(input.line).slice(0, 72);
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="320" height="64" viewBox="0 0 320 64" role="img" aria-label="${name} on ReserveWatch">
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="64" viewBox="0 0 320 64" role="img" aria-label="${label} on ReserveWatch">
   <rect width="320" height="64" rx="10" fill="#0B1F33"/>
   <rect x="0" y="0" width="4" height="64" fill="#94801C"/>
   <text x="16" y="24" fill="#C4B483" font-family="Georgia, serif" font-size="11" letter-spacing="1.5">RESERVEWATCH</text>
-  <text x="16" y="44" fill="#F3F0E8" font-family="Georgia, serif" font-size="16">${name} · ${symbol}</text>
+  <text x="16" y="44" fill="#F3F0E8" font-family="Georgia, serif" font-size="16">${label}</text>
   <text x="16" y="58" fill="#D5D0C6" font-family="Georgia, sans-serif" font-size="11">${line}</text>
 </svg>
 `;
@@ -61,7 +62,7 @@ export function factBadgeSvg(f: BadgeFacts): string {
     ['Issuer report as of', f.issuerReportDate && /^\d{4}-\d{2}-\d{2}$/.test(f.issuerReportDate) ? f.issuerReportDate : BADGE_NOT_ON_FILE],
     ['Read', badgeReadText(f.readAt)],
   ];
-  const title = `${f.name} (${f.code}) on ${f.ledger}. ${rows.map(([k, v]) => `${k}: ${v}`).join('. ')}.`;
+  const title = `${nameWithCode(f.name, f.code)} on ${f.ledger}. ${rows.map(([k, v]) => `${k}: ${v}`).join('. ')}.`;
   const lines = rows.map(([k, v], i) => {
     const y = 46 + i * 15;
     return `  <text x="16" y="${y}" fill="#A9B6C4" font-family="Georgia, serif" font-size="10.5">${esc(k)}</text>
@@ -81,8 +82,7 @@ ${lines}
 }
 
 export function badgeEmbed(opts: { pageUrl: string; imageUrl: string; name: string; symbol: string }): string {
-  const alreadyNamed = opts.name.includes(`(${opts.symbol})`);
-  const alt = alreadyNamed ? `${opts.name} on ReserveWatch` : `${opts.name} (${opts.symbol}) on ReserveWatch`;
+  const alt = `${nameWithCode(opts.name, opts.symbol)} on ReserveWatch`;
   return `<a href="${opts.pageUrl}"><img src="${opts.imageUrl}" alt="${alt}" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}"></a>`;
 }
 
@@ -102,7 +102,7 @@ export function badgePageBody(rows: BadgeListRow[], siteUrl: string): string {
   const img = `${siteUrl}/badge/${id}.svg`;
   const html = `<a href="${page}"><img src="${img}" alt="${code} on ${ledger}, ReserveWatch reading" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}"></a>`;
   const md = `[![${code} on ${ledger}, ReserveWatch reading](${img})](${page})`;
-  const list = rows.map(r => `<tr><td><code>${esc(r.id)}</code></td><td>${esc(r.name)} (${esc(r.code)})</td><td>${esc(r.ledger)}</td><td><a href="/badge/${esc(r.id)}.svg">SVG</a> · <a href="/token/${esc(r.id)}">Token page</a></td></tr>`).join('');
+  const list = rows.map(r => `<tr><td><code>${esc(r.id)}</code></td><td>${esc(nameWithCode(r.name, r.code))}</td><td>${esc(r.ledger)}</td><td><a href="/badge/${esc(r.id)}.svg">SVG</a> · <a href="/token/${esc(r.id)}">Token page</a></td></tr>`).join('');
   return `<div class="legal legal-wide"><h1>Token facts badge</h1>
 <p class="answer">Each tracked commodity token has an embeddable SVG at <code>${esc(siteUrl)}/badge/{token-id}.svg</code>. It shows the token code and ledger, circulating supply on that one ledger, the date of the issuer's latest report on file, and the time ReserveWatch read the ledger.</p>
 <h2>What the badge shows</h2>
