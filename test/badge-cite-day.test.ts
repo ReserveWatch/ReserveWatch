@@ -9,7 +9,7 @@ import test from 'node:test';
 import { BADGE_HEIGHT, BADGE_WIDTH, badgePageBody, factBadgeSvg } from '../src/badge.ts';
 import { dayBodyHtml, dayTitle, tokenDayRecord, tokenDayText, validDay } from '../src/cite-day.ts';
 import type { DailyPoint } from '../src/history.ts';
-import { TOKENS } from '../src/config/tokens.ts';
+import { TOKENS, commodityMeta } from '../src/config/tokens.ts';
 import { ETH_TOKENS } from '../src/ledgers/ethereum.ts';
 import { CHAIN_TOKENS, chainTokenById, nameWithCode } from '../src/ledgers/registry.ts';
 import { llmsFullTxt } from '../src/llms-full.ts';
@@ -29,6 +29,25 @@ const point = (day: string, supply: number | null): DailyPoint => ({
 fs.mkdirSync(path.join(dataDir, 'history'), { recursive: true });
 fs.writeFileSync(path.join(dataDir, 'history', 'daily.json'), JSON.stringify({
   tokens: { 'solana-paxg': [point('2026-12-01', 1000), point('2026-12-02', null), point(today, 1500.5)] },
+}));
+// XRPL token pages render the currency-code row only when a snapshot is loaded.
+fs.writeFileSync(path.join(dataDir, 'latest.json'), JSON.stringify({
+  updatedAt: '2026-12-10T15:00:00.000Z', xrpUsd: 1, xrpUsdSource: 'test', durationMs: 1,
+  tokens: TOKENS.map(token => ({
+    id: token.id, name: token.name, project: token.project, issuer: token.issuer,
+    currency: token.currency, displayCode: token.displayCode, ledger: 'xrpl', metal: token.metal,
+    gramsPerToken: token.gramsPerToken, notes: token.notes, website: token.website, label: token.label,
+    commodityClass: commodityMeta(token.metal).slug, unitText: token.unitText, tokenization: token.tokenization,
+    knownStatus: token.knownStatus, ledgerIndex: 1, issuerExists: true, domainVerified: null, flags: {},
+    transferFeePct: 0,
+    supply: { rawObligations: 1, treasury: 0, circulating: 1 },
+    holders: { trustlines: 1, nonZero: 1, frozenLines: 0, frozenBalance: 0, deepFrozenLines: 0, topHolders: [] },
+    pools: [], books: [],
+    spot: { usdPerOz: null, usdPerToken: null, source: '', unsupported: true },
+    peg: { referenceUsd: null, source: null, deviationPct: null, liquidityUsd: null, reliable: false },
+    liquidity: { totalUsd: 0, quoteAssets: [], pools: 0 },
+    checks: [], status: 'warn', updatedAt: '2026-12-10T15:00:00.000Z', errors: [],
+  })),
 }));
 
 const { app } = await import('../src/server.ts');
@@ -186,11 +205,15 @@ test('/badge and every token page show each code once in the name', async () => 
     ...CHAIN_TOKENS.map(token => ({ id: token.id, name: token.name, code: token.displayCode })),
     ...ETH_TOKENS.map(token => ({ id: token.id, name: token.name, code: token.displayCode })),
   ];
-  const doubled = (html: string, code: string) => [
-    `(${code}) (${code})`,
-    `${code} (${code})`,
-    `${code}) (${code}`,
-  ].filter(pattern => html.includes(pattern));
+  const plain = (html: string) => html.replace(/<[^>]+>/g, '');
+  const doubled = (html: string, code: string) => {
+    const texts = [html, plain(html)];
+    return [
+      `(${code}) (${code})`,
+      `${code} (${code})`,
+      `${code}) (${code}`,
+    ].filter(pattern => texts.some(text => text.includes(pattern)));
+  };
   const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
   await withServer(async get => {
     const badge = await get('/badge');
@@ -200,9 +223,18 @@ test('/badge and every token page show each code once in the name', async () => 
       const cell = badge.html.match(new RegExp(`<code>${token.id}</code></td><td>([^<]*)</td>`))?.[1];
       assert.equal(cell, esc(label), token.id);
       assert.deepEqual(doubled(badge.html, token.code), [], `${token.id} on /badge`);
-      const page = await get(`/token/${token.id}`);
-      assert.ok(page.status === 200 || page.status === 503, `${token.id} ${page.status}`);
-      assert.deepEqual(doubled(page.html, token.code), [], `${token.id} token page`);
+      let english = '';
+      for (const path of [`/token/${token.id}`, `/es/token/${token.id}`, `/ja/token/${token.id}`, `/ko/token/${token.id}`]) {
+        const page = await get(path);
+        assert.ok(page.status === 200 || page.status === 503, `${path} ${page.status}`);
+        assert.deepEqual(doubled(page.html, token.code), [], path);
+        if (path === `/token/${token.id}`) english = page.html;
+      }
+      if (token.id === 'meld-gld' || token.id === 'meld-slv' || token.id === 'bpg-xau') {
+        assert.equal(english.includes(`</code> (${token.code})`), false, token.id);
+        assert.match(english, new RegExp(`<code>${token.code}</code>`));
+      }
+      if (token.id === 'assetiko-xaua') assert.match(english, /<\/code> \(XAUa\)/);
       const svg = await get(`/badge/${token.id}.svg`);
       assert.equal(svg.status, 200, token.id);
       assert.deepEqual(doubled(svg.html, token.code), [], `${token.id} badge svg`);

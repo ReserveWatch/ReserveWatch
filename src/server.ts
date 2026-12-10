@@ -1269,7 +1269,7 @@ ${attestationBlock(t.id)}
 ${renderDetailLead(t)}
 <div class="card stats grid">
 <div class="kv"><b>Issuer</b><span class="scrollcode">${acct(t.issuer)}</span></div>
-<div class="kv"><b>Currency code</b><span class="scrollcode"><code>${esc(t.currency)}</code> (${esc(t.displayCode)})</span></div>
+<div class="kv"><b>Currency code</b><span class="scrollcode"><code>${esc(t.currency)}</code>${t.displayCode === t.currency ? '' : ` (${esc(t.displayCode)})`}</span></div>
 <div class="kv"><b>Commodity class</b><a href="/commodities/${esc(commodityMeta(t.metal).slug)}">${esc(commodityMeta(t.metal).title)}</a>${t.tokenization === 'represented' ? '<div class="muted">represented asset (issuer-held record)</div>' : ''}</div>
 <div class="kv"><b>Unit</b>${t.gramsPerToken > 0 ? `1 token = ${fmt(t.gramsPerToken, 4)} g ${esc(METAL_NAME[t.metal] ?? t.metal)}` : esc(t.unitText ?? 'Not published by the issuer')}</div>
 <div class="kv"><b>Domain (on-ledger)</b>${esc(t.domain ?? '—')}<div class="muted">${t.domainVerified === true ? '✔ verified via xrp-ledger.toml' : t.domainVerified === false ? '✖ not verified' : 'no domain claim'}</div></div>
