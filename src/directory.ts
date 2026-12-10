@@ -1,7 +1,7 @@
 // Plain lists of token and ledger links for the pages search already trusts.
 import { TOKENS, commodityMeta } from './config/tokens.js';
 import { ETH_TOKENS } from './ledgers/ethereum.js';
-import { CHAIN_TOKENS } from './ledgers/registry.js';
+import { CHAIN_TOKENS, nameWithCode } from './ledgers/registry.js';
 import { localizedHref, type Locale } from './i18n/locales.js';
 
 export interface DirectoryRow {
@@ -68,7 +68,7 @@ export function tokenDirectoryHtml(locale: Locale, rows: DirectoryRow[]): string
   const items = rows.map(row => {
     const tokenHref = localizedHref(locale, `/token/${row.id}`);
     const ledgerHref = localizedHref(locale, row.ledgerPath);
-    return `<li><a href="${esc(tokenHref)}">${esc(row.name)}</a> <span class="muted">(${esc(row.code)} · <a href="${esc(ledgerHref)}">${esc(row.ledgerLabel)}</a>)</span></li>`;
+    return `<li><a href="${esc(tokenHref)}">${esc(nameWithCode(row.name, row.code))}</a> <span class="muted">(<a href="${esc(ledgerHref)}">${esc(row.ledgerLabel)}</a>)</span></li>`;
   }).join('');
   return `<details class="token-directory"><summary>${esc(heading)}</summary><div class="fold-body"><ul>${items}</ul></div></details>`;
 }
