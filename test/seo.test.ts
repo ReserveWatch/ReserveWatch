@@ -28,11 +28,29 @@ test('Dataset creator and publisher are a typed Organization', async () => {
   const server = http.createServer(app);
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
   const port = (server.address() as AddressInfo).port;
-  const required = new Set(['/', '/state', '/snapshots']);
-  const paths = ['/', '/state', '/snapshots', `/snapshots/${SNAPSHOTS[0].week}`, '/diamonds', '/commodities', '/news/2026-11-20'];
+  // Monthly reports declare creator only. Every other Dataset also declares publisher.
+  const reportPaths = new Set([
+    '/reports/2026-11',
+    '/es/reports/2026-11',
+    '/ja/reports/2026-11',
+    '/ko/reports/2026-11',
+  ]);
+  const required = new Set([
+    '/', '/state', '/snapshots',
+    '/ledger/solana', '/ledger/stellar', '/ledger/all', '/ledger/ethereum',
+    '/es', '/ja', '/ko',
+    ...reportPaths,
+  ]);
+  const paths = [
+    ...required,
+    `/snapshots/${SNAPSHOTS[0].week}`,
+    '/diamonds', '/commodities', '/news/2026-11-20', '/vaults',
+  ];
   try {
     for (const path of paths) {
-      const html = await (await fetch(`http://127.0.0.1:${port}${path}`)).text();
+      const res = await fetch(`http://127.0.0.1:${port}${path}`);
+      if (required.has(path)) assert.equal(res.status, 200, path);
+      const html = await res.text();
       const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
       let datasets = 0;
       const walk = (node: unknown) => {
@@ -44,7 +62,7 @@ test('Dataset creator and publisher are a typed Organization', async () => {
         if (types.includes('Dataset')) {
           datasets += 1;
           assertOrg(record.creator, `${path} creator`);
-          assertOrg(record.publisher, `${path} publisher`);
+          if (!reportPaths.has(path)) assertOrg(record.publisher, `${path} publisher`);
         }
         if ('publisher' in record && !types.includes('Organization')) assertOrg(record.publisher, `${path} publisher`);
         if ('creator' in record) assertOrg(record.creator, `${path} creator`);
