@@ -18,7 +18,7 @@ import {
   statedOr,
   tokenMeta,
 } from './attestation-fields.js';
-import { breadcrumbLd, SITE_URL } from '../seo.js';
+import { breadcrumbLd, orgRef, SITE_URL } from '../seo.js';
 
 export const REPORTS_PATH = '/reports';
 export const REPORTS_INDEX_TITLE = 'Tokenized commodity reserve reports · ReserveWatch';
@@ -195,7 +195,7 @@ export function reportPageModel(report: MonthlyReport) {
         description: reportDescription(report),
         url: SITE_URL + path,
         license: SITE_URL + '/license',
-        creator: { '@id': SITE_URL + '/#organization' },
+        creator: orgRef(),
         isAccessibleForFree: true,
         inLanguage: 'en',
         datePublished: report.generatedAt.slice(0, 10),
