@@ -141,8 +141,8 @@ export function attestationsFaqs(asOf: string): FaqItem[] {
 export function learnAttestationFaqs(asOf: string): FaqItem[] {
   return [
     {
-      q: 'What is the difference between an audit, an attestation, and proof of reserves?',
-      a: `As of ${asOf}, a financial-statement audit is an examination of financial statements under audit standards. An attestation or assurance engagement reports on a specific assertion, such as reserve balances on a named date, often under ISAE 3000 or a national attestation standard. "Proof of reserves" is not a single professional standard; issuers use it for point-in-time asset listings, agreed-upon procedures, or a continuous data feed. The dated table on this page repeats the ReserveWatch registry row for each tracked commodity token. ${VAULT_LINE}`,
+      q: 'What is the difference between a tokenized gold attestation and an audit?',
+      a: `As of ${asOf}, a tokenized gold attestation reports on a specific assertion, such as the issuer's stated gold holdings on a named date, often under ISAE 3000 or a national attestation standard. A financial-statement audit is an examination of financial statements under audit standards. They are different reports. "Proof of reserves" is not a single professional standard; issuers use it for point-in-time asset listings, agreed-upon procedures, or a continuous data feed. The dated table on this page repeats the ReserveWatch registry row for each tracked commodity token. ${VAULT_LINE}`,
     },
     paxgLivePorFaq(asOf),
     xautLastAttestedFaq(asOf),
