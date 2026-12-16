@@ -152,6 +152,7 @@ const PHRASE = {
 
 /** English token pages keep these titles. Locale pages must not copy them. */
 function englishTokenTitle(code: string, ledger: string): string {
+  if (ledger === 'XRPL' && code === 'PAXG') return 'PAXG gold commodity token on XRPL · ReserveWatch';
   if (ledger === 'XRPL') return `${code} on XRPL · ReserveWatch`;
   return `${code} gold commodity token on ${ledger} · ReserveWatch`;
 }

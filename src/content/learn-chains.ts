@@ -126,7 +126,7 @@ export const ETHEREUM_SUPPLY: LearnGuide = {
 <li>Open the token page, or <code>/api/tokens/ethereum-paxg</code> and <code>/api/tokens/ethereum-xaut</code>. The Ethereum list is <a href="/api/tokens?ledger=ethereum">/api/tokens?ledger=ethereum</a>.</li>
 <li>Read the supply, the block number, and the time of the reading. Then read the controls beside it.</li>
 <li>Keep the unit the issuer states. PAXG and XAUT each name one troy ounce. ReserveWatch does not add them to each other.</li>
-<li>Do not add an Ethereum supply to a Solana, Stellar, or XRPL supply. PAXG exists on Ethereum and on Solana, and each is its own row. The <a href="/compare/paxg-vs-xaut">PAXG vs XAUT comparison</a> lists the issuers' reports side by side, per network.</li>
+<li>Do not add an Ethereum supply to a Solana, Stellar, or XRPL supply. PAXG exists on Ethereum, on Solana, and as Axelar's bridged token on the XRP Ledger. Each is its own row. The Ethereum lock behind the XRPL token is a separate reading and is not added to the XRPL supply. The <a href="/compare/paxg-vs-xaut">PAXG vs XAUT comparison</a> lists the issuers' reports side by side, per network.</li>
 </ol>
 
 <h2>6. What the supply does not show</h2>

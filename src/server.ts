@@ -34,6 +34,7 @@ import { ATTESTATION_CHECKED, ATTESTATION_DISCLAIMER, COVERAGE_RULE, NEXT_REPORT
 import { CORRECTIONS_PATH, correctionsNewestFirst } from './content/corrections.js';
 import { CALENDAR_API_PATH, CALENDAR_DESCRIPTION, CALENDAR_H1, CALENDAR_ICS_PATH, CALENDAR_PATH, CALENDAR_TITLE, calendarBodyHtml, calendarData, calendarIcs, registryOnlyTableHtml } from './content/attestation-calendar.js';
 import { ETH_TOKENS, ethTokenById, readEthereumLedger, ethereumEndpoints, type EthReading } from './ledgers/ethereum.js';
+import { bridgeLockAmount, bridgeLockHtml } from './bridge-lock.js';
 import { ETHEREUM_LEDGER_PATH, ethereumBoardCard, ethereumVolumeMarket, ethLedgerPage, ethTokenPage, publicEth, type PageParts } from './ethereum-pages.js';
 import { attestationBlock, attestationsOverviewHtml, cardEvidenceHtml, chainExplorers, chainFlags, citeSummary, dgldCustodianNoteHtml, evidenceRowHtml, xrplExplorers, xrplFlags } from './evidence.js';
 import { EMBED_HOWTO_DESCRIPTION, EMBED_HOWTO_TITLE, EMBED_PATH, embedDocument, embedFoldHtml, embedHowToBody, embedHowToJsonLd, embedPath, embedTitle, type EmbedReading } from './embed.js';
@@ -723,7 +724,7 @@ function newsLedgerTabs(active: NewsLedger | 'all' = 'all'): string {
 function switchRows() {
   const xrpl = (snap?.tokens ?? []).map(t => ({
     id: t.id, ledger: 'XRPL', ledgerId: 'xrpl', name: t.name, code: t.displayCode, metal: commodityMeta(t.metal).name,
-    grams: t.gramsPerToken, supply: t.supply.circulating, bridged: false,
+    grams: t.gramsPerToken, supply: t.supply.circulating, bridged: t.bridged === true,
     unit: commodityMeta(t.metal).name === 'electricity' ? 'MWh' : 'tokens',
     holders: String(t.holders.nonZero), href: `/token/${t.id}`,
     countInTotal: t.knownStatus !== 'unverified' && t.supply.circulating !== 0,
@@ -1227,7 +1228,9 @@ function homeAnswer(): string {
   return `<p class="answer">${esc(stateAnswer(summary))}</p>${citeLine('/', snap.updatedAt)}`;
 }
 type TokenMeta = { id: string; name: string; displayCode: string; metal: string };
-const tokenTitle = (t: TokenMeta) => `${t.displayCode} on XRPL · ReserveWatch`;
+const tokenTitle = (t: TokenMeta) => t.displayCode === 'PAXG'
+  ? 'PAXG gold commodity token on XRPL · ReserveWatch'
+  : `${t.displayCode} on XRPL · ReserveWatch`;
 function dated(iso: string | null | undefined): string | null {
   const day = (iso || '').slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
@@ -1236,6 +1239,13 @@ function readingParagraph(id: string, fact: Omit<ReadingFact, 'changedOn' | 'his
   return readingFactHtml({ ...fact, ...historyCue(id, DATA_DIR) });
 }
 const tokenDescription = (t: TokenMeta) => `${t.displayCode} (${METAL_NAME[t.metal] ?? t.metal}) on XRPL: supply, holders, issuer controls, and liquidity. Not a rating or proof of reserves.`;
+function otherLedgerLinks(code: string): string {
+  const links = [
+    ...CHAIN_TOKENS.filter(item => item.displayCode === code).map(item => `<a href="/token/${esc(item.id)}">${esc(item.displayCode)} on ${item.ledger === 'solana' ? 'Solana' : 'Stellar'}</a>`),
+    ...ETH_TOKENS.filter(item => item.displayCode === code).map(item => `<a href="/token/${esc(item.id)}">${esc(item.displayCode)} on Ethereum</a>`),
+  ];
+  return links.length ? ` · Other ledger: ${links.join(', ')}` : '';
+}
 
 function tokenPage(t: TokenReport) {
   const flagRows = ['globalFreeze', 'noFreeze', 'allowTrustLineClawback', 'requireAuthorization', 'allowTrustLineLocking', 'disableMasterKey', 'defaultRipple', 'depositAuth']
@@ -1255,14 +1265,15 @@ function tokenPage(t: TokenReport) {
       tokenThingLd({
         id: t.id, name: t.name, description: tokenDescription(t),
         properties: [
-          { name: 'Circulating supply', value: t.supply.circulating == null ? '' : String(t.supply.circulating) },
+          { name: 'Circulating supply', value: t.supply.circulating == null ? 'Not measured' : String(t.supply.circulating) },
+          ...(t.ethereumLock ? [{ name: 'Ethereum lock (not added to XRPL supply)', value: bridgeLockAmount(t.ethereumLock.balance, t.displayCode) }] : []),
           { name: 'Holders', value: String(t.holders.nonZero) },
           { name: '7-day volume', value: t.activity ? activityPlain(t.activity) : '' },
           { name: 'Legacy worst check', value: `${t.status}. The worst raw check. Not a credit rating or a buy or sell signal.` },
         ],
       }),
     ],
-    body: `<h1>${esc(t.name)}${labelPill(t)}</h1>
+    body: `<h1>${esc(t.name)}${t.bridged ? ' <span class="pill">bridged</span>' : ''}${labelPill(t)}</h1>
 ${asOfBlock(t.updatedAt, 'en')}
 ${readingParagraph(t.id, { locale: 'en', name: t.name, code: t.displayCode, ledger: 'XRPL', metal: t.metal, supply: t.supply.circulating, holders: t.holders.nonZero, asOf: dated(t.updatedAt), volume: usdVolumeKind(!!(t.activity?.measured && t.activity.recent.complete && t.activity.usdPriced), t.activity?.recent.usdVolume) })}
 ${citeSummary(xrplCite(t))}
@@ -1276,7 +1287,8 @@ ${renderDetailLead(t)}
 <div class="kv"><b>Domain (on-ledger)</b>${esc(t.domain ?? '—')}<div class="muted">${t.domainVerified === true ? '✔ verified via xrp-ledger.toml' : t.domainVerified === false ? '✖ not verified' : 'no domain claim'}</div></div>
 <div class="kv"><b>Raw obligations</b>${fmt(t.supply.rawObligations, 4)}</div>
 <div class="kv"><b>Treasury excluded</b>${fmt(t.supply.treasury, 4)}</div>
-<div class="kv"><b>Circulating</b>${fmt(t.supply.circulating, 4)} ${esc(t.displayCode)}</div>
+<div class="kv"><b>Circulating</b>${t.supply.circulating == null ? 'Not measured' : `${fmt(t.supply.circulating, 4)} ${esc(t.displayCode)}`}</div>
+${t.ethereumLock ? bridgeLockHtml({ balance: t.ethereumLock.balance, holder: t.ethereumLock.holder, token: t.ethereumLock.token, code: t.displayCode, sourceUrl: t.ethereumLock.sourceUrl }) : ''}
 <div class="kv"><b>Implied value @ spot</b>${usd(t.supply.circulating != null && t.spot.usdPerToken != null ? t.supply.circulating * t.spot.usdPerToken : null, 0)}</div>
 <div class="kv"><b>Spot ${esc(METAL_NAME[t.metal] ?? t.metal)}</b>${t.spot.unsupported ? `<span class="muted">No public spot reference used for ${esc(METAL_NAME[t.metal] ?? t.metal)} — price vs spot not measured</span>` : `${usd(t.spot.usdPerOz)}/${esc(t.spot.unitLabel ?? commodityMeta(t.metal).unitLabel)} → ${usd(t.spot.usdPerToken)}/token<div class="muted">${esc(t.spot.source)}</div>`}</div>
 <div class="kv"><b>On-ledger price</b>${usd(t.peg.referenceUsd, 4)} <div class="muted">${esc(t.peg.source ?? 'none')}</div></div>
@@ -1302,7 +1314,7 @@ ${t.errors.length ? `<h3>Fetch errors</h3><ul>${t.errors.map(e => `<li>${esc(e)}
 <details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(t.id)}.svg" alt="${esc(t.name)} on ReserveWatch" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + t.id, imageUrl: SITE_URL + '/badge/' + t.id + '.svg', name: t.name, symbol: t.displayCode }))}</code></pre></div></details>
 ${embedFoldHtml(t.id)}
 ${vaultsPublic() ? tokenVaultLine(vaultsSnap, t.issuer, t.currency) : ''}
-<p class="muted">JSON: <a href="/api/tokens/${esc(t.id)}">/api/tokens/${esc(t.id)}</a> · More ${esc(METAL_NAME[t.metal] ?? t.metal)} tokens: <a href="${classHref(commodityMeta(t.metal).slug)}">${esc(commodityMeta(t.metal).title)} on XRPL</a> · <a href="/methodology">How checks work</a></p>
+<p class="muted">JSON: <a href="/api/tokens/${esc(t.id)}">/api/tokens/${esc(t.id)}</a> · More ${esc(METAL_NAME[t.metal] ?? t.metal)} tokens: <a href="${classHref(commodityMeta(t.metal).slug)}">${esc(commodityMeta(t.metal).title)} on XRPL</a>${otherLedgerLinks(t.displayCode)} · <a href="/methodology">How checks work</a></p>
 ${historySection(t.id, DATA_DIR)}
 ${productFaqs.length ? faqBlockHtml(productFaqs) : ''}
 ${citeLine('/token/' + t.id, t.updatedAt)}` });
@@ -2070,10 +2082,10 @@ function commodityPage(c: ClassPage, locale: Locale = 'en') {
             : `${noun} 토큰은 원장 위의 기록입니다. 원장은 토큰이 몇 개인지와 발행자가 할 수 있는 일을 보여 줄 수 있습니다. 실물이 있는지는 보여 주지 않습니다. ReserveWatch는 금고를 확인하지 않습니다.`);
     const goldNote = c.slug === 'gold'
       ? (locale === 'es'
-        ? '<p>La mayor parte de la negociación de oro en XRPL es fina. Desde el 31 de octubre de 2026 también se leen pools contra USDV (Valtorum USD); Assetiko XAUa opera sobre todo ahí. BPG / GateHub XAU se descontinuó y se congeló en 2025 y sigue como caso de control. Regolda usa pasaportes de producto y un MPT, no un token clásico de línea de confianza. El 30 de octubre de 2026 los exploradores mostraban ese MPT con suministro cero, así que aún no se sigue. PAXG y XAUT no son tokens nativos de XRPL; se leen en Solana y, PAXG y XAUT, también en Ethereum. Esas cifras no se suman entre libros.</p>'
+        ? '<p>La mayor parte de la negociación de oro en XRPL es fina. Desde el 31 de octubre de 2026 también se leen pools contra USDV (Valtorum USD); Assetiko XAUa opera sobre todo ahí. BPG / GateHub XAU se descontinuó y se congeló en 2025 y sigue como caso de control. Regolda usa pasaportes de producto y un MPT, no un token clásico de línea de confianza. El 30 de octubre de 2026 los exploradores mostraban ese MPT con suministro cero, así que aún no se sigue. PAXG en XRPL es la representación puente de Axelar, no una emisión de Paxos. XAUT no es un token nativo de XRPL. PAXG y XAUT también se leen en Solana y en Ethereum. Esas cifras no se suman entre libros.</p>'
         : locale === 'ja'
-          ? '<p>XRPLの金の取引の多くは薄いです。2026年10月31日以降、USDV（Valtorum USD）とのプールも読みます。Assetiko XAUaは主にそこで取引します。BPG / GateHub XAUは2025年に廃止され凍結され、対照例として残します。Regoldaはトラストラインのトークンではなく、デジタル製品パスポートとMPTを使います。2026年10月30日、公開エクスプローラはそのMPTの未済供給をゼロと示していたので、まだ追跡していません。PAXGとXAUTはXRPLネイティブではありません。Solanaで読み、Ethereumでも読みます。それらの数字は台帳をまたいで足しません。</p>'
-          : '<p>XRPL 금 거래의 대부분은 얇습니다. 2026년 10월 31일부터 USDV(Valtorum USD) 대비 풀도 읽습니다. Assetiko XAUa는 주로 거기서 거래합니다. BPG / GateHub XAU는 2025년에 중단되고 동결되어 대조 사례로 남습니다. Regolda는 트러스트 라인 토큰이 아니라 디지털 제품 여권과 MPT를 씁니다. 2026년 10월 30일 공개 탐색기는 그 MPT의 미상환 공급을 0으로 보여 아직 따르지 않습니다. PAXG와 XAUT는 XRPL 네이티브가 아닙니다. Solana에서 읽고 Ethereum에서도 읽습니다. 그 숫자는 원장을 가로질러 더하지 않습니다.</p>')
+          ? '<p>XRPLの金の取引の多くは薄いです。2026年10月31日以降、USDV（Valtorum USD）とのプールも読みます。Assetiko XAUaは主にそこで取引します。BPG / GateHub XAUは2025年に廃止され凍結され、対照例として残します。Regoldaはトラストラインのトークンではなく、デジタル製品パスポートとMPTを使います。2026年10月30日、公開エクスプローラはそのMPTの未済供給をゼロと示していたので、まだ追跡していません。XRPLのPAXGはAxelarのブリッジ表現で、Paxosの発行ではありません。XAUTはXRPLネイティブではありません。PAXGとXAUTはSolanaとEthereumでも読みます。それらの数字は台帳をまたいで足しません。</p>'
+          : '<p>XRPL 금 거래의 대부분은 얇습니다. 2026년 10월 31일부터 USDV(Valtorum USD) 대비 풀도 읽습니다. Assetiko XAUa는 주로 거기서 거래합니다. BPG / GateHub XAU는 2025년에 중단되고 동결되어 대조 사례로 남습니다. Regolda는 트러스트 라인 토큰이 아니라 디지털 제품 여권과 MPT를 씁니다. 2026년 10월 30일 공개 탐색기는 그 MPT의 미상환 공급을 0으로 보여 아직 따르지 않습니다. XRPL의 PAXG는 Axelar 브리지 표현이며 Paxos 발행이 아닙니다. XAUT는 XRPL 네이티브가 아닙니다. PAXG와 XAUT는 Solana와 Ethereum에서도 읽습니다. 그 숫자는 원장을 가로질러 더하지 않습니다.</p>')
       : '';
     return page({
       title, description, path: localPath, locale,
@@ -2491,8 +2503,12 @@ function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, l
   ];
   const siblings = CHAIN_TOKENS.filter(item => item.ledger === token.ledger && item.id !== token.id);
   const twins = CHAIN_TOKENS.filter(item => item.displayCode === token.displayCode && item.id !== token.id);
+  const xrplTwins = TOKENS.filter(item => item.displayCode === token.displayCode);
   const siblingLinks = siblings.map(item => `<a href="/token/${esc(item.id)}">${esc(item.displayCode)}</a>`).join(', ');
-  const twinLinks = twins.map(item => `<a href="/token/${esc(item.id)}">${esc(item.displayCode)} on ${item.ledger === 'solana' ? 'Solana' : 'Stellar'}</a>`).join(', ');
+  const twinLinks = [
+    ...twins.map(item => `<a href="/token/${esc(item.id)}">${esc(item.displayCode)} on ${item.ledger === 'solana' ? 'Solana' : 'Stellar'}</a>`),
+    ...xrplTwins.map(item => `<a href="/token/${esc(item.id)}">${esc(item.displayCode)} on XRPL</a>`),
+  ].join(', ');
   return page({
     title: `${token.displayCode} gold commodity token on ${chainName} · ReserveWatch`,
     description,

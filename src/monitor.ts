@@ -4,6 +4,7 @@ import { lockingFromAccount } from './escrow.js';
 import { req, isTransient } from './xrplClient.js';
 import { getSpot, type SpotQuote } from './spot.js';
 import { TOKENS, RLUSD, USDV, QUOTE_ASSETS, type QuoteAsset, GRAMS_PER_TROY_OZ, commodityMeta, type TokenDef, type Commodity } from './config/tokens.js';
+import { readErc20Balance } from './ledgers/ethereum.js';
 
 export type Severity = 'ok' | 'warn' | 'critical';
 export interface Check { key: string; severity: Severity; message: string }
@@ -23,6 +24,9 @@ export interface TokenReport {
   ledger: 'xrpl';
   /** Commodity class code (XAU, XAG, XPT, XPD, OIL, DIAMOND, ENERGY, …). Field name kept for API stability. */
   metal: Commodity; gramsPerToken: number; website?: string; notes: string[]; label?: string;
+  bridged?: boolean;
+  /** Ethereum lock balance. Null balance means not measured. Never part of supply.circulating. */
+  ethereumLock?: { token: string; holder: string; sourceUrl: string; balance: number | null };
   /** Slug of the /commodities/:slug hub and plain unit description. */
   commodityClass: string; unitText?: string; tokenization?: 'distributed' | 'represented'; knownStatus?: TokenDef['knownStatus'];
   ledgerIndex?: number;
@@ -258,6 +262,11 @@ export async function checkToken(t: TokenDef, xrpUsd: number | null, spotCache: 
     ? `Pool TVL ~$${(liquidityUsd ?? 0).toFixed(0)} is below $${LOW_LIQ_USD}; implied price is not a meaningful peg reading.`
     : 'Thin DEX book with no AMM; mid price is not a meaningful peg reading.';
   const domainChk = issuerExists ? await verifyDomain(hexToAscii(ad.Domain), t.issuer) : { verified: null, note: '' };
+  let ethereumLock: TokenReport['ethereumLock'];
+  if (t.ethereumLock) {
+    const balance = await readErc20Balance(t.ethereumLock.token, t.ethereumLock.holder).catch(() => null);
+    ethereumLock = { ...t.ethereumLock, balance };
+  }
   const totalLiq = pools.reduce((s, p) => s + (p.tvlUsd ?? 0), 0);
   const liqQuotes = pools.filter(p => p.exists && (p.tvlUsd ?? 0) > 0).sort((a, b) => (b.tvlUsd ?? 0) - (a.tvlUsd ?? 0)).map(p => p.counterAsset!);
   const liqLabel = liqQuotes.length ? ` across ${liqQuotes.map(q => `${t.displayCode}/${q}`).join(', ')}${(() => { const st = liqQuotes.filter(q => q !== 'XRP'); return st.length ? ` (${st.join(' and ')} valued at $1 nominal)` : ''; })()}` : '';
@@ -308,6 +317,7 @@ export async function checkToken(t: TokenDef, xrpUsd: number | null, spotCache: 
   return {
     id: t.id, ledger: 'xrpl', name: t.name, project: t.project, issuer: t.issuer, currency: t.currency, displayCode: t.displayCode,
     metal: t.metal, gramsPerToken: t.gramsPerToken, website: t.website, notes: t.notes, label: t.label,
+    bridged: t.bridged, ethereumLock,
     commodityClass: cm.slug, unitText: t.unitText, tokenization: t.tokenization, knownStatus: t.knownStatus,
     ledgerIndex: info.result?.ledger_index, issuerExists, domain: hexToAscii(ad.Domain), domainVerified: domainChk.verified, domainNote: domainChk.note || undefined, flags, transferFeePct,
     supply: { rawObligations, treasury, circulating }, holders, pools, books,

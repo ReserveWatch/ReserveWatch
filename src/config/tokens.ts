@@ -71,6 +71,13 @@ export interface TokenDef {
   tokenization?: 'distributed' | 'represented';
   /** Short neutral label shown next to the name in the UI (e.g. "Unverified listing"). */
   label?: string;
+  /** True when the token is a bridge representation, not an issuance by the home-chain issuer. */
+  bridged?: boolean;
+  /**
+   * Ethereum ERC-20 balance held by a published bridge lock. A separate reading.
+   * Never added to the XRPL supply.
+   */
+  ethereumLock?: { token: string; holder: string; sourceUrl: string };
   website?: string;
   notes: string[];
 }
@@ -126,6 +133,38 @@ export const TOKENS: TokenDef[] = [
       'Live check Oct 28, 2026: 1,000 GLD outstanding, held by a single account; no XRP or RLUSD AMM pool.',
       'Issuer account sets no on-ledger Domain and meld.gold publishes no xrp-ledger.toml, so two-way domain verification is not possible.',
       'Separate MCAU listing on BTC Markets was delisted (cutoff Jun 29, 2026).',
+    ],
+  },
+  {
+    id: 'axelar-paxg',
+    name: 'PAX Gold (PAXG)',
+    project: 'Axelar bridge of Paxos Gold',
+    // Issuer and code from https://axelar.foundation/.well-known/xrp-ledger.toml (checked Dec 16, 2026).
+    // The account's on-ledger Domain is axelar.foundation. Currency PAXG is 4 characters, so the ledger stores it as hex.
+    issuer: 'rfmS3zqrQrka8wVyhXifEeyTwe8AMz2Yhw',
+    currency: '5041584700000000000000000000000000000000', // "PAXG"
+    displayCode: 'PAXG',
+    metal: 'XAU',
+    gramsPerToken: GRAMS_PER_TROY_OZ,
+    treasuryWallets: [],
+    knownStatus: 'active',
+    bridged: true,
+    // Token manager read Dec 16, 2026 from Axelar's published Ethereum contracts:
+    // Interchain Token Factory 0x83a93500d23Fbc3e82B410aD07A6a9F7A0670D66 canonicalInterchainTokenId(Paxos PAXG)
+    // and Interchain Token Service 0xB5FB4BE02232B1bBA4dC8f81dc24C26980dE9e3C tokenManagerAddress.
+    // The manager's tokenAddress is the Paxos contract and its implementation type is lock/unlock (2).
+    ethereumLock: {
+      token: '0x45804880De22913dAFE09f4980848ECE6EcbAf78',
+      holder: '0x8dbd24ef49af488060c91c754806faee42922f8e',
+      sourceUrl: 'https://docs.axelar.dev/its/how-it-works/concepts',
+    },
+    website: 'https://docs.axelar.dev/its/integrations/xrpl',
+    notes: [
+      'Issuer account and the code PAXG are listed in axelar.foundation/.well-known/xrp-ledger.toml. The account\'s on-ledger Domain is axelar.foundation. Axelar\'s XRPL docs name this same account as the mainnet gateway.',
+      'Axelar\'s file describes this token as PAX Gold bridged to the XRP Ledger from Ethereum. It says PAXG is a gold-backed token issued by Paxos, with each token backed by one fine troy ounce of London Good Delivery gold. That is Axelar\'s description. Paxos\'s mainnet address list names Ethereum, Solana, and Base. It does not name this XRPL account.',
+      'Axelar\'s docs describe a canonical token as locked on its home chain when it is sent out. The Ethereum figure on this page is the PAXG balance of the token manager those published contracts return for the Paxos Ethereum contract. That lock is for Axelar transfers of this token, not only to the XRP Ledger. It is a separate Ethereum reading and is not added to the XRPL supply.',
+      'The currency code is not unique. Other XRPL accounts issue the same code, including one whose on-ledger Domain is paxos.com. paxos.com serves no xrp-ledger.toml (checked Dec 16, 2026), and Axelar\'s file does not list those accounts. This page does not read them.',
+      'ReserveWatch is not affiliated with Paxos, Axelar, Ripple, or the XRPL Foundation. ReserveWatch has not checked any vault.',
     ],
   },
   {
