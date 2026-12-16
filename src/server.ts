@@ -11,6 +11,7 @@ import { CLASS_PAGES, GROUPS, type ClassPage } from './content/commodities.js';
 import { SNAPSHOTS, type WeeklySnapshot, type SnapToken } from './content/snapshots.js';
 import { BRIEFS, HOW_TO_ADD, type Brief } from './content/briefs.js';
 import { LEARN_GUIDES, CLAWBACK_FAQ, LEARN_REVIEWED_ISO, LEARN_REVIEWED_LINE, type LearnGuide, type LearnCtx } from './content/learn.js';
+import { answerTableHtml, LEARN_DEC16_LINE, STELLAR_GOLD_LIST_SLUG, XRPL_GOLD_SLUG, XRPL_SILVER_SLUG, type LiveAnswer } from './content/learn-dec16.js';
 import { seoHead, robotsTxt, sitemapXml, llmsTxt, orgLd, orgRef, websiteLd, datasetLd, breadcrumbLd, faqPageLd, tokenThingLd, snapshotsDatasetLd, classPublicPath, DEFAULT_DESCRIPTION, TAGLINE, SITE_URL, OG_IMAGE_PATH, type SeoMeta } from './seo.js';
 import { llmsFullTxt, type LlmsPage } from './llms-full.js';
 import { presentFromReport, PRESENTATION_MODEL, type PresentItem, type PresentTone } from './presentation.js';
@@ -1804,7 +1805,38 @@ function learnLiveTable(slug: string): { html: string; asOf: string } {
     const day = (asOf || new Date().toISOString()).slice(0, 10);
     return { asOf: day, html: registryTableHtml(day) };
   }
+  if (slug === XRPL_GOLD_SLUG || slug === STELLAR_GOLD_LIST_SLUG || slug === XRPL_SILVER_SLUG) {
+    return { asOf, html: answerTableHtml(slug, liveAnswerMap(), asOf) };
+  }
   return { asOf, html: '' };
+}
+
+/** Live supply, flags, and peg for the answer-page tables. Null when this process has no reading yet. */
+function liveAnswerMap(): Map<string, LiveAnswer> | null {
+  if (!snap?.tokens.length && !chainReadings.length) return null;
+  const map = new Map<string, LiveAnswer>();
+  for (const t of snap?.tokens ?? []) {
+    const flag = (key: string): boolean | null => t.flags[key] === undefined ? null : !!t.flags[key];
+    map.set(t.id, {
+      supply: t.supply.circulating,
+      requireAuth: flag('requireAuthorization'),
+      globalFreeze: flag('globalFreeze'),
+      clawback: flag('allowTrustLineClawback'),
+      noFreeze: flag('noFreeze'),
+      pegPct: t.peg.deviationPct,
+      pegReliable: t.peg.reliable,
+      pegThin: !t.spot.unsupported && t.peg.referenceUsd != null && !t.peg.reliable,
+      spotUnsupported: !!t.spot.unsupported,
+    });
+  }
+  for (const row of chainReadings) {
+    map.set(row.id, {
+      supply: row.supply,
+      requireAuth: null, globalFreeze: null, clawback: null, noFreeze: null,
+      pegPct: null, pegReliable: null, pegThin: null, spotUnsupported: null,
+    });
+  }
+  return map;
 }
 
 function learnGuidePage(g: LearnGuide) {
@@ -2099,7 +2131,7 @@ ${chainClassSection(c)}
 ${c.elsewhere ? `<h2>Outside the XRP Ledger</h2><p>${esc(c.elsewhere)} These notes are context. They are not an endorsement and not a vault check.</p>` : ''}
 <h2>Questions to ask before relying on a ${esc(c.noun ?? classLabel(c))} token</h2><ul>${qs.map(q => `<li>${q}</li>`).join('')}</ul>
 ${classFaqs.length ? `<h2>Short answers</h2>${classFaqs.map(f => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}` : ''}
-<p class="muted">How labels are set: <a href="/methodology">methodology</a> · Data: <a href="/api/commodities/${c.slug}">/api/commodities/${c.slug}</a> and <a href="/api/tokens">/api/tokens</a> · <a href="/state">State of XRPL commodity tokens</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback &amp; freeze explained</a>${c.slug === 'diamonds' ? ' · <a href="/learn/how-diamond-tokenization-works">How diamond tokenization works</a>' : ''}${(c.slug === 'gold' || c.slug === 'silver' || c.slug === 'platinum') ? ' · <a href="/learn/commodity-token-redemption">How commodity token redemption works</a>' : ''}${related ? ` · Related: ${related}` : ''}</p>
+<p class="muted">How labels are set: <a href="/methodology">methodology</a> · Data: <a href="/api/commodities/${c.slug}">/api/commodities/${c.slug}</a> and <a href="/api/tokens">/api/tokens</a> · <a href="/state">State of XRPL commodity tokens</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback &amp; freeze explained</a>${c.slug === 'diamonds' ? ' · <a href="/learn/how-diamond-tokenization-works">How diamond tokenization works</a>' : ''}${(c.slug === 'gold' || c.slug === 'silver' || c.slug === 'platinum') ? ' · <a href="/learn/commodity-token-redemption">How commodity token redemption works</a>' : ''}${c.slug === 'gold' ? ' · <a href="/learn/check-xrpl-gold-token-backing">Check an XRPL gold commodity token</a> · <a href="/learn/stellar-gold-commodity-tokens">Stellar gold commodity tokens</a>' : ''}${c.slug === 'silver' ? ' · <a href="/learn/xrpl-silver-commodity-tokens">XRPL silver commodity tokens</a>' : ''}${related ? ` · Related: ${related}` : ''}</p>
 ${citeLine(path, snap?.updatedAt)}</div>` });
 }
 
@@ -2653,7 +2685,7 @@ function llmsFullPages(): LlmsPage[] {
     { title: 'Independence', path: '/independent', html: INDEPENDENT() },
     { title: 'Disclaimer', path: '/disclaimer', html: DISCLAIMER },
     { title: 'Clawback, freeze and trust lines', path: '/learn/clawback-freeze-trust-lines', html: clawbackArticleHtml() },
-    ...LEARN_GUIDES.map(g => ({ title: g.h1, path: `/learn/${g.slug}`, html: g.body({ ...ctx, asOf: todayUtc(), liveTable: g.slug === LEARN_ATTESTATION_SLUG ? registryTableHtml(todayUtc()) : ctx.liveTable }) })),
+    ...LEARN_GUIDES.map(g => ({ title: g.h1, path: `/learn/${g.slug}`, html: g.body({ ...ctx, asOf: todayUtc(), liveTable: g.slug === LEARN_ATTESTATION_SLUG ? registryTableHtml(todayUtc()) : (g.slug === XRPL_GOLD_SLUG || g.slug === STELLAR_GOLD_LIST_SLUG || g.slug === XRPL_SILVER_SLUG) ? learnLiveTable(g.slug).html : ctx.liveTable }) })),
     { title: COMPARE_H1, path: COMPARE_PATH, html: compareArticleHtml(todayUtc()) },
     { title: 'State of tokenized commodity reserves', path: REPORTS_PATH, html: reportsIndexHtml() },
     ...listReports().map(item => { const report = loadReport(item.id)!; const model = reportPageModel(report); return { title: model.h1, path: item.path, html: model.bodyInner }; }),
@@ -3304,7 +3336,7 @@ function learnAttestationPage(locale: Locale, asOf: string): string {
       title: copy.titleLearn, description: copy.descriptionLearn, path, ogType: 'article', locale: 'en',
       alternates: alternatePaths(LEARN_ATTESTATION_PATH),
       jsonLd: learnAttestationJsonLd(asOf),
-      body: `<div class="legal legal-wide"><h1>${esc(copy.h1Learn)}</h1><p class="muted">Last updated ${esc(asOf)} · <a href="/learn">All guides</a></p>${learnAttestationBody(asOf, table)}${citeLine(LEARN_ATTESTATION_PATH, asOf)}</div>`,
+      body: `<div class="legal legal-wide"><h1>${esc(copy.h1Learn)}</h1><p class="muted">${esc(LEARN_DEC16_LINE)} · <a href="/learn">All guides</a></p>${learnAttestationBody(asOf, table)}${citeLine(LEARN_ATTESTATION_PATH, asOf)}</div>`,
     });
   }
   return page({
@@ -4052,7 +4084,7 @@ function localeLearnIndex(locale: ProseLocale): string {
   const title = locale === 'es' ? 'Guías · ReserveWatch' : locale === 'ja' ? '案内 · ReserveWatch' : '안내 · ReserveWatch';
   const attestation = ['/learn/attestation-vs-audit-vs-proof-of-reserves', locale === 'es' ? 'Atestación, auditoría y prueba de reservas' : locale === 'ja' ? '証明、監査、準備金の証明' : '증명, 감사, 준비금 증명'] as const;
   const before = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary'];
-  const after = ['how-diamond-tokenization-works', 'commodity-token-redemption', 'what-are-commodity-tokens', 'xrpl-amm-commodity-tokens', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply'];
+  const after = ['how-diamond-tokenization-works', 'commodity-token-redemption', 'what-are-commodity-tokens', 'xrpl-amm-commodity-tokens', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply', 'check-xrpl-gold-token-backing', 'stellar-gold-commodity-tokens', 'xrpl-silver-commodity-tokens'];
   const guides = [
     ...before.map(slug => [`/learn/${slug}`, localeLearnCopy(locale, slug).h1] as const),
     attestation,
@@ -4101,12 +4133,27 @@ function localeLearnExtra(slug: string, locale: ProseLocale): string | null {
       ja: '<p>XRP LedgerにはネイティブのAMMがあり、2024-03-22に有効になりました。各プールは二つの資産を持ち、価格は二つの残高の比です。コモディティトークンにとって、その価格は市場の一つの信号であり、スポットでも保管庫の証明でもありません。薄いプールは誤った価格を示し得ます。AMMClawbackは2025-01-30に有効になり、Clawbackがオンの発行者はプールに預けられたトークンを引き戻せます。助言ではありません。<a href="/learn/xrpl-amm-commodity-tokens">英語の案内</a>。</p>',
       ko: '<p>XRP Ledger에는 네이티브 AMM이 있으며 2024-03-22에 켜졌습니다. 각 풀은 자산 두 개를 보유하고 가격은 그 두 잔액의 비율입니다. 원자재 토큰에서 그 가격은 시장 신호 하나이며 현물도 금고의 증거도 아닙니다. 얇은 풀은 엇나간 가격을 보일 수 있습니다. AMMClawback은 2025-01-30에 켜졌고, Clawback이 켜진 발행자는 풀에 넣은 토큰을 거둬 갈 수 있습니다. 자문이 아닙니다. <a href="/learn/xrpl-amm-commodity-tokens">영어 안내</a>.</p>',
     },
+    'check-xrpl-gold-token-backing': {
+      es: '<p>Para comprobar si un token de oro commodity en XRPL está respaldado, lea el suministro en las líneas de confianza, la cuenta emisora y sus marcas, y luego el informe del emisor. El libro no muestra la bóveda. Si falta una cifra, la página en inglés dice Not measured. No es asesoramiento. <a href="/learn/check-xrpl-gold-token-backing">La guía en inglés</a>.</p>',
+      ja: '<p>XRPLの金コモディティトークンの裏付けを見るには、トラストラインの供給、発行口座とそのフラグ、そして発行者の報告書を読みます。台帳は保管庫を示しません。数値が無い欄は英語版で Not measured です。助言ではありません。<a href="/learn/check-xrpl-gold-token-backing">英語の案内</a>。</p>',
+      ko: '<p>XRPL 금 원자재 토큰의 담보를 보려면 트러스트 라인의 공급, 발행 계정과 그 표시, 그리고 발행자 보고서를 읽습니다. 원장은 금고를 보여 주지 않습니다. 수치가 없으면 영어 페이지에 Not measured라고 나옵니다. 자문이 아닙니다. <a href="/learn/check-xrpl-gold-token-backing">영어 안내</a>.</p>',
+    },
+    'stellar-gold-commodity-tokens': {
+      es: '<p>ReserveWatch sigue tokens de oro commodity en Stellar y lista cada suministro por separado. VNXAU y XAUm en Solana son otras filas y no se suman. Si falta el suministro, la página dice Not measured. No es una inspección de bóveda. <a href="/learn/stellar-gold-commodity-tokens">La guía en inglés</a>. El método está en <a href="/learn/stellar-gold-supply">el suministro de Stellar</a>.</p>',
+      ja: '<p>ReserveWatchがStellarで追う金コモディティトークンは、供給を台帳ごとに分けて示します。SolanaのVNXAUとXAUmは別の行で、足しません。供給が無いときは Not measured です。保管庫の検査ではありません。<a href="/learn/stellar-gold-commodity-tokens">英語の案内</a>。</p>',
+      ko: '<p>ReserveWatch가 Stellar에서 따르는 금 원자재 토큰은 공급을 원장별로 나눕니다. Solana의 VNXAU와 XAUm은 다른 행이며 더하지 않습니다. 공급이 없으면 Not measured입니다. 금고 검사가 아닙니다. <a href="/learn/stellar-gold-commodity-tokens">영어 안내</a>.</p>',
+    },
+    'xrpl-silver-commodity-tokens': {
+      es: '<p>Los tokens de plata commodity que ReserveWatch sigue en XRPL tienen su propio suministro, una lectura de paridad cuando existe, y el estado de la atestación. No hay plata seguida en Solana. La plata de Stellar es otra lista y no se suma. Not measured significa que no hay cifra. No es asesoramiento. <a href="/learn/xrpl-silver-commodity-tokens">La guía en inglés</a>.</p>',
+      ja: '<p>ReserveWatchがXRPLで追う銀のコモディティトークンには、供給、価格があるときのペッグ、証明の状態が並びます。Solanaの銀は追っていません。Stellarの銀は別の一覧で、足しません。数値がない欄は Not measured です。助言ではありません。<a href="/learn/xrpl-silver-commodity-tokens">英語の案内</a>。</p>',
+      ko: '<p>ReserveWatch가 XRPL에서 따르는 은 원자재 토큰은 공급, 가격이 있을 때의 페그, 증명 상태를 보여 줍니다. Solana의 은은 따르지 않습니다. Stellar의 은은 다른 목록이며 더하지 않습니다. 수치가 없으면 Not measured입니다. 자문이 아닙니다. <a href="/learn/xrpl-silver-commodity-tokens">영어 안내</a>.</p>',
+    },
   };
   return text[slug]?.[locale] ?? null;
 }
 
 function localeLearn(slug: string, locale: ProseLocale): string | null {
-  const known = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption', 'what-are-commodity-tokens', 'xrpl-amm-commodity-tokens', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply'];
+  const known = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption', 'what-are-commodity-tokens', 'xrpl-amm-commodity-tokens', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply', 'check-xrpl-gold-token-backing', 'stellar-gold-commodity-tokens', 'xrpl-silver-commodity-tokens'];
   if (!known.includes(slug)) return null;
   const titled = localeLearnCopy(locale, slug);
   const extra = localeLearnExtra(slug, locale);
