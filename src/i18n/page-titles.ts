@@ -206,6 +206,21 @@ const LEARN: Record<string, Record<ProseLocale, Copy>> = {
     ja: { h1: 'XRPL貸付ボールトの用語' },
     ko: { h1: 'XRPL 대출 볼트 용어' },
   },
+  'check-xrpl-gold-token-backing': {
+    es: { h1: 'Respaldo del oro commodity XRPL' },
+    ja: { h1: 'XRPL金のコモディティ裏付け' },
+    ko: { h1: 'XRPL 금 원자재 토큰 확인' },
+  },
+  'stellar-gold-commodity-tokens': {
+    es: { h1: 'Lista de oro commodity en Stellar' },
+    ja: { h1: 'Stellarの金コモディティ一覧' },
+    ko: { h1: 'Stellar 금 원자재 목록' },
+  },
+  'xrpl-silver-commodity-tokens': {
+    es: { h1: 'Plata commodity en XRPL' },
+    ja: { h1: 'XRPLの銀コモディティ' },
+    ko: { h1: 'XRPL 은 원자재 토큰' },
+  },
 };
 
 const NEWS_LEDGER: Record<string, Record<ProseLocale, Copy>> = {

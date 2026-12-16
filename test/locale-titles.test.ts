@@ -17,7 +17,7 @@ import { classPublicPath } from '../src/seo.ts';
 import { app } from '../src/server.ts';
 
 const LOCALES = ['es', 'ja', 'ko'] as const;
-const LEARN = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption', 'what-are-commodity-tokens', 'xrpl-amm-commodity-tokens', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply'];
+const LEARN = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption', 'what-are-commodity-tokens', 'xrpl-amm-commodity-tokens', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply', 'check-xrpl-gold-token-backing', 'stellar-gold-commodity-tokens', 'xrpl-silver-commodity-tokens'];
 const SLUG_TITLE = /^[a-z0-9]+(?:-[a-z0-9]+)* · ReserveWatch$/;
 const DATE_TITLE = /^\d{4}-\d{2}-\d{2} · ReserveWatch$/;
 
