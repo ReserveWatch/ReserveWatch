@@ -3,12 +3,13 @@
 // overall, an xrp-ledger.toml result, or an AMM table. 7-day volume is a
 // separate labeled figure passed in by the caller. A missing figure is not measured.
 
+import { commodityMeta } from '../config/tokens.js';
 import { PEG_CRIT_PCT, PEG_WARN_PCT } from '../monitor.js';
 import { presentationFromParts, type PresentItem, type Presentation } from '../presentation.js';
 import type { FaceFacts } from '../face.js';
 import type { ChainToken } from './registry.js';
 import { CHAIN_PEG_LIQ_USD, type ChainCheck, type ChainReading } from './read.js';
-import { fmtNum, troyOz } from './parse.js';
+import { fmtNum, troyOz, type HorizonBook, type HorizonPool, type StellarDepth } from './parse.js';
 
 export const CHAIN_NA = 'Not available on this ledger';
 
@@ -83,8 +84,87 @@ function toneOf(result: ChainCheck['result']): PresentItem['tone'] {
   return 'gap';
 }
 
+function amt(n: number): string {
+  if (n === 0) return '0';
+  if (Math.abs(n) >= 1) return fmtNum(n);
+  return n.toLocaleString('en-US', { maximumFractionDigits: 7 });
+}
+
+function tokenSide(pools: HorizonPool[], code: string): number {
+  let sum = 0;
+  for (const pool of pools) {
+    for (const reserve of pool.reserves) if (reserve.code === code) sum += reserve.amount;
+  }
+  return sum;
+}
+
+function poolSentence(pools: HorizonPool[], code: string): string {
+  if (pools.length === 1) {
+    const reserves = pools[0].reserves.map(reserve => `${amt(reserve.amount)} ${reserve.code}`).join(' and ');
+    return `1 classic AMM pool. Reserves: ${reserves}.`;
+  }
+  return `${pools.length} classic AMM pools hold ${amt(tokenSide(pools, code))} ${code} on the token side. Each pool's other reserve is on the token page.`;
+}
+
+function bookSentence(book: HorizonBook, code: string): string {
+  if (book.capped) return `Order book vs ${book.counter} was capped, so its depth is not measured.`;
+  if (book.bids === 0 && book.asks === 0) return `Order book vs ${book.counter}: no open orders.`;
+  const bid = book.bids === 0 ? 'no bids' : `bids ${amt(book.bidBase)} ${code} (${amt(book.bidCounter)} ${book.counter})`;
+  const ask = book.asks === 0 ? 'no asks' : `asks ${amt(book.askBase)} ${code} (${amt(book.askCounter)} ${book.counter})`;
+  return `Order book vs ${book.counter}: ${bid}; ${ask}.`;
+}
+
+/** Plain sentence for classic Horizon AMM reserves and order-book depth. */
+export function stellarDepthSentence(row: Pick<ChainReading, 'displayCode' | 'depth'>): string {
+  const depth: StellarDepth | undefined = row.depth;
+  if (!depth || (!depth.poolsMeasured && !depth.booksMeasured)) {
+    return depth?.note || 'Not measured. Classic AMM reserves and order-book depth were not read.';
+  }
+  const parts: string[] = [];
+  if (!depth.poolsMeasured) parts.push(depth.note || 'Classic AMM reserves were not read. Not measured.');
+  else if (depth.poolsCapped) parts.push('Horizon returned a full page of AMM pools, so the reserve total is not measured.');
+  else if (!depth.pools.length) parts.push('Horizon returned no classic AMM pool for this asset.');
+  else parts.push(poolSentence(depth.pools, row.displayCode));
+  if (!depth.booksMeasured) parts.push('Order-book depth was not read. Not measured.');
+  else if (depth.books.some(book => book.capped)) parts.push('An order book page was full, so order-book depth is not measured.');
+  else if (depth.books.every(book => book.bids === 0 && book.asks === 0)) parts.push('Horizon order books against XLM, USDC, and USDV returned no open orders.');
+  else parts.push(depth.books.map(book => bookSentence(book, row.displayCode)).join(' '));
+  return parts.join(' ');
+}
+
+function depthItems(row: ChainReading): PresentItem[] {
+  const depth = row.depth;
+  const sentence = stellarDepthSentence(row);
+  if (!depth || (!depth.poolsMeasured && !depth.booksMeasured)) {
+    return [gap('chain-amm-na', 'AMM reserves not measured', sentence)];
+  }
+  const items: PresentItem[] = [];
+  if (!depth.poolsMeasured || depth.poolsCapped) {
+    items.push(gap('chain-amm-na', 'AMM reserves not measured', depth.poolsCapped
+      ? 'Horizon returned a full page of AMM pools, so the reserve total is not measured.'
+      : (depth.note || 'Classic AMM reserves were not read. Not measured.')));
+  } else if (!depth.pools.length) {
+    items.push(gap('chain-amm-none', 'No classic AMM pool', 'Horizon returned no liquidity pool that holds this asset. That is an empty reading. It is not a missing read and it is not a broken peg.'));
+  } else {
+    const label = depth.pools.length === 1 ? '1 classic AMM pool' : `${depth.pools.length} classic AMM pools`;
+    items.push({ code: 'chain-amm', tone: 'measured', label, detail: poolSentence(depth.pools, row.displayCode) + ' Reserves are pool amounts. They are not a vault check.' });
+  }
+  if (!depth.booksMeasured || depth.books.some(book => book.capped)) {
+    items.push(gap('chain-book-na', 'Order book not measured', 'Order-book depth was not read in full. Not measured.'));
+  } else if (depth.books.every(book => book.bids === 0 && book.asks === 0)) {
+    items.push(gap('chain-book-none', 'No open orders', 'Horizon order books against XLM, USDC, and USDV returned no open orders. That is an empty reading. It is not a missing read.'));
+  } else {
+    items.push({ code: 'chain-book', tone: 'measured', label: 'Order book depth', detail: depth.books.map(book => bookSentence(book, row.displayCode)).join(' ') });
+  }
+  if (!sentence) return items;
+  return items;
+}
+
 function marketItems(row: ChainReading, dev: number | null, graded: ChainCheck['result']): PresentItem[] {
   const items: PresentItem[] = [];
+  if (row.ledger === 'stellar') {
+    items.push(...depthItems(row));
+  } else {
   const liq = row.liquidityUsd;
   if (liq == null) {
     items.push(gap('chain-liq-none', 'No quoted liquidity', 'No public quote returned a liquidity figure. AMM pools are not available on this ledger. Missing depth is not a broken peg.'));
@@ -95,6 +175,7 @@ function marketItems(row: ChainReading, dev: number | null, graded: ChainCheck['
       code: 'chain-liq-measured', tone: 'measured', label: `Quoted liquidity (${money(liq)})`,
       detail: `A public quote reports at least ${money(CHAIN_PEG_LIQ_USD)} of liquidity. This is not an XRP Ledger AMM pool, and it is not proof of backing.`,
     });
+  }
   }
 
   if (dev == null || row.pricePerOz == null) {
@@ -190,11 +271,13 @@ function identityItems(row: ChainReading): PresentItem[] {
 function figures(row: ChainReading, volumeLine: string): string {
   const parts: string[] = [];
   if (row.supply === 0 && row.ledger === 'stellar') parts.push('0 issued on Stellar.');
-  else if (row.supply != null) parts.push(`${fmtNum(row.supply)} ${row.displayCode}, about ${fmtNum(troyOz(row.supply, row.gramsPerToken))} troy oz. This count is tokens, not a vault check.`);
+  else if (row.supply != null && row.gramsPerToken > 0) parts.push(`${fmtNum(row.supply)} ${row.displayCode}, about ${fmtNum(troyOz(row.supply, row.gramsPerToken))} troy oz. This count is tokens, not a vault check.`);
+  else if (row.supply != null) parts.push(`${fmtNum(row.supply)} ${row.displayCode}. This count is tokens, not a vault check.`);
   else parts.push('Supply was not read this run.');
   parts.push(row.pegNote || 'Price vs spot is not available.');
   parts.push(volumeLine);
-  parts.push('AMM pools are not available on this ledger.');
+  if (row.ledger === 'stellar') parts.push(stellarDepthSentence(row));
+  else parts.push('AMM pools are not available on this ledger.');
   return parts.join(' ');
 }
 
@@ -223,6 +306,7 @@ export function presentFromChain(row: ChainReading, volumeLine = '7-day volume n
     facts: {
       liquidityUsd: row.liquidityUsd ?? 0,
       hasPool: false,
+      stellarDepthLine: row.ledger === 'stellar' ? stellarDepthSentence(row) : undefined,
       deviationPct: dev,
       pegReliable: reliable && dev != null,
       topHolderPct: null,
@@ -238,12 +322,12 @@ export function presentFromChain(row: ChainReading, volumeLine = '7-day volume n
 export function placeholderChainReading(token: ChainToken): ChainReading {
   return {
     id: token.id, ledger: token.ledger, name: token.name, project: token.project, displayCode: token.displayCode,
-    metal: 'gold', gramsPerToken: token.gramsPerToken, bridged: token.bridged, address: token.address, issuer: token.issuer,
+    metal: commodityMeta(token.metal).name, commodity: token.metal, gramsPerToken: token.gramsPerToken, bridged: token.bridged, address: token.address, issuer: token.issuer,
     kind: token.kind, explorerUrl: token.explorerUrl, website: token.website,
     supply: null, holders: null, holdersNote: 'Holder count is not available on this ledger yet.', mintAuthority: null, freezeAuthority: null,
     authRequired: null, revocable: null, clawback: null, controls: null, spotUsd: null, spotSource: '',
     priceUsd: null, pricePerOz: null, liquidityUsd: null,
     pegNote: 'Price vs spot is not available.',
-    checks: [], updatedAt: '', notes: token.notes, countInTotal: true,
+    checks: [], updatedAt: '', notes: token.notes, countInTotal: !token.pregenerated, pregenerated: token.pregenerated,
   };
 }

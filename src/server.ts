@@ -21,9 +21,9 @@ import { BADGE_HEIGHT, BADGE_PAGE_DESCRIPTION, BADGE_PAGE_PATH, BADGE_PAGE_TITLE
 import { LEDGER_NAME, dayBodyHtml, dayDescription, dayPath, dayTitle, neighbourDays, pointForDay, tokenDayRecord, tokenDaySha256, tokenDaySig, tokenDayText, validDay, type DayTokenInfo } from './cite-day.js';
 import { attestationFor } from './content/attestations.js';
 import { clipAtWord, dayNeighbors, describeHeadlines, latestNews, loadNews, newsAnchor, newsByLedger, newsByTag, newsDayTitle, newsDays, newsItemPath, newsLongDay, newsMonDay, newsMonths, newsRss, newsTagTitle, newsText, newsWeek, newsWeekTitle, NEWS_ARCHIVE_TITLE, NEWS_INDEX_TITLE, NEWS_LEDGERS, NEWS_TAGS, snapshotPath, weekItems, type NewsFile, type NewsItem, type NewsLedger, type NewsTag } from './content/news.js';
-import { CHAIN_TOKENS, chainTokenById, chainTokensByClass } from './ledgers/registry.js';
+import { CHAIN_TOKENS, chainTokenById, chainTokenTitle, chainTokensByClass, type ChainToken } from './ledgers/registry.js';
 import { readChainLedgers, CHAIN_PEG_LIQ_USD, SOLANA_ENDPOINT, HORIZON_ENDPOINT, SOROBAN_ENDPOINT, type ChainReading } from './ledgers/read.js';
-import { placeholderChainReading, presentFromChain } from './ledgers/present.js';
+import { placeholderChainReading, presentFromChain, stellarDepthSentence } from './ledgers/present.js';
 import { CLAIMABLE_EXPLANATION, SOLANA_VOLUME_METHOD, STELLAR_VOLUME_METHOD, separateLedgers, type LedgerMarketActivity, type TokenMarketActivity } from './ledgers/markets.js';
 import { claimableFor, claimableList, configureSolanaVolumeDir, refreshChainMarkets, solanaActivity, solanaLedgerActivity, stellarActivity, stellarLedgerActivity, type ChainMarketFact } from './ledgers/market-cache.js';
 import type { ClaimableReading } from './ledgers/stellar-markets.js';
@@ -726,15 +726,17 @@ function switchRows() {
     unit: commodityMeta(t.metal).name === 'electricity' ? 'MWh' : 'tokens',
     holders: String(t.holders.nonZero), href: `/token/${t.id}`,
     countInTotal: t.knownStatus !== 'unverified' && t.supply.circulating !== 0,
+    pregenerated: false,
   }));
   const extra = CHAIN_TOKENS.map(token => {
     const live = chainReadings.find(row => row.id === token.id);
     const supply = live?.supply ?? null;
     return {
       id: token.id, ledger: token.ledger === 'solana' ? 'Solana' : 'Stellar', ledgerId: token.ledger,
-      name: token.name, code: token.displayCode, metal: 'gold', grams: token.gramsPerToken, unit: 'oz', supply, bridged: token.bridged,
+      name: token.name, code: token.displayCode, metal: commodityMeta(token.metal).name, grams: token.gramsPerToken, unit: 'oz', supply, bridged: token.bridged,
       holders: live?.holders == null ? 'not available' : String(live.holders), href: `/token/${token.id}`,
-      countInTotal: !(token.ledger === 'stellar' && supply === 0),
+      countInTotal: !(token.ledger === 'stellar' && supply === 0) && !token.pregenerated,
+      pregenerated: !!token.pregenerated,
     };
   });
   const eth = ETH_TOKENS.map(token => {
@@ -745,12 +747,12 @@ function switchRows() {
       holders: 'Not measured', href: `/token/${token.id}`,
       // Ethereum ounces stay off the combined gold line. They are not added to XRPL, Solana, or Stellar.
       countInTotal: false,
+      pregenerated: false,
     };
   });
   return [...xrpl, ...extra, ...eth];
 }
 function ledgerBoard(which: LedgerTab, locale: Locale = 'en'): string {
-  const gold = commodityMeta('XAU');
   const showBadge = which === 'all';
   const u = locale === 'en' ? null : ui(locale);
   const xrpl = which === 'solana' || which === 'stellar' ? '' : (snap?.tokens ?? []).map(t => renderHomeCard(
@@ -763,17 +765,19 @@ function ledgerBoard(which: LedgerTab, locale: Locale = 'en'): string {
   const chain = which === 'xrpl' ? '' : CHAIN_TOKENS.filter(token => which === 'all' || token.ledger === which).map(token => {
     const row = chainReadings.find(item => item.id === token.id) ?? placeholderChainReading(token);
     const view = presentFromChain(row, volumeFiguresLine(tokenActivity(token.id, token.ledger)));
+    const meta = commodityMeta(token.metal);
+    const subName = u && meta.slug === 'gold' ? u.gold : (token.titleMetal ? token.titleMetal.charAt(0).toUpperCase() + token.titleMetal.slice(1) : meta.title);
     return renderCardShell({
       tokenHref: `/token/${token.id}`,
       name: token.name,
       pill: token.bridged ? (u ? u.bridged : 'bridged') : undefined,
       ledgerBadge: showBadge ? (token.ledger === 'solana' ? 'Solana' : 'Stellar') : undefined,
       project: token.project,
-      subHref: classHref(gold.slug),
-      subName: u ? u.gold : gold.title,
+      subHref: classHref(meta.slug),
+      subName,
       supplyPrimary: view.supplyPrimary,
       supplyUnit: view.supplyUnit,
-      search: `${token.name} ${token.displayCode} gold ${token.ledger} ${token.project}`,
+      search: `${token.name} ${token.displayCode} ${meta.name} ${token.ledger} ${token.project}`,
       presentation: view.presentation,
       facts: view.facts,
       evidenceHtml: cardEvidenceHtml(token.id, undefined, locale),
@@ -797,6 +801,9 @@ function ledgerSwitch(active: LedgerTab, inner: string, locale: Locale = 'en'): 
   const metalLine = (['gold', 'silver', 'platinum', 'palladium'] as const).filter(name => byMetal.has(name)).map(name => metalOunce(locale, name, byMetal.get(name)!)).join(' · ');
   const missing = shown.filter(row => row.holders === 'not available').length;
   const zeroNote = active === 'stellar' || active === 'all' ? ' A token with 0 issued on Stellar stays listed and is left out of this total.' : '';
+  const preNote = shown.some(row => row.pregenerated)
+    ? ' A token whose Horizon supply includes issuer-stated pregenerated balances stays listed and is left out of this ounce total. This reading does not split those balances.'
+    : '';
   const ethNote = active === 'all' ? ' Ethereum supply is on its own cards and is not included in this ounce line.' : '';
   const u = locale === 'en' ? null : ui(locale);
   const countLine = u
@@ -804,10 +811,11 @@ function ledgerSwitch(active: LedgerTab, inner: string, locale: Locale = 'en'): 
     : `${counted.length} ${counted.length === 1 ? 'token' : 'tokens'} in the total`;
   const missingLine = missing ? (u ? ` ${fill(u.holdersUnavailable, { n: formatCount(missing, locale) })}` : ` ${missing} with holders not available.`) : '';
   const zero = u ? (active === 'stellar' || active === 'all' ? u.stellarZero : '') : zeroNote;
+  const pre = shown.some(row => row.pregenerated) ? (u ? u.stellarPregenerated : preNote) : '';
   const ethLine = u ? (active === 'all' ? u.ethSupplySeparate : '') : ethNote;
   const vaultNote = u ? u.notVaultCheck : 'Not a vault check.';
   const search = u ? u.searchTokens : 'Search tokens';
-  return `${ledgerTabs(active, locale)}<label class="ledger-search">${esc(search)} <input id="ledger-search" type="search" autocomplete="off"></label><p class="muted" id="ledger-totals">${esc(countLine)}${metalLine ? `: ${metalLine}` : ''}.${missingLine}${zero}${ethLine} ${esc(vaultNote)}</p><div id="ledger-view" data-ledger="${active}">${inner}</div><script>${LEDGER_JS}</script>`;
+  return `${ledgerTabs(active, locale)}<label class="ledger-search">${esc(search)} <input id="ledger-search" type="search" autocomplete="off"></label><p class="muted" id="ledger-totals">${esc(countLine)}${metalLine ? `: ${metalLine}` : ''}.${missingLine}${zero}${pre}${ethLine} ${esc(vaultNote)}</p><div id="ledger-view" data-ledger="${active}">${inner}</div><script>${LEDGER_JS}</script>`;
 }
 function legendRow(locale: Locale = 'en'): string {
   if (locale === 'en') return `<ul class="legend-row">
@@ -828,7 +836,8 @@ function labelsFold(which: LedgerTab, locale: Locale = 'en'): string {
   if (locale !== 'en') {
     const u = ui(locale);
     const gate = '$' + n0(LOW_LIQ_USD);
-    const extra = which === 'xrpl' ? '' : which === 'all' ? `<p>${esc(u.labelEthBoundary)}</p>` : `<p>${esc(u.labelChainBoundary)}</p>`;
+    const boundary = which === 'all' ? u.labelEthBoundary : which === 'stellar' ? u.labelStellarBoundary : u.labelChainBoundary;
+    const extra = which === 'xrpl' ? '' : `<p>${esc(boundary)}</p>`;
     return `<details class="fold"><summary>${esc(u.labelsSummary)}</summary><div class="fold-body">
 <p>${esc(fill(u.labelMeasured, { gate, warn: PEG_WARN_PCT }))}</p>
 <p>${esc(u.labelFeature)}</p>
@@ -838,8 +847,10 @@ function labelsFold(which: LedgerTab, locale: Locale = 'en'): string {
 ${extra}</div></details>`;
   }
   const extra = which === 'xrpl' ? '' : which === 'all'
-    ? `<p>On Solana and Stellar, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available on this ledger. On Ethereum, AMM and DEX liquidity, peg vs spot, holders, trust lines, and 7-day volume are Not measured. That is the ledger boundary. It is not a failed check and it is not zero.</p>`
-    : `<p>On Solana and Stellar, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available on this ledger. That is the ledger boundary. It is not a failed check.</p>`;
+    ? `<p>On Solana, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available. On Stellar, xrp-ledger.toml and the legacy overall are not available. Classic AMM pool reserves and order-book depth are read from Horizon for a classic Stellar asset. A SEP-41 contract is not in those classic reads, so that line says Not measured. On Ethereum, AMM and DEX liquidity, peg vs spot, holders, trust lines, and 7-day volume are Not measured. A missing read is not zero. That is the ledger boundary. It is not a failed check.</p>`
+    : which === 'stellar'
+      ? `<p>On Stellar, xrp-ledger.toml and the legacy overall are not available. Classic AMM pool reserves and order-book depth are read from Horizon for a classic asset. A SEP-41 contract is not in those classic reads, so that line says Not measured. A missing read is not zero. That is the ledger boundary. It is not a failed check.</p>`
+      : `<p>On Solana, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available on this ledger. That is the ledger boundary. It is not a failed check.</p>`;
   return `<details class="fold"><summary>What the labels mean</summary><div class="fold-body">
 <p><b>Measured</b> means the reading could be taken: pool depth at or above about $${n0(LOW_LIQ_USD)}, a reliable price within ${PEG_WARN_PCT}% of spot, or an issuer listed in its own xrp-ledger.toml. It is not proof of backing.</p>
 <p><b>Feature</b> means clawback, restricted access, a concentrated holder, or the ability to freeze a line. It says what holders are exposed to. It is not an adverse event, and it is not risk-free.</p>
@@ -1058,8 +1069,15 @@ const trackedClassList = () => { const n = trackedClasses().map(c => commodityMe
 function classStrip(which: LedgerTab = 'xrpl', locale: Locale = 'en'): string {
   const label = locale === 'en' ? 'Commodities' : ui(locale).commodities;
   if (which === 'solana' || which === 'stellar') {
-    const gold = locale === 'en' ? 'Gold' : ui(locale).gold;
-    return `<nav class="commodities" aria-label="${esc(label)}"><a href="${locale === 'en' ? '/gold' : localizedHref(locale, '/gold')}">${esc(gold)}</a></nav>`;
+    const slugs = [...new Set(CHAIN_TOKENS.filter(token => token.ledger === which).map(token => token.classSlug))];
+    const links = slugs.map(slug => {
+      const meta = Object.values(COMMODITY_META).find(item => item.slug === slug);
+      const title = meta?.title ?? slug;
+      const name = locale !== 'en' && title === 'Gold' ? ui(locale).gold : title;
+      const href = locale === 'en' ? classHref(slug) : localizedHref(locale, classHref(slug));
+      return `<a href="${href}">${esc(name)}</a>`;
+    }).join('');
+    return `<nav class="commodities" aria-label="${esc(label)}">${links}</nav>`;
   }
   const links = CLASS_PAGES.filter(p => classTokens(p).length).map(p => {
     const short = p.h1.replace(/^Tokenized /, '').replace(/ on the XRP Ledger$/, '');
@@ -1481,7 +1499,7 @@ const METHODOLOGY = () => `
 <p>The home page defaults to the XRP Ledger. Solana and Stellar are separate readings. A failed read on one ledger does not change the others.</p>
 <p><b>Solana.</b> Supply and mint or freeze authority come from a public Solana RPC (<code>getTokenSupply</code> and <code>getAccountInfo</code>). Holder count is not available on this ledger yet when the public endpoint does not return it. That gap is not a penalty. A mint or freeze authority is an issuer control, the same kind of fact as an XRPL flag. It is not an event.</p>
 <p><b>Stellar.</b> A classic asset is read from Horizon: supply, trustlines, and the issuer flags AUTH_REQUIRED, AUTHORIZATION_REVOCABLE, and CLAWBACK. A SEP-41 contract supply is a Soroban <code>total_supply</code> call. Published contract controls, such as a blocklist, forced transfer, and named roles, are shown as issuer features. They are not an event. Trustlines are accounts, not proof of metal.</p>
-<p><b>Price vs spot</b> uses a public quote when the endpoint returns one. A thin quote is shown and is not graded. AMM pool tables are not published for these ledgers. 7-day volume is a separate labeled figure for each ledger. ${SOLANA_VOLUME_METHOD} Stellar sums Horizon SDEX trade aggregations against USD stables. Aqua volume is not included. A classic asset with 0 issued is labeled "No market / 0 issued". Those totals are not added to the XRP Ledger total or to each other. A missing read is not measured, not zero. A Solana total is shown only when every Solana token was measured. Bridged tokens are labeled bridged. None of these readings is a vault check, an audit, or a reason to buy or sell.</p>
+<p><b>Price vs spot</b> uses a public quote when the endpoint returns one. A thin quote is shown and is not graded. Solana does not publish an AMM table or an order book. On Stellar, a classic asset shows Horizon AMM pool reserves and order-book depth. A SEP-41 contract is not in those classic reads, so that line says Not measured. A missing read is not zero. 7-day volume is a separate labeled figure for each ledger. ${SOLANA_VOLUME_METHOD} Stellar sums Horizon SDEX trade aggregations against USD stables. Aqua volume is not included. A classic asset with 0 issued is labeled "No market / 0 issued". Those totals are not added to the XRP Ledger total or to each other. A missing read is not measured, not zero. A Solana total is shown only when every Solana token was measured. Bridged tokens are labeled bridged. None of these readings is a vault check, an audit, or a reason to buy or sell.</p>
 <p>Claimable balances are Stellar's built-in way to lock tokens for a named recipient, optionally with time conditions. ReserveWatch counts open claimable balances and the amount held for each classic Stellar asset. That is not XRPL trust-line locking. Solana has no such line on these pages.</p>
 
 <h2 id="ethereum">Ethereum</h2>
@@ -1502,7 +1520,7 @@ const ABOUT = () => `
 <h2>What it watches</h2>
 <p>Right now ${SITE_NAME} tracks tokenized commodities on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together. The XRP Ledger list has ${TOKENS.length} tokens:</p>
 <ul>${TOKENS.map(t => `<li><a href="/token/${esc(t.id)}">${esc(t.name)}</a> <span class="muted">— ${esc(METAL_NAME[t.metal] ?? t.metal)}${t.label ? ` · ${esc(t.label)}` : ''}</span></li>`).join('')}</ul>
-<p>Solana and Stellar gold commodity tokens have their own pages, linked from <a href="/gold">gold</a>. No silver commodity token is tracked on those ledgers. A Solana or Stellar reading is not a vault check.</p>
+<p>Solana and Stellar commodity tokens have their own pages. Gold is linked from <a href="/gold">gold</a>. Stellar silver, platinum, palladium, and zinc are linked from their class pages. No silver commodity token is tracked on Solana. A Solana or Stellar reading is not a vault check.</p>
 <ul>${CHAIN_TOKENS.map(t => `<li><a href="/token/${esc(t.id)}">${esc(t.name)}</a> <span class="muted">— ${t.ledger === 'solana' ? 'Solana' : 'Stellar'}${t.bridged ? ' · bridged' : ''}</span></li>`).join('')}</ul>
 <p>Every other commodity class — palladium, oil, natural gas, uranium, copper, timber, wheat, soybeans, corn, cotton and more — has a plain-language <a href="/commodities">commodity page</a> that says honestly whether any public XRPL issuer exists yet. An XRPL token is added only when its issuer account can be confirmed on XRPL mainnet. A Solana or Stellar token is added only when the issuer or a public token list names that mint, contract, or classic asset.</p>
 <p>On the XRP Ledger, each token page shows circulating supply, issuer control settings (freeze, clawback, authorization), AMM pool liquidity, DEX order books, on-ledger price compared with spot price (metals only), holder concentration, and whether the issuer's website confirms the issuer. Solana and Stellar pages show supply and the issuer controls that ledger returns. Fields that ledger does not return stay "Not available on this ledger". How each check works is explained on the <a href="/methodology">methodology</a> page.</p>
@@ -1946,7 +1964,7 @@ function commoditiesIndex() {
         hasPart: CLASS_PAGES.map(c => ({ '@type': 'WebPage', name: c.h1, url: SITE_URL + classHref(c.slug) })), publisher: orgRef() }],
     body: `<div class="legal"><h1>Tokenized commodities on the XRP Ledger</h1>
 <p class="notice"><b>Short version:</b> A commodity token is an IOU on the XRP Ledger that says it stands for something physical — gold, a megawatt-hour of electricity, a collection of diamonds, a silo of grain. The ledger can show how many tokens exist, who holds them and what the issuer is allowed to do (freeze, claw back). It <b>cannot</b> show that the physical goods exist. ReserveWatch reads the ledger part, honestly, for every class. Not investment advice; not an audit or proof of reserves.</p>
-<p>Today ReserveWatch runs live checks on <b>${TOKENS.length}</b> XRPL tokens across <b>${live.length}</b> classes (${esc(trackedClassList())}). Solana, Stellar, and Ethereum gold commodity tokens are linked from <a href="/gold">gold</a>. Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana or Stellar. Every other class below has an explainer page that says plainly when no public XRPL issuer is tracked yet.</p>
+<p>Today ReserveWatch runs live checks on <b>${TOKENS.length}</b> XRPL tokens across <b>${live.length}</b> classes (${esc(trackedClassList())}). Solana, Stellar, and Ethereum commodity tokens are linked from their class pages. Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana. Stellar silver is on the silver page. Every other class below has an explainer page that says plainly when no public XRPL issuer is tracked yet.</p>
 ${hubLinks('en', directoryRows())}
 ${groups}
 <h2>How every commodity token is checked</h2>
@@ -2000,7 +2018,7 @@ function commodityPage(c: ClassPage, locale: Locale = 'en') {
   const classFaqs = defs.length ? [
     { q: `Which ${meta.name} tokens does ReserveWatch track on the XRP Ledger?`, a: `As of the latest reading, the tracked ${meta.name} tokens are ${names}. Each has its own page with issuer controls, liquidity, and, where a price can be read, 7-day volume.` },
     { q: `Does an XRPL ${meta.name} token prove the commodity is in a vault?`, a: `No. On-ledger supply counts tokens. It does not show that a physical commodity exists. ReserveWatch does not audit vaults, and a measured reading is not a buy or sell rating.` },
-    ...(c.slug === 'gold' ? [{ q: 'Which gold commodity tokens does ReserveWatch track on Solana and Stellar?', a: `Solana: ${chainList('solana')}. Stellar: ${chainList('stellar')}. Each page shows public supply and issuer controls. 7-day volume is a separate labeled figure for each ledger and is not added to the XRP Ledger total. AMM pool tables and the legacy overall are not available on those ledgers. The reading does not show that gold is in a vault. ReserveWatch has not checked any vault.` }] : []),
+    ...(c.slug === 'gold' ? [{ q: 'Which gold commodity tokens does ReserveWatch track on Solana and Stellar?', a: `Solana: ${chainList('solana')}. Stellar: ${chainList('stellar')}. Each page shows public supply and issuer controls. 7-day volume is a separate labeled figure for each ledger and is not added to the XRP Ledger total. On Solana, AMM pool tables are not available. On Stellar, classic AMM pool reserves and order-book depth are read from Horizon. A SEP-41 contract says Not measured for those classic reads. The legacy overall is not available on those ledgers. The reading does not show that gold is in a vault. ReserveWatch has not checked any vault.` }] : []),
     ...(c.slug === 'silver' ? [{ q: 'Does ReserveWatch track a silver commodity token on Solana or Stellar?', a: 'No. The silver tokens on this page are XRP Ledger tokens. No Solana or Stellar silver commodity token is in the tracked list. That is not a finding that no silver token exists on those networks. It means one has not been confirmed for this list. It is not a vault check.' }] : []),
     ...(c.slug === 'diamonds' ? [{ q: 'How does diamond tokenization work?', a: 'A diamond token is a record on a ledger that says it stands for a certified stone, or a share of a collection of stones. The ledger can show how many tokens exist and who holds them. It does not show that a stone is in a vault, and ReserveWatch does not check that.' }] : []),
   ] : [];
@@ -2202,7 +2220,7 @@ const FAQ_BLOCKS = (): { q: string; a: string; more: string }[] => [
   },
   {
     q: 'Which commodity tokens does ReserveWatch read on Solana and Stellar?',
-    a: 'Solana gold: PAX Gold (PAXG), Tether Gold (XAUT0, labeled bridged), Matrixdock Gold (XAUm), DGLD, and VNX Gold (VNXAU). Stellar gold: Matrixdock Gold (XAUm), VNX Gold (VNXAU), and Assetiko Gold (XAUa). Ethereum gold: PAX Gold (PAXG) and Tether Gold (XAUT). Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana or Stellar. Holder counts, when the endpoint does not return them, plus AMM pool tables, order books, xrp-ledger.toml, and the legacy overall are not available on Solana or Stellar. 7-day volume is labeled separately for each ledger and is not added into one total. Ethereum 7-day volume is not measured. None of these readings is a vault check.',
+    a: 'Solana gold: PAX Gold (PAXG), Tether Gold (XAUT0, labeled bridged), Matrixdock Gold (XAUm), DGLD, and VNX Gold (VNXAU). Stellar gold: Matrixdock Gold (XAUm), VNX Gold (VNXAU), Assetiko Gold (XAUa), WisdomTree Gold (GOLD), Zeam Gold (XAUZ), United Coin Gold (UCC), and MINTX Gold (GOLD). Stellar also lists United Coin Sterling and MINTX silver, platinum, palladium, and zinc. Ethereum gold: PAX Gold (PAXG) and Tether Gold (XAUT). Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana. On Solana, AMM pool tables and order books are not available. On Stellar, classic AMM pool reserves and order-book depth are read from Horizon. A SEP-41 contract is not in those classic reads, so that line says Not measured. xrp-ledger.toml and the legacy overall are not available on Solana or Stellar. 7-day volume is labeled separately for each ledger and is not added into one total. Ethereum 7-day volume is not measured. None of these readings is a vault check.',
     more: '<a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/learn/solana-commodity-token-supply">Solana token supply</a> · <a href="/learn/ethereum-commodity-token-supply">Ethereum token supply</a> · <a href="/gold">Gold</a> · <a href="/silver">Silver</a>',
   },
   {
@@ -2309,7 +2327,7 @@ function mcpContext(): McpContext {
           url: `${SITE_URL}/token/${token.id}`,
         })),
         ...CHAIN_TOKENS.map(token => ({
-          id: token.id, name: token.name, ledger: token.ledger, commodity: 'gold',
+          id: token.id, name: token.name, ledger: token.ledger, commodity: token.titleMetal ?? commodityMeta(token.metal).name,
           url: `${SITE_URL}/token/${token.id}`,
         })),
         ...ETH_TOKENS.map(token => ({
@@ -2364,11 +2382,11 @@ function ledgerFaqs(which: Exclude<LedgerTab, 'xrpl'>): { q: string; a: string }
     { q: 'Does a Solana commodity-token reading prove gold is in a vault?', a: 'No. The ledger counts tokens and can show issuer controls. It does not show that gold exists, is insured, or can be redeemed. ReserveWatch has not checked any vault, reserve, or audit. The reading is not a buy or sell rating.' },
   ];
   if (which === 'stellar') return [
-    { q: 'What does a Stellar commodity-token reading show?', a: 'It shows public Stellar supply for each listed gold commodity token. A classic asset can also show issuer flags and trustlines. A contract token can show published controls, such as a blocklist or forced transfer. Those controls are features, not an event. Trustlines are accounts, not holders of metal. 7-day volume sums Horizon SDEX trade aggregations against USD stables. Aqua volume is not included. A classic asset with 0 issued is labeled No market / 0 issued. Claimable balances are Stellar\'s built-in way to lock tokens for a named recipient, optionally with time conditions. AMM pool tables and the legacy overall are not available on this ledger.' },
+    { q: 'What does a Stellar commodity-token reading show?', a: 'It shows public Stellar supply for each listed commodity token. A classic asset can also show issuer flags, trustlines, classic AMM pool reserves, and order-book depth from Horizon. A contract token can show published controls, such as a blocklist or forced transfer. Those controls are features, not an event. Trustlines are accounts, not holders of metal. 7-day volume sums Horizon SDEX trade aggregations against USD stables. Aqua volume is not included. A classic asset with 0 issued is labeled No market / 0 issued. Claimable balances are Stellar\'s built-in way to lock tokens for a named recipient, optionally with time conditions. A SEP-41 contract is not in those classic AMM and order-book reads, so that line says Not measured. The legacy overall is not available on this ledger. A missing read is not zero.' },
     { q: 'Does a Stellar commodity-token reading prove gold is in a vault?', a: 'No. On-ledger supply counts tokens. It does not show that gold is in a vault. A token with 0 issued on Stellar stays listed and is left out of the ounce total. ReserveWatch has not checked any vault, reserve, or audit.' },
   ];
   return [
-    { q: 'Which commodity tokens are on this page?', a: 'The board lists tracked commodity tokens on XRPL, Solana, Stellar, and Ethereum. Each card names its ledger. Ethereum rows link to their own token pages. Supplies are not added across ledgers. Solana, Stellar, and Ethereum entries here are gold. Other classes stay on their commodity pages until a public issuer is confirmed. This is not every token on those networks.' },
+    { q: 'Which commodity tokens are on this page?', a: 'The board lists tracked commodity tokens on XRPL, Solana, Stellar, and Ethereum. Each card names its ledger. Ethereum rows link to their own token pages. Supplies are not added across ledgers. Stellar includes the gold, silver, platinum, palladium, and zinc tokens whose issuers publish them. This is not every token on those networks.' },
     { q: 'Is the 7-day volume a total across ledgers?', a: 'No. XRP Ledger, Solana, and Stellar each have their own labeled 7-day volume. Ethereum 7-day volume is Not measured. The figures are not added together. A missing figure is not measured, not zero. The figure is not a buy or sell rating and not proof of reserves.' },
   ];
 }
@@ -2376,7 +2394,7 @@ function ledgerDataset(which: Exclude<LedgerTab, 'xrpl'>, copy: { h1: string; de
   const technique = which === 'solana'
     ? 'Public Solana RPC reads of mint supply and mint or freeze authority, plus a public gold spot price when a quote exists. Not a vault inspection.'
     : which === 'stellar'
-      ? 'Public Stellar Horizon and Soroban reads of supply and issuer controls, plus a public gold spot price when a quote exists. Not a vault inspection.'
+      ? 'Public Stellar Horizon reads of classic supply, issuer flags, AMM pool reserves, and order-book depth, plus a Soroban total_supply for a SEP-41 contract. A missing read is Not measured. Not a vault inspection.'
       : 'Public XRPL, Solana, Stellar, and Ethereum readings for tracked commodity tokens. Each ledger is labeled on its own. 7-day volume is not added together. Ethereum 7-day volume is not measured. Not a vault inspection.';
   const keywords = which === 'all'
     ? ['commodity tokens', 'XRPL', 'Solana', 'Stellar', 'Ethereum', 'tokenized gold']
@@ -2424,24 +2442,47 @@ ${bottomLedgerTables(which)}`,
 function chainSupplyProse(token: NonNullable<ReturnType<typeof chainTokenById>>, row: ChainReading): string {
   if (row.supply == null) return 'supply was not read this run';
   if (row.supply === 0 && token.ledger === 'stellar') return '0 issued on Stellar';
+  if (!(token.gramsPerToken > 0)) return `${fmtNum(row.supply)} ${token.displayCode}`;
   return `${fmtNum(row.supply)} ${token.displayCode}, about ${fmtNum(troyOz(row.supply, token.gramsPerToken))} troy oz`;
+}
+function stellarDepthHtml(row: ChainReading, code: string): string {
+  const depth = row.depth;
+  const sentence = stellarDepthSentence(row);
+  const capped = !!depth && (depth.poolsCapped || depth.books.some(book => book.capped));
+  if (!depth || (!depth.poolsMeasured && !depth.booksMeasured) || capped) {
+    return `<h2>AMM pools and order book</h2><p>${esc(sentence)}</p><p class="muted">Trust-line freeze counts and the legacy OK, WARN, and CRITICAL overall are not published for this token.</p>`;
+  }
+  const pools = !depth.pools.length
+    ? '<h2>AMM pools</h2><p>Horizon returned no classic AMM pool for this asset.</p>'
+    : `<h2>AMM pools</h2><p>Read from Horizon <code>/liquidity_pools</code>. Reserves are the amounts in the pool. They are not a vault check.</p><div class="table-wrap"><table><tr><th>Pool</th><th>Fee, bp</th><th>Reserves</th></tr>${depth.pools.map(pool => {
+      const reserves = pool.reserves.map(reserve => `${fmt(reserve.amount, 7)} ${esc(reserve.code)}`).join(' · ');
+      const id = `<a href="https://stellar.expert/explorer/public/liquidity-pool/${esc(pool.id)}" target="_blank" rel="noopener"><code>${esc(pool.id.slice(0, 8))}…</code></a>`;
+      return `<tr><td>${id}</td><td>${pool.feeBp == null ? 'Not measured' : esc(String(pool.feeBp))}</td><td>${reserves}</td></tr>`;
+    }).join('')}</table></div>`;
+  const books = !depth.booksMeasured
+    ? '<h2>Order book</h2><p>Not measured.</p>'
+    : `<h2>Order book</h2><p>Read from Horizon <code>/order_book</code> against XLM, USDC, and USDV. Depth is the sum of the amounts Horizon returned. It is not a price and not a vault check.</p><div class="table-wrap"><table><tr><th>Counter</th><th>Bid levels</th><th>Bid size</th><th>Bid counter</th><th>Ask levels</th><th>Ask size</th><th>Ask counter</th></tr>${depth.books.map(book => `<tr><td>${esc(book.counter)}</td><td>${book.bids}</td><td>${fmt(book.bidBase, 7)} ${esc(code)}</td><td>${fmt(book.bidCounter, 7)} ${esc(book.counter)}</td><td>${book.asks}</td><td>${fmt(book.askBase, 7)} ${esc(code)}</td><td>${fmt(book.askCounter, 7)} ${esc(book.counter)}</td></tr>`).join('')}</table></div>`;
+  return `${pools}${books}<p class="muted">Trust-line freeze counts and the legacy OK, WARN, and CRITICAL overall are not published for this token.</p>`;
 }
 function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, live?: ChainReading) {
   const row = live ?? placeholderChainReading(token);
   const activity = tokenActivity(token.id, token.ledger);
   const view = presentFromChain(row, volumeFiguresLine(activity));
   const chainName = token.ledger === 'solana' ? 'Solana' : 'Stellar';
-  const gold = commodityMeta('XAU');
+  const meta = commodityMeta(token.metal);
+  const metalName = token.titleMetal ?? meta.name;
   const day = row.updatedAt ? row.updatedAt.slice(0, 10) : '';
   const na = 'Not available on this ledger';
   const kv = (label: string, value: string) => `<div class="kv"><b>${label}</b>${value}</div>`;
   const addressName = token.kind === 'mint' ? 'Mint' : token.kind === 'sep41' ? 'Contract' : 'Asset code';
-  const fallback = row.spotUsd == null ? goldSpotFallback() : null;
+  const fallback = row.spotUsd == null && token.metal === 'XAU' ? goldSpotFallback() : null;
   const spotUsd = row.spotUsd ?? fallback?.usd ?? null;
   const spotSource = row.spotSource || fallback?.source || '';
-  const spot = spotUsd != null
-    ? `${usd(spotUsd)}/troy oz${spotSource ? `<div class="muted">${esc(shortHost(spotSource))}</div>` : ''}`
-    : 'Gold spot not read this run';
+  const spot = !meta.spotSymbol
+    ? 'Not measured. No public spot feed is configured for this commodity.'
+    : spotUsd != null
+      ? `${usd(spotUsd)}/troy oz${spotSource ? `<div class="muted">${esc(shortHost(spotSource))}</div>` : ''}`
+      : `${meta.title} spot not read this run`;
   const quoted = row.priceUsd != null
     ? `${usd(row.priceUsd, 4)}/token${row.pricePerOz != null ? ` · ${usd(row.pricePerOz)}/troy oz` : ''}<div class="muted">Public quote. A thin market is shown and not graded.</div>`
     : 'No quoted price this run';
@@ -2449,10 +2490,13 @@ function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, l
     ? `${esc(row.holdersNote || 'not available')}`
     : `${fmt(row.holders, 0)}${token.kind === 'classic' ? '<div class="muted">Trustlines reported by Horizon. A trustline is not a holder of metal.</div>' : ''}`;
   const fee = row.controls?.transferFeeBps;
-  const description = `${token.displayCode} gold commodity token on ${chainName}: supply and issuer controls. Not a vault check.`;
+  const description = `${token.displayCode} ${metalName} commodity token on ${chainName}: supply and issuer controls. Not a vault check.`;
+  const boundary = token.ledger === 'stellar'
+    ? 'xrp-ledger.toml and the legacy OK, WARN, and CRITICAL overall are not available on this ledger. For a classic asset, AMM pool reserves and order-book depth are read from Horizon. When that read does not return, the line says Not measured. It is not zero. A SEP-41 contract is not in those classic reads. 7-day volume is a separate labeled figure. A missing volume read is not measured, not zero. Those gaps are not a failed check and not proof that metal is missing.'
+    : 'Holder counts when the endpoint does not return them, AMM pool tables, order books, xrp-ledger.toml, and the legacy OK, WARN, and CRITICAL overall are not available on this ledger. 7-day volume is a separate labeled figure. A missing volume read is not measured, not zero. Those gaps are the ledger boundary. They are not a failed check and not proof that metal is missing.';
   const faqs = [
-    { q: `Is ${token.displayCode} on ${chainName} backed?`, a: `${token.name} on ${chainName} is a public ledger reading. ReserveWatch can show reported supply and issuer controls. It cannot show that gold is in a vault, that a reserve was audited, or that a holder can redeem. ReserveWatch has not checked any vault. This is not a buy or sell rating.` },
-    { q: `What can the ${chainName} ledger not show for ${token.displayCode}?`, a: 'Holder counts when the endpoint does not return them, AMM pool tables, order books, xrp-ledger.toml, and the legacy OK, WARN, and CRITICAL overall are not available on this ledger. 7-day volume is a separate labeled figure. A missing volume read is not measured, not zero. Those gaps are the ledger boundary. They are not a failed check and not proof that metal is missing.' },
+    { q: `Is ${token.displayCode} on ${chainName} backed?`, a: `${token.name} on ${chainName} is a public ledger reading. ReserveWatch can show reported supply and issuer controls. It cannot show that ${metalName} is in a vault, that a reserve was audited, or that a holder can redeem. ReserveWatch has not checked any vault. This is not a buy or sell rating.` },
+    { q: `What can the ${chainName} ledger not show for ${token.displayCode}?`, a: boundary },
     ...(goldProductOf(token.id, token.displayCode) ? [numbersDifferFaq()] : []),
     ...(token.bridged ? [{ q: `Is ${token.displayCode} on ${chainName} a bridged commodity token?`, a: `${token.name} is labeled bridged. ReserveWatch reads the ${chainName} token the project publishes. It does not check the token on another network, and it does not check a vault.` }] : []),
     ...tokenProductFaqs(token.id, (row.updatedAt || new Date().toISOString()).slice(0, 10)),
@@ -2462,11 +2506,11 @@ function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, l
   const siblingLinks = siblings.map(item => `<a href="/token/${esc(item.id)}">${esc(item.displayCode)}</a>`).join(', ');
   const twinLinks = twins.map(item => `<a href="/token/${esc(item.id)}">${esc(item.displayCode)} on ${item.ledger === 'solana' ? 'Solana' : 'Stellar'}</a>`).join(', ');
   return page({
-    title: `${token.displayCode} gold commodity token on ${chainName} · ReserveWatch`,
+    title: chainTokenTitle(token),
     description,
     path: `/token/${token.id}`,
     jsonLd: [
-      breadcrumbLd([{ name: 'Home', path: '/' }, { name: chainName, path: `/ledger/${token.ledger}` }, { name: 'Gold', path: '/gold' }, { name: token.name, path: `/token/${token.id}` }]),
+      breadcrumbLd([{ name: 'Home', path: '/' }, { name: chainName, path: `/ledger/${token.ledger}` }, { name: meta.title, path: classHref(meta.slug) }, { name: token.name, path: `/token/${token.id}` }]),
       faqPageLd(faqs),
       tokenThingLd({
         id: token.id, name: token.name, description,
@@ -2474,14 +2518,15 @@ function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, l
           { name: 'Supply', value: chainSupplyProse(token, row) },
           { name: 'Holders', value: row.holders == null ? 'not available' : String(row.holders) },
           { name: '7-day volume', value: volumeFiguresLine(activity) },
+          ...(token.ledger === 'stellar' ? [{ name: 'AMM reserves and order book', value: stellarDepthSentence(row) }] : []),
         ],
       }),
     ],
     body: `<h1>${esc(token.name)}${token.bridged ? ' <span class="pill">bridged</span>' : ''}</h1>
 ${asOfBlock(row.updatedAt, 'en')}
-${readingParagraph(token.id, { locale: 'en', name: token.name, code: token.displayCode, ledger: chainName, metal: 'XAU', supply: row.supply, holders: row.holders, asOf: dated(row.updatedAt), volume: usdVolumeKind(activity.measured, activity.volumeUsd) })}
+${readingParagraph(token.id, { locale: 'en', name: token.name, code: token.displayCode, ledger: chainName, metal: token.metal, supply: row.supply, holders: row.holders, asOf: dated(row.updatedAt), volume: usdVolumeKind(activity.measured, activity.volumeUsd) })}
 ${citeSummary([
-      `${day ? `As of ${day}, ` : ''}${token.name} is a gold commodity token on ${chainName}. This page reads public ${chainName} supply and issuer controls.`,
+      `${day ? `As of ${day}, ` : ''}${token.name} is a ${metalName} commodity token on ${chainName}. This page reads public ${chainName} supply and issuer controls.`,
       'ReserveWatch has not audited any vault, and the reading is not a buy or sell rating.',
     ])}
 ${attestationBlock(token.id)}
@@ -2492,12 +2537,12 @@ ${renderLeadShell({ presentation: view.presentation, facts: view.facts, meterVoi
 ${kv(addressName, `<span class="scrollcode"><a href="${esc(token.explorerUrl)}" target="_blank" rel="noopener"><code>${esc(token.address)}</code></a></span>`)}
 ${token.issuer ? kv('Issuer', `<span class="scrollcode"><a href="${esc(token.explorerUrl)}" target="_blank" rel="noopener"><code>${esc(token.issuer)}</code></a></span>`) : ''}
 ${row.mintAuthority ? kv('Mint authority', `<span class="scrollcode"><code>${esc(row.mintAuthority)}</code></span><div class="muted">An issuer control, not an event.</div>`) : ''}
-${kv('Commodity class', `<a href="${classHref(gold.slug)}">${esc(gold.title)}</a>`)}
-${kv('Unit', `1 token = ${fmt(token.gramsPerToken, 4)} g gold`)}
+${kv('Commodity class', `<a href="${classHref(meta.slug)}">${esc(meta.title)}</a>`)}
+${kv('Unit', esc(token.unitText ?? `1 token = ${fmt(token.gramsPerToken, 4)} g ${meta.name}`))}
 ${kv('Domain (on-ledger)', `${na}<div class="muted">xrp-ledger.toml is not read on this ledger.</div>`)}
 ${kv('Supply', esc(chainSupplyProse(token, row)))}
 ${kv('Holders', holderStat)}
-${kv('Spot gold', spot)}
+${kv(meta.spotSymbol ? `Spot ${meta.name}` : 'Spot', spot)}
 ${kv('Quoted price', quoted)}
 ${kv('Peg', esc(row.pegNote))}
 ${kv('Transfer fee', fee ? `${fee} bps` : 'No transfer fee in this reading')}
@@ -2506,11 +2551,11 @@ ${kv('7-day volume', `${esc(volumeFiguresLine(activity))}<div class="muted">${es
 ${evidenceRowHtml(token.id, chainFlags(row), chainExplorers(token))}
 ${token.ledger === 'stellar' ? claimableTokenSection(token.id, token.displayCode, row.clawback) : ''}
 ${sparkSection(token.id, DATA_DIR)}
-<details class="fold"><summary>AMM pools, order book, and trust-line stats</summary><div class="fold-body"><p>Not available on this ledger. ReserveWatch does not publish an AMM table, an order book, a trust-line freeze count, or a legacy OK / WARN / CRITICAL overall for this token.</p></div></details>
+${token.ledger === 'stellar' ? stellarDepthHtml(row, token.displayCode) : '<details class="fold"><summary>AMM pools, order book, and trust-line stats</summary><div class="fold-body"><p>Not available on this ledger. ReserveWatch does not publish an AMM table, an order book, a trust-line freeze count, or a legacy OK / WARN / CRITICAL overall for this token.</p></div></details>'}
 <details class="fold"><summary>Notes</summary><div class="fold-body"><ul>${token.notes.map(n => `<li>${esc(n)}</li>`).join('')}<li>Explorer: <a href="${esc(token.explorerUrl)}" target="_blank" rel="noopener">${esc(token.explorerUrl)}</a></li><li>Address source: <a href="${esc(token.sourceUrl)}" target="_blank" rel="noopener">${esc(token.sourceUrl)}</a></li><li>Issuer site: <a href="${esc(token.website)}" target="_blank" rel="noopener">${esc(token.website)}</a></li></ul></div></details>
 <details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(token.id)}.svg" alt="${esc(token.name)} on ReserveWatch" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + token.id, imageUrl: SITE_URL + '/badge/' + token.id + '.svg', name: token.name, symbol: token.displayCode }))}</code></pre></div></details>
 ${embedFoldHtml(token.id)}
-<p class="muted">JSON: <a href="/api/tokens/${esc(token.id)}">/api/tokens/${esc(token.id)}</a> · <a href="/ledger/${token.ledger}">${chainName} commodity tokens</a> · <a href="/gold">Gold commodity tokens</a>${siblingLinks ? ` · Also on ${chainName}: ${siblingLinks}` : ''}${twinLinks ? ` · Other ledger: ${twinLinks}` : ''} · <a href="/methodology">How checks work</a> · <a href="/disclaimer">Not investment advice and not an audit.</a></p>
+<p class="muted">JSON: <a href="/api/tokens/${esc(token.id)}">/api/tokens/${esc(token.id)}</a> · <a href="/ledger/${token.ledger}">${chainName} commodity tokens</a> · <a href="${classHref(meta.slug)}">${esc(meta.title)} commodity tokens</a>${siblingLinks ? ` · Also on ${chainName}: ${siblingLinks}` : ''}${twinLinks ? ` · Other ledger: ${twinLinks}` : ''} · <a href="/methodology">How checks work</a> · <a href="/disclaimer">Not investment advice and not an audit.</a></p>
 ${historySection(token.id, DATA_DIR)}
 ${citeLine('/token/' + token.id, row.updatedAt || undefined)}`,
   });
@@ -3447,6 +3492,15 @@ function tokenCrumbs(locale: Locale, ledgerName: string, ledgerPath: string, met
     { name: tokenName, path: localizedHref(locale, tokenPath) },
   ];
 }
+/** Locale token title. Two assets that share a code on one ledger get the project name so the titles differ. */
+export function localeChainTitle(locale: Locale, token: ChainToken): string {
+  const ledger = token.ledger === 'solana' ? 'Solana' : 'Stellar';
+  const base = fill(ui(locale).tokenTitle, { code: token.displayCode, ledger });
+  const shared = CHAIN_TOKENS.some(item => item.id !== token.id && item.ledger === token.ledger && item.displayCode === token.displayCode);
+  if (!shared) return base;
+  const prefix = `${token.displayCode} · ${ledger}`;
+  return `${prefix} · ${token.project}${base.slice(prefix.length)}`;
+}
 function sendLocaleToken(id: string, locale: Locale, r: express.Response): void {
   const eth = ethTokenById(id);
   const chain = chainTokenById(id);
@@ -3458,6 +3512,7 @@ function sendLocaleToken(id: string, locale: Locale, r: express.Response): void 
   }
   const code = t?.displayCode || eth?.displayCode || chain?.displayCode || known?.displayCode || id;
   const ledger = t || known ? 'XRPL' : eth ? 'Ethereum' : chain?.ledger === 'solana' ? 'Solana' : 'Stellar';
+  const chainTitle = chain && !t && !known && !eth ? localeChainTitle(locale, chain) : '';
   const ledgerPath = ledger === 'XRPL' ? '/' : ledger === 'Ethereum' ? '/ledger/ethereum' : ledger === 'Solana' ? '/ledger/solana' : '/ledger/stellar';
   const metal = t?.metal || known?.metal || 'XAU';
   const name = t?.name || eth?.name || chain?.name || known?.name || id;
@@ -3470,7 +3525,7 @@ function sendLocaleToken(id: string, locale: Locale, r: express.Response): void 
     return;
   }
   r.send(page({
-    title: fill(u.tokenTitle, { code, ledger }),
+    title: chainTitle || fill(u.tokenTitle, { code, ledger }),
     description: fill(u.tokenDesc, { code, ledger }),
     path: localizedHref(locale, path), locale, crumbs,
     alternates: alternatePathsFor(path),
@@ -4022,9 +4077,9 @@ function localeLearnExtra(slug: string, locale: ProseLocale): string | null {
       ko: '<p>Ethereum에서 금 토큰은 ERC-20(EIP-20)을 따르는 스마트 컨트랙트입니다. 이 표준은 모든 토큰에 총공급을 돌려주는 totalSupply() 함수를 줍니다. ReserveWatch는 PAX Gold(PAXG)와 Tether Gold(XAUT)에 대해 이를 읽습니다. EIP-20은 일시 중지, 차단 목록, 주소 동결을 정의하지 않습니다. 컨트랙트가 추가할 수 있으며 ReserveWatch는 각 컨트랙트가 공개하는 것을 읽습니다. Ethereum의 공급은 다른 체인과 더하지 않습니다. 토큰 수는 금이 금고에 있음을 보여 주지 않습니다. 자문이 아닙니다. <a href="/learn/ethereum-commodity-token-supply">영어 안내</a>는 EIP-20과 ERC-1967을 인용합니다.</p>',
     },
     'stellar-gold-supply': {
-      es: '<p>En Stellar, ReserveWatch lee tres tokens de oro: Matrixdock Gold (XAUm), un contrato SEP-41, y VNX Gold (VNXAU) y Assetiko Gold (XAUa), activos clásicos. El suministro clásico sale de Horizon: saldos autorizados, saldos para mantener pasivos, saldos reclamables, pools y contratos, cuando esas partes llegan. El de un SEP-41 es <code>total_supply</code>. Las cifras no se suman entre sí ni con otras cadenas. Un recuento de tokens no muestra que el oro esté en una bóveda. No es asesoramiento. <a href="/learn/stellar-gold-supply">La guía en inglés</a> cita la documentación de Horizon.</p>',
-      ja: '<p>Stellarでは、ReserveWatchは三つの金トークンを読みます。SEP-41契約のMatrixdock Gold（XAUm）と、クラシック資産のVNX Gold（VNXAU）とAssetiko Gold（XAUa）です。クラシックの供給はHorizonの数値の合計です。SEP-41は<code>total_supply</code>です。数値は互いに足さず、他の台帳とも足しません。トークンの数は、金が保管庫にあることを示しません。助言ではありません。</p>',
-      ko: '<p>Stellar에서 ReserveWatch는 금 토큰 세 개를 읽습니다. SEP-41 계약인 Matrixdock Gold(XAUm)와 클래식 자산인 VNX Gold(VNXAU), Assetiko Gold(XAUa)입니다. 클래식 공급은 Horizon 수치의 합입니다. SEP-41은 <code>total_supply</code>입니다. 수치는 서로 더하지 않고 다른 원장과도 더하지 않습니다. 토큰 수는 금이 금고에 있음을 보여 주지 않습니다. 자문이 아닙니다.</p>',
+      es: '<p>En Stellar, ReserveWatch lee el suministro de cada token de oro commodity que publica su emisor, incluidos XAUm, VNXAU, XAUa, WisdomTree GOLD, Zeam XAUZ, United Coin UCC y MINTX GOLD. El suministro clásico sale de Horizon. El de un SEP-41 es <code>total_supply</code>. Las cifras no se suman entre cadenas. Un recuento de tokens no muestra que el oro esté en una bóveda. La lista está en <a href="/ledger/stellar">Stellar</a>. No es asesoramiento. <a href="/learn/stellar-gold-supply">La guía en inglés</a> cita la documentación de Horizon.</p>',
+      ja: '<p>Stellarでは、ReserveWatchは発行者が公開する金のコモディティトークンの供給を読みます。XAUm、VNXAU、XAUa、WisdomTree GOLD、Zeam XAUZ、United Coin UCC、MINTX GOLDを含みます。クラシックの供給はHorizonです。SEP-41は<code>total_supply</code>です。数値は他の台帳と足しません。トークンの数は、金が保管庫にあることを示しません。一覧は<a href="/ledger/stellar">Stellar</a>です。助言ではありません。</p>',
+      ko: '<p>Stellar에서 ReserveWatch는 발행자가 공개한 금 원자재 토큰의 공급을 읽습니다. XAUm, VNXAU, XAUa, WisdomTree GOLD, Zeam XAUZ, United Coin UCC, MINTX GOLD이 포함됩니다. 클래식 공급은 Horizon입니다. SEP-41은 <code>total_supply</code>입니다. 수치는 다른 원장과 더하지 않습니다. 토큰 수는 금이 금고에 있음을 보여 주지 않습니다. 목록은 <a href="/ledger/stellar">Stellar</a>입니다. 자문이 아닙니다.</p>',
     },
     'xrpl-freeze-clawback-escrow': {
       es: '<p>Congelar, clawback y el depósito en garantía son tres ajustes distintos en el XRP Ledger. La enmienda TokenEscrow (XLS-85) se activó en mainnet el 2026-02-12. Un token de línea de confianza solo puede quedar en escrow si el emisor activó Allow Trust Line Locking. Esa marca se puede apagar después; el clawback, una vez activo, no. Ningún ajuste muestra que haya metal en una bóveda. No es asesoramiento. <a href="https://xrpl.org/docs/concepts/payment-types/escrow">Escrow en xrpl.org</a>.</p>',
