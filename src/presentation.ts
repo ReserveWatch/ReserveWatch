@@ -139,6 +139,8 @@ export interface PresentInput {
   transferFeePct: number;
   /** Largest non-treasury, non-AMM holder, percent of non-treasury supply. */
   topHolderPct: number | null;
+  /** Bridge representation. A label, not a grade. */
+  bridged?: boolean;
 }
 
 const TONE_RANK: Record<PresentTone, number> = { measured: 0, feature: 1, gap: 2, warn: 3, critical: 4 };
@@ -269,6 +271,15 @@ function marketItems(input: PresentInput, th: Thresholds): PresentItem[] {
 
 function controlItems(input: PresentInput, th: Thresholds): PresentItem[] {
   const items: PresentItem[] = [];
+  if (input.bridged) {
+    items.push({
+      code: 'bridged',
+      tone: 'feature',
+      kicker: 'Noted',
+      label: 'Bridged',
+      detail: 'This is a bridged representation. The supply on this ledger is not added to a balance on another ledger, and it is not a vault check.',
+    });
+  }
   if (input.knownStatus === 'discontinued') {
     items.push({
       code: 'discontinued',
@@ -518,6 +529,7 @@ export function presentFromReport(t: TokenReport, thresholds?: Thresholds): Pres
     circulating: t.supply.circulating,
     transferFeePct: t.transferFeePct,
     topHolderPct: top ? top.pct : null,
+    bridged: t.bridged,
   }, thresholds);
 }
 

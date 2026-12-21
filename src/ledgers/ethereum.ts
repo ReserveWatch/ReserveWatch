@@ -35,8 +35,8 @@ export interface EthControlSpec {
   proxy: 'zeppelinos' | 'eip1967';
   /** A per-address restriction the contract exposes, named as the contract names it. */
   restriction: { fn: string; selector: string; label: string } | null;
-  /** Address whose balance is a bridge lock, when the issuer documents one. */
-  lockAddress?: { address: string; label: string; sourceUrl: string };
+  /** Address whose balance is a bridge lock, when the bridge or issuer publishes one. */
+  lockAddress?: { address: string; label: string; sourceUrl: string; heading?: string; sourceName?: string };
 }
 
 export const ETH_TOKENS: EthToken[] = [
@@ -60,10 +60,17 @@ export const ETH_TOKENS: EthToken[] = [
       supplyControl: true,
       proxy: 'zeppelinos',
       restriction: { fn: 'isFrozen(address)', selector: '0xe5839836', label: 'Address freeze (isFrozen)' },
+      lockAddress: {
+        address: '0x8dbd24ef49af488060c91c754806faee42922f8e',
+        heading: 'Axelar token manager (Ethereum lock)',
+        label: 'PAXG held by the token manager Axelar\'s published Interchain Token Factory and Interchain Token Service return for the Paxos contract. Axelar describes a canonical token as locked on its home chain. This lock is for Axelar transfers of this token, not only to the XRP Ledger. It is part of the Ethereum supply above.',
+        sourceUrl: 'https://docs.axelar.dev/its/how-it-works/concepts',
+        sourceName: 'Axelar\'s Interchain Token Service docs',
+      },
     },
     notes: [
       'Paxos\'s report says its terms provide one troy ounce of gold for each PAXG redeemable token outstanding.',
-      'Paxos also lists PAXG on Solana and Base. Each network is read and shown on its own. Supplies are not added together.',
+      'Paxos also lists PAXG on Solana and Base. Axelar lists a bridged PAXG on the XRP Ledger. Each network is read and shown on its own. Supplies are not added together. The Axelar token-manager balance is a separate line and is not added to the XRP Ledger supply.',
       'ReserveWatch has not checked any vault.',
     ],
   },
@@ -240,6 +247,24 @@ export function emptyEthReading(token: EthToken, now = ''): EthReading {
     controls: { paused: null, owner: null, supplyControl: null, proxyAdmin: null, implementation: null, restrictionReadable: null, lockBalance: null },
     rpcHost: '', updatedAt: now,
   };
+}
+
+/** ERC-20 balanceOf. Null when no endpoint answers. A returned 0 is a measured zero. */
+export async function readErc20Balance(tokenAddress: string, holder: string, opts: { fetchImpl?: EthFetch; env?: NodeJS.ProcessEnv } = {}): Promise<number | null> {
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const data = SELECTOR.balanceOf + pad32(holder);
+  for (const url of ethereumEndpoints(opts.env)) {
+    try {
+      const [balHex, decHex] = await Promise.all([
+        rpcCall(fetchImpl, url, 'eth_call', [{ to: tokenAddress, data }, 'latest']),
+        rpcCall(fetchImpl, url, 'eth_call', [{ to: tokenAddress, data: SELECTOR.decimals }, 'latest']),
+      ]);
+      const decimals = Number(hexToBigInt(decHex));
+      if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) continue;
+      return unitsToNumber(hexToBigInt(balHex), decimals);
+    } catch { /* try the next endpoint */ }
+  }
+  return null;
 }
 
 export async function readEthereumToken(token: EthToken, opts: { fetchImpl?: EthFetch; env?: NodeJS.ProcessEnv } = {}): Promise<EthReading> {

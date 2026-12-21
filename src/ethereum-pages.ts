@@ -67,7 +67,7 @@ function controlRows(token: EthToken, row: EthReading): string {
         : 'Not exposed by this contract')
     : '';
   const lock = token.controls.lockAddress
-    ? kv('Held by the XAUt0 OFT Adapter', `${c.lockBalance == null ? 'Not read this run' : `${num(c.lockBalance)} ${esc(token.displayCode)}`}<div class="muted">${esc(token.controls.lockAddress.label)}. Address from <a href="${esc(token.controls.lockAddress.sourceUrl)}" target="_blank" rel="noopener">Tether's XAUt0 docs</a>. This is part of the Ethereum supply above. It is not added to any other network.</div>`)
+    ? kv(token.controls.lockAddress.heading ?? 'Held by the XAUt0 OFT Adapter', `${c.lockBalance == null ? 'Not measured' : `${num(c.lockBalance)} ${esc(token.displayCode)}`}<div class="muted">${esc(token.controls.lockAddress.label)}. Address from <a href="${esc(token.controls.lockAddress.sourceUrl)}" target="_blank" rel="noopener">${esc(token.controls.lockAddress.sourceName ?? "Tether's XAUt0 docs")}</a>. This is part of the Ethereum supply above. It is not added to any other network.</div>`)
     : '';
   return [
     kv('Contract', `<span class="scrollcode"><a href="${esc(token.explorerUrl)}" target="_blank" rel="noopener"><code>${esc(token.address)}</code></a></span>`),
@@ -101,7 +101,9 @@ export function ethTokenPage(token: EthToken, live?: EthReading): PageParts {
   const description = `${token.displayCode} gold commodity token on Ethereum: on-chain supply compared with the issuer's attested token count, and issuer controls. Not a vault check.`;
   const path = `/token/${token.id}`;
   const siblings = ETH_TOKENS.filter(item => item.id !== token.id).map(item => `<a href="/token/${esc(item.id)}">${esc(item.displayCode)} on Ethereum</a>`).join(', ');
-  const twin = token.displayCode === 'PAXG' ? '<a href="/token/solana-paxg">PAXG on Solana</a>' : '<a href="/token/solana-xaut0">XAUt0 on Solana</a>';
+  const twin = token.displayCode === 'PAXG'
+    ? '<a href="/token/solana-paxg">PAXG on Solana</a>, <a href="/token/axelar-paxg">PAXG on XRPL</a>'
+    : '<a href="/token/solana-xaut0">XAUt0 on Solana</a>';
   return {
     title: `${token.displayCode} gold commodity token on Ethereum · ReserveWatch`,
     description,
@@ -310,7 +312,10 @@ export function ethereumLlmsLines(readings: EthReading[] = []): string[] {
     const row = readings.find(r => r.id === token.id);
     const view = presentAttestation(token.id);
     const supply = row?.supply == null ? 'Ethereum supply: Not measured this run' : `Ethereum supply ${num(row.supply)} ${token.displayCode} (read ${row.updatedAt.slice(0, 16).replace('T', ' ')} UTC)`;
+    const lock = token.controls.lockAddress
+      ? ` Ethereum lock ${token.controls.lockAddress.address}: ${row?.controls.lockBalance == null ? 'Not measured' : `${num(row.controls.lockBalance)} ${token.displayCode}`}. Not added to any other network.`
+      : '';
     const cover = view.coverage.status === 'MEASURED' && view.coverage.reportCoversPct != null ? `report's Ethereum count is ${view.coverage.reportCoversPct.toFixed(2)}% of today's Ethereum supply` : "report covers today's supply: Not measured";
-    return `- ${token.name} on Ethereum (${abs('/token/' + token.id)}): contract ${token.address}. ${supply}. Latest issuer report reserve date ${view.reserveDate ?? 'none'}${view.reportSignedDate ? `, signed ${view.reportSignedDate}` : ''}, ${view.independentFirm ?? 'no firm named'}; ${cover}. Live PoR feed: ${view.livePorFeed ? 'yes' : 'no'}. Bar lookup: ${token.barLookupUrl}.`;
+    return `- ${token.name} on Ethereum (${abs('/token/' + token.id)}): contract ${token.address}. ${supply}.${lock} Latest issuer report reserve date ${view.reserveDate ?? 'none'}${view.reportSignedDate ? `, signed ${view.reportSignedDate}` : ''}, ${view.independentFirm ?? 'no firm named'}; ${cover}. Live PoR feed: ${view.livePorFeed ? 'yes' : 'no'}. Bar lookup: ${token.barLookupUrl}.`;
   });
 }
