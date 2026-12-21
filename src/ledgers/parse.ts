@@ -132,3 +132,106 @@ export function parseAquaUsdc(body: unknown, inputBaseUnits: bigint, tokenDecima
   const liquidity = num((body as { liquidity?: unknown })?.liquidity);
   return { usd: tokens > 0 ? usd / tokens : null, liquidity };
 }
+
+export interface HorizonReserve {
+  /** Horizon asset string: "native" or "CODE:ISSUER". */
+  asset: string;
+  code: string;
+  amount: number;
+}
+
+export interface HorizonPool {
+  id: string;
+  feeBp: number | null;
+  reserves: HorizonReserve[];
+}
+
+export interface HorizonBook {
+  counter: string;
+  bids: number;
+  asks: number;
+  bidBase: number;
+  askBase: number;
+  bidCounter: number;
+  askCounter: number;
+  /** True when a side came back full, so the amounts are not the whole book. */
+  capped: boolean;
+}
+
+/** Classic Horizon AMM pools and order books for one Stellar asset. */
+export interface StellarDepth {
+  poolsMeasured: boolean;
+  pools: HorizonPool[];
+  /** True when the pool page was full, so a reserve total would be incomplete. */
+  poolsCapped: boolean;
+  booksMeasured: boolean;
+  books: HorizonBook[];
+  note: string;
+}
+
+export const STELLAR_DEPTH_PAGE = 200;
+
+function reserveCode(asset: string): string {
+  if (asset === 'native') return 'XLM';
+  const code = asset.split(':')[0];
+  return code || asset;
+}
+
+/** Horizon `/liquidity_pools` body. Null when the body is not a record list. */
+export function parseLiquidityPools(body: unknown, pageSize = STELLAR_DEPTH_PAGE): { pools: HorizonPool[]; capped: boolean } | null {
+  const records = (body as { _embedded?: { records?: unknown } })?._embedded?.records;
+  if (!Array.isArray(records)) return null;
+  const pools: HorizonPool[] = [];
+  for (const rec of records) {
+    if (!rec || typeof rec !== 'object') return null;
+    const row = rec as { id?: unknown; fee_bp?: unknown; reserves?: unknown };
+    if (typeof row.id !== 'string' || !Array.isArray(row.reserves)) return null;
+    const reserves: HorizonReserve[] = [];
+    for (const item of row.reserves) {
+      if (!item || typeof item !== 'object') return null;
+      const reserve = item as { asset?: unknown; amount?: unknown };
+      if (typeof reserve.asset !== 'string') return null;
+      const amount = num(reserve.amount);
+      if (amount == null || amount < 0) return null;
+      reserves.push({ asset: reserve.asset, code: reserveCode(reserve.asset), amount });
+    }
+    const fee = num(row.fee_bp);
+    pools.push({ id: row.id, feeBp: fee, reserves });
+  }
+  return { pools, capped: records.length >= pageSize };
+}
+
+function bookSide(rows: unknown[]): { n: number; base: number; counter: number } | null {
+  let base = 0;
+  let counter = 0;
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') return null;
+    const amount = num((row as { amount?: unknown }).amount);
+    const price = num((row as { price?: unknown }).price);
+    if (amount == null || price == null || amount < 0 || price < 0) return null;
+    base += amount;
+    counter += amount * price;
+  }
+  return { n: rows.length, base, counter };
+}
+
+/** Horizon `/order_book` body. Null when bids or asks are missing. */
+export function parseOrderBook(body: unknown, counter: string, pageSize = STELLAR_DEPTH_PAGE): HorizonBook | null {
+  if (!body || typeof body !== 'object') return null;
+  const bids = (body as { bids?: unknown }).bids;
+  const asks = (body as { asks?: unknown }).asks;
+  if (!Array.isArray(bids) || !Array.isArray(asks)) return null;
+  const bid = bookSide(bids);
+  const ask = bookSide(asks);
+  if (!bid || !ask) return null;
+  return {
+    counter,
+    bids: bid.n,
+    asks: ask.n,
+    bidBase: bid.base,
+    askBase: ask.base,
+    bidCounter: bid.counter,
+    askCounter: ask.counter,
+    capped: bids.length >= pageSize || asks.length >= pageSize,
+  };
+}

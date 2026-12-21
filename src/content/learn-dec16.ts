@@ -18,7 +18,7 @@ export const STELLAR_GOLD_LIST_SLUG = 'stellar-gold-commodity-tokens';
 export const XRPL_SILVER_SLUG = 'xrpl-silver-commodity-tokens';
 
 const XRPL_GOLD_ORDER = ['meld-gld', 'assetiko-xaua', 'bpg-xau', 'unlisted-gold-rmeld'];
-const STELLAR_GOLD_ORDER = ['stellar-vnxau', 'stellar-xaum', 'stellar-assetiko-xaua'];
+const STELLAR_GOLD_ORDER = ['stellar-vnxau', 'stellar-xaum', 'stellar-assetiko-xaua', 'stellar-wisdomtree-gold', 'stellar-zeam-xauz', 'stellar-unitedcoin-ucc', 'stellar-mintx-gold'];
 const XRPL_SILVER_ORDER = ['assetiko-xaga', 'meld-slv'];
 
 /** One token's reading. null means that field was not read. */
@@ -168,7 +168,7 @@ function stellarTable(live: Map<string, LiveAnswer> | null, asOf: string): strin
 <td>${esc(t.project)}</td>
 <td><code>${esc(t.displayCode)}</code></td>
 <td>${account}</td>
-<td>${esc(amount(fact.supply))}</td>
+<td>${esc(fact.supply === 0 ? '0 issued' : amount(fact.supply))}</td>
 <td>${attestationCell(t.id, asOf)}</td>
 </tr>`;
   }).join('');
@@ -234,9 +234,13 @@ function stellarNote(t: ChainToken): string {
   const id = t.issuer
     ? `Classic asset <code>${esc(t.address)}</code>, issuing account <code>${esc(t.issuer)}</code>.`
     : `SEP-41 contract <code>${esc(t.address)}</code>. There is no classic issuing account, so the issuing-account cell says Not measured.`;
-  if (t.id === 'stellar-vnxau') return `${id} VNX says one token is one gram of gold. The same project lists a separate Solana token at <a href="/token/solana-vnxau">/token/solana-vnxau</a>. The two supplies are not added.`;
-  if (t.id === 'stellar-xaum') return `${id} Matrixdock says each token stands for one troy ounce. The same project lists a separate Solana token at <a href="/token/solana-xaum">/token/solana-xaum</a>. The two supplies are not added.`;
+  if (t.id === 'stellar-vnxau') return `${id} VNX says one token is one gram of gold. Horizon's reading of this account can be 0 issued. That is a supply reading, not a missing cell, and it is not the Solana token at <a href="/token/solana-vnxau">/token/solana-vnxau</a>. The two supplies are not added.`;
+  if (t.id === 'stellar-xaum') return `${id} Matrixdock says each token stands for one troy ounce. Classic Horizon AMM pools do not hold this contract, so that line on the token page says Not measured. The same project lists a separate Solana token at <a href="/token/solana-xaum">/token/solana-xaum</a>. The two supplies are not added.`;
   if (t.id === 'stellar-assetiko-xaua') return `${id} Assetiko says each XAUa is intended to represent one fine troy ounce of gold exposure, and that this Stellar asset is not the same token as <a href="/token/assetiko-xaua">XRPL XAUa</a>. ReserveWatch has not checked the gold.`;
+  if (t.id === 'stellar-wisdomtree-gold') return `${id} WisdomTree lists this asset in its stellar.toml and says each token represents one troy ounce. ReserveWatch has not checked the gold.`;
+  if (t.id === 'stellar-zeam-xauz') return `${id} Zeam lists this asset in its stellar.toml and says Zeam Gold is expressed in troy ounces and backed by Pax Gold and Tether Gold. The same file sets the anchor type to crypto. ReserveWatch has not checked that backing.`;
+  if (t.id === 'stellar-unitedcoin-ucc') return `${id} United Coin's stellar.toml sets anchor_asset to XAU/480. ReserveWatch reads that as one token per 1/480 troy ounce. ReserveWatch has not checked the gold.`;
+  if (t.id === 'stellar-mintx-gold') return `${id} MINTX says 1 GOLD equals 1 gram. MINTX also says the Horizon total includes pregenerated balances that are not client circulation. This table shows the Horizon supply and does not split those balances. ReserveWatch has not checked the gold.`;
   return `${id} ReserveWatch has not checked the gold.`;
 }
 
@@ -322,7 +326,7 @@ const STELLAR_GOLD_LIST = {
 <p class="muted">Sources re-checked 16 December 2026 (2026-12-16): <a href="https://developers.stellar.org/docs/learn/fundamentals/stellar-data-structures/assets">Stellar assets</a>, <a href="https://developers.stellar.org/docs/tokens/control-asset-access">Stellar asset-control flags</a>, and <a href="https://stellar.expert">stellar.expert</a>. Issuer pages already stored on the token records are linked below.</p>
 
 <h2>The list</h2>
-<p>The list is not a claim that no other gold token exists on Stellar. A token is added when the issuer or a public token list names that contract or classic asset. The same names on <a href="/ledger/all">other ledgers</a> are different rows. The Stellar index is <a href="/ledger/stellar">/ledger/stellar</a>. Gold on every tracked ledger, still listed separately, is on <a href="/gold">/gold</a>.</p>
+<p>The list is not a claim that no other gold token exists on Stellar. A token is added when the issuer's own page or stellar.toml names that contract or classic asset and Horizon returns the same code and issuer. The same names on <a href="/ledger/all">other ledgers</a> are different rows. The Stellar index is <a href="/ledger/stellar">/ledger/stellar</a>. Gold on every tracked ledger, still listed separately, is on <a href="/gold">/gold</a>.</p>
 ${tableOr(STELLAR_GOLD_LIST_SLUG, c)}
 
 <h2>Notes on each token</h2>
@@ -331,7 +335,7 @@ ${tableOr(STELLAR_GOLD_LIST_SLUG, c)}
 <h2>How a Stellar gold token is issued</h2>
 <p>A classic asset is issued by an account. Holders keep it on trustlines. The asset code and the issuing account together identify it. A SEP-41 token is a contract. It has a contract id, not a classic issuing account. <a href="https://developers.stellar.org/docs/learn/fundamentals/stellar-data-structures/assets">Stellar's asset docs</a> describe both forms.</p>
 <p><a href="https://developers.stellar.org/docs/tokens/control-asset-access">Authorization flags</a> sit on a classic issuing account. AUTH_REQUIRED means the issuer must approve a trustline. AUTH_REVOCABLE lets the issuer revoke that approval, which freezes the balance. AUTH_CLAWBACK_ENABLED lets the issuer claw back later trustlines, and the docs say it requires AUTH_REVOCABLE. AUTH_IMMUTABLE locks those authorization flags. The flags are issuer controls. They are not an event, and they are not a vault check. The same ideas on other ledgers: <a href="/learn/clawback-freeze-trust-lines">clawback, freeze, and trust lines</a>.</p>
-<p>The supply on this page is the figure for Stellar alone. It is never summed with Solana, Ethereum, or the XRP Ledger, and two Stellar tokens are never summed with each other. VNX says its Stellar token is one gram. Matrixdock and Assetiko describe a troy ounce. ReserveWatch does not convert one unit into the other. The method, including Horizon fields and a SEP-41 <code>total_supply</code>, is on <a href="/learn/stellar-gold-supply">Stellar gold supply</a>. Open a row in <a href="https://stellar.expert">stellar.expert</a> to read the same public record.</p>
+<p>The supply on this page is the figure for Stellar alone. It is never summed with Solana, Ethereum, or the XRP Ledger, and two Stellar tokens are never summed with each other. VNX and MINTX say one gram. Matrixdock, Assetiko, WisdomTree, and Zeam describe a troy ounce. United Coin's stellar.toml sets anchor_asset to XAU/480, read here as 1/480 troy ounce. ReserveWatch does not convert one unit into another. A Horizon supply of 0 is labeled 0 issued. A cell with no reading says Not measured. That is not zero. The method, including Horizon fields and a SEP-41 <code>total_supply</code>, is on <a href="/learn/stellar-gold-supply">Stellar gold supply</a>. Open a row in <a href="https://stellar.expert">stellar.expert</a> to read the same public record.</p>
 
 <h2>What the list does not show</h2>
 <p>It does not show that gold sits with a custodian, that a report matches today's supply, or that a holder can redeem. Issuer reports on file are linked from the table and from <a href="/attestations">/attestations</a>. A report and a ledger supply are different facts. This page does not rank the tokens.</p>
@@ -340,16 +344,16 @@ ${tableOr(STELLAR_GOLD_LIST_SLUG, c)}
 <h3>Which gold tokens are on Stellar?</h3>
 <p>ReserveWatch tracks ${esc(names)}. That is the site's list, not a claim that the ledger has no others.</p>
 <h3>What is the VNXAU supply on Stellar?</h3>
-<p>It is the Stellar row in the table and on <a href="/token/stellar-vnxau">/token/stellar-vnxau</a>. If that reading is missing, the cell says Not measured. It is not the Solana VNXAU supply, and the two are not added.</p>
+<p>It is the Stellar row in the table and on <a href="/token/stellar-vnxau">/token/stellar-vnxau</a>. A Horizon reading of 0 is labeled 0 issued. If that reading is missing, the cell says Not measured. A missing figure is not zero. It is not the Solana VNXAU supply, and the two are not added.</p>
 <h3>Are Stellar XAUm and Solana XAUm one supply?</h3>
 <p>No. They are separate ledger entries. <a href="/token/solana-xaum">Solana XAUm</a> is not part of the Stellar total. ReserveWatch does not add them.</p>
 <h3>What do AUTH_REQUIRED, AUTH_REVOCABLE, and AUTH_CLAWBACK_ENABLED do?</h3>
 <p>They are flags on a classic issuing account. AUTH_REQUIRED gates who may hold the asset. AUTH_REVOCABLE lets the issuer freeze a trustline by revoking authorization. AUTH_CLAWBACK_ENABLED lets the issuer claw back later trustlines. They do not show that gold is in a vault.</p>
-<p class="muted">Related: <a href="/gold">Gold</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/ledger/all">All ledgers</a> · <a href="/token/stellar-vnxau">Stellar VNXAU</a> · <a href="/token/stellar-xaum">Stellar XAUm</a> · <a href="/token/stellar-assetiko-xaua">Stellar Assetiko XAUa</a> · <a href="/token/solana-vnxau">Solana VNXAU</a> · <a href="/token/solana-xaum">Solana XAUm</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/attestations">Attestations</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze, and trust lines</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`;
+<p class="muted">Related: <a href="/gold">Gold</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/ledger/all">All ledgers</a> · <a href="/token/stellar-vnxau">Stellar VNXAU</a> · <a href="/token/stellar-xaum">Stellar XAUm</a> · <a href="/token/stellar-assetiko-xaua">Stellar Assetiko XAUa</a> · <a href="/token/stellar-wisdomtree-gold">WisdomTree GOLD</a> · <a href="/token/stellar-zeam-xauz">Zeam XAUZ</a> · <a href="/token/solana-vnxau">Solana VNXAU</a> · <a href="/token/solana-xaum">Solana XAUm</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/attestations">Attestations</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze, and trust lines</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`;
   },
   faq: () => [
     { q: 'Which gold tokens are on Stellar?', a: `ReserveWatch tracks ${series(stellarGold().map(t => `${t.name} (${t.displayCode})`))}. Each supply is the Stellar figure only. The list is not a claim that no other gold token exists on Stellar.` },
-    { q: 'What is the VNXAU supply on Stellar?', a: 'It is the supply reading on the Stellar VNXAU row. If that reading is missing, the page says Not measured. A missing figure is not zero. The Solana VNXAU supply is a different token and is not added to the Stellar figure.' },
+    { q: 'What is the VNXAU supply on Stellar?', a: 'It is the supply reading on the Stellar VNXAU row. A Horizon reading of 0 is labeled 0 issued. If that reading is missing, the page says Not measured. A missing figure is not zero. The Solana VNXAU supply is a different token and is not added to the Stellar figure.' },
     { q: 'Do VNXAU or XAUm supplies include other ledgers?', a: 'No. Stellar VNXAU and Solana VNXAU are separate entries. Stellar XAUm and Solana XAUm are separate entries. ReserveWatch lists each ledger on its own and does not add the supplies together.' },
     { q: 'How does Stellar issuance work for these gold tokens?', a: 'A classic asset is an asset code plus an issuing account, held on trustlines. Authorization flags on that account include AUTH_REQUIRED, AUTH_REVOCABLE, and AUTH_CLAWBACK_ENABLED. A SEP-41 token is a contract id, with no classic issuing account. The supply method is on the Stellar gold supply page.' },
     { q: 'Does a Stellar gold supply show that the gold is in a vault?', a: 'No. It is a token count from the public ledger. An attestation, when one is on file, is a separate report. ReserveWatch has not checked any vault.' },
@@ -370,7 +374,7 @@ const XRPL_SILVER = {
     const names = series(xrplSilver().map(t => `${t.name} (${t.displayCode})`));
     const extras = xrplSilver().filter(t => !XRPL_SILVER_ORDER.includes(t.id)).map(t => t.name);
     const extraLine = extras.length ? ` Also on the list: ${esc(series(extras))}.` : '';
-    return `<p class="notice"><b>The tokenized silver commodity tokens ReserveWatch tracks on the XRP Ledger</b> are ${esc(names)}.${extraLine} Each row is an XRPL supply, a peg or market reading when one was taken, and the attestation status on file. No silver commodity token is tracked on Solana or Stellar. The supply is a token count. It does not show that silver is in a vault. ReserveWatch has not checked any vault.</p>
+    return `<p class="notice"><b>The tokenized silver commodity tokens ReserveWatch tracks on the XRP Ledger</b> are ${esc(names)}.${extraLine} Each row is an XRPL supply, a peg or market reading when one was taken, and the attestation status on file. No silver commodity token is tracked on Solana. Stellar silver is a separate list and is not added to these XRPL rows. The supply is a token count. It does not show that silver is in a vault. ReserveWatch has not checked any vault.</p>
 <p class="muted">Sources re-checked 16 December 2026 (2026-12-16): <a href="https://xrpl.org/docs/references/protocol/ledger-data/ledger-entry-types/ripplestate">RippleState (trust lines)</a>, <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/freezes">Freezing tokens</a>, <a href="https://xrpl.org/docs/concepts/tokens/fungible-tokens/clawing-back-tokens">Clawing back tokens</a>, <a href="https://xrpl.org/docs/concepts/tokens/decentralized-exchange/automated-market-makers">XRPL automated market makers</a>, and <a href="https://www.lbma.org.uk/prices-and-data/precious-metal-prices">LBMA precious metal prices</a>. Issuer pages already stored on the token records are linked below.</p>
 
 <h2>The list</h2>
@@ -390,7 +394,7 @@ ${tableOr(XRPL_SILVER_SLUG, c)}
 
 <h2>Questions and answers</h2>
 <h3>Which tokenized silver tokens are on XRPL?</h3>
-<p>ReserveWatch tracks ${esc(names)}. No silver commodity token is tracked on Solana or Stellar. Supplies are not added across ledgers.</p>
+<p>ReserveWatch tracks ${esc(names)}. No silver commodity token is tracked on Solana. Stellar silver is a separate list and is not added to these XRPL rows. Supplies are not added across ledgers.</p>
 <h3>How do I read the supply?</h3>
 <p>It is the sum of trust-line balances for that issuer and currency code, minus treasury wallets the issuer says it controls. If the cell says Not measured, this table has no supply reading. A missing figure is not zero.</p>
 <h3>What does the peg column mean?</h3>
@@ -400,7 +404,7 @@ ${tableOr(XRPL_SILVER_SLUG, c)}
 <p class="muted">Related: <a href="/silver">Silver</a> · <a href="/token/assetiko-xaga">Assetiko XAGa</a> · <a href="/token/meld-slv">Meld Gold SLV</a> · <a href="/learn/peg-vs-spot">Peg vs spot</a> · <a href="/learn/xrpl-amm-commodity-tokens">XRPL AMM pools</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze, and trust lines</a> · <a href="/attestations">Attestations</a> · <a href="/faq">FAQ</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`;
   },
   faq: () => [
-    { q: 'Which tokenized silver tokens are on the XRP Ledger?', a: `ReserveWatch tracks ${series(xrplSilver().map(t => `${t.name} (${t.displayCode})`))}. No silver commodity token is tracked on Solana or Stellar. Supplies are listed for the XRP Ledger only and are not added to another ledger.` },
+    { q: 'Which tokenized silver tokens are on the XRP Ledger?', a: `ReserveWatch tracks ${series(xrplSilver().map(t => `${t.name} (${t.displayCode})`))}. No silver commodity token is tracked on Solana. Stellar silver is a separate list and is not added to these XRPL rows. Supplies are listed for the XRP Ledger only and are not added to another ledger.` },
     { q: 'How do I read an XRPL silver token\'s supply?', a: 'The supply is the sum of trust-line balances for that issuer and currency code, minus treasury wallets the issuer says it controls. If the table says Not measured, there is no supply reading in that cell. A missing figure is not zero. The number is a token count, not a vault check.' },
     { q: 'How does the peg compare with the silver spot price?', a: 'When a pool is deep enough to grade, the peg column is the gap between the on-ledger trading price and the silver spot price. A thin market shows as not measurable. No price in the table shows as Not measured. LBMA publishes a silver price that many markets use as a reference. The figure on the token page is the API price ReserveWatch loaded. A gap is a trading fact, not proof that silver is missing.' },
     { q: 'What is the attestation status of an XRPL silver token?', a: 'It is the registry label for the issuer\'s latest report on file, with a link when a report page is stored. Not published / none found means no report is on file. That is not a measurement of metal. The rows are also on the attestations page.' },

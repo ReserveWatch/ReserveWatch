@@ -37,6 +37,8 @@ export interface FaceFacts {
   quoteAssets: string[];
   lowLiqUsd: number;
   pegCritPct: number;
+  /** Stellar AMM reserves and order-book depth, or Not measured. Absent on other ledgers. */
+  stellarDepthLine?: string;
 }
 
 export function faceFacts(t: TokenReport, thresholds: Thresholds = DEFAULT_THRESHOLDS): FaceFacts {
@@ -91,7 +93,7 @@ function visibleLabelLocale(item: PresentItem, facts: FaceFacts, locale: Locale)
     case 'identity-unconfirmed': return u.chipIdentityUnconfirmed;
     case 'identity-no-domain': return u.chipNoDomain;
     case 'issuer-missing': return u.chipIssuerMissing;
-    default: return u.detailGeneric;
+    default: return item.code.startsWith('chain-') ? item.label : u.detailGeneric;
   }
 }
 
@@ -131,7 +133,7 @@ function detailLocale(item: PresentItem, facts: FaceFacts, locale: Locale): stri
     case 'identity-no-domain':
     case 'identity-domain-gap': return u.detailNoDomain;
     case 'issuer-missing': return u.detailIssuerMissing;
-    default: return u.detailGeneric;
+    default: return item.code.startsWith('chain-') ? item.detail : u.detailGeneric;
   }
 }
 
@@ -239,7 +241,9 @@ function marketFiguresLocale(items: PresentItem[], facts: FaceFacts, locale: Loc
   const u = ui(locale);
   if (items.some(i => i.code === 'not-read')) return u.figNotRead;
   const via = facts.quoteAssets.length ? fill(u.figVia, { quotes: facts.quoteAssets.join(' + ') }) : '';
-  const liq = facts.hasPool ? fill(u.figTvl, { amount: formatUsd(facts.liquidityUsd, locale, 0), via }) : u.figNoPool;
+  const liq = facts.stellarDepthLine
+    ? facts.stellarDepthLine
+    : facts.hasPool ? fill(u.figTvl, { amount: formatUsd(facts.liquidityUsd, locale, 0), via }) : u.figNoPool;
   const stables = facts.quoteAssets.filter(q => q === 'RLUSD' || q === 'USDV');
   const join = locale === 'ja' ? 'と' : locale === 'ko' ? ', ' : ' y ';
   const caveat = stables.length ? ' ' + fill(u.figNominal, { names: stables.join(join) }) : '';

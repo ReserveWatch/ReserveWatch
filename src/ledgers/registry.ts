@@ -1,13 +1,17 @@
 // Commodity tokens on Solana and Stellar. Addresses come from the issuer or a public token list.
 // Listed here only. XRPL tokens stay in src/config/tokens.ts. This file does not read the network.
 
+import { GRAMS_PER_TROY_OZ, commodityMeta, type Commodity } from '../config/tokens.js';
+
 export type ChainLedger = 'solana' | 'stellar';
 
 export interface ChainToken {
   id: string;
   ledger: ChainLedger;
-  /** Commodity hub slug. Every token in this file is gold. */
-  classSlug: 'gold';
+  /** Commodity hub slug. */
+  classSlug: 'gold' | 'silver' | 'platinum' | 'palladium' | 'other';
+  /** Commodity class code. Spot and the ounce line use this. */
+  metal: Commodity;
   name: string;
   project: string;
   displayCode: string;
@@ -23,6 +27,15 @@ export interface ChainToken {
   sourceUrl: string;
   explorerUrl: string;
   notes: string[];
+  /**
+   * The issuer says the Horizon total includes pregenerated balances this reading does not split.
+   * The token stays listed. It is left out of the ounce total.
+   */
+  pregenerated?: boolean;
+  /** Shown when the issuer does not state a weight in grams or troy ounces. */
+  unitText?: string;
+  /** Title noun when the class name is too broad for a 60-character title, such as zinc. */
+  titleMetal?: string;
 }
 
 export const CHAIN_TOKENS: ChainToken[] = [
@@ -30,6 +43,7 @@ export const CHAIN_TOKENS: ChainToken[] = [
     id: 'solana-paxg',
     ledger: 'solana',
     classSlug: 'gold',
+    metal: 'XAU',
     name: 'PAX Gold (PAXG)',
     project: 'Paxos',
     displayCode: 'PAXG',
@@ -49,6 +63,7 @@ export const CHAIN_TOKENS: ChainToken[] = [
     id: 'solana-xaut0',
     ledger: 'solana',
     classSlug: 'gold',
+    metal: 'XAU',
     name: 'Tether Gold (XAUT0)',
     project: 'Tether',
     displayCode: 'XAUT0',
@@ -68,6 +83,7 @@ export const CHAIN_TOKENS: ChainToken[] = [
     id: 'solana-xaum',
     ledger: 'solana',
     classSlug: 'gold',
+    metal: 'XAU',
     name: 'Matrixdock Gold (XAUm)',
     project: 'Matrixdock',
     displayCode: 'XAUm',
@@ -87,6 +103,7 @@ export const CHAIN_TOKENS: ChainToken[] = [
     id: 'solana-dgld',
     ledger: 'solana',
     classSlug: 'gold',
+    metal: 'XAU',
     name: 'DGLD',
     project: 'Gold Token SA',
     displayCode: 'DGLD',
@@ -106,6 +123,7 @@ export const CHAIN_TOKENS: ChainToken[] = [
     id: 'solana-vnxau',
     ledger: 'solana',
     classSlug: 'gold',
+    metal: 'XAU',
     name: 'VNX Gold (VNXAU)',
     project: 'VNX',
     displayCode: 'VNXAU',
@@ -125,6 +143,7 @@ export const CHAIN_TOKENS: ChainToken[] = [
     id: 'stellar-xaum',
     ledger: 'stellar',
     classSlug: 'gold',
+    metal: 'XAU',
     name: 'Matrixdock Gold (XAUm)',
     project: 'Matrixdock',
     displayCode: 'XAUm',
@@ -145,6 +164,7 @@ export const CHAIN_TOKENS: ChainToken[] = [
     id: 'stellar-vnxau',
     ledger: 'stellar',
     classSlug: 'gold',
+    metal: 'XAU',
     name: 'VNX Gold (VNXAU)',
     project: 'VNX',
     displayCode: 'VNXAU',
@@ -157,7 +177,8 @@ export const CHAIN_TOKENS: ChainToken[] = [
     sourceUrl: 'https://vnx.gitbook.io/vnx-platform/vnx-gold/token-details',
     explorerUrl: 'https://stellar.expert/explorer/public/asset/VNXAU-GCKIYYQVIFBIFDRN7BNDNHL3UZSFHT5NHDAISG2N3MWCZY3WNXL3LXN3',
     notes: [
-      'VNX lists this classic Stellar asset as VNX Gold. VNX says one token is one gram of gold.',
+      'VNX lists this classic Stellar asset as VNX Gold. VNX says one token is one gram of gold. The token-details page names Stellar as VNXAU issued by GCKIYYQVIFBIFDRN7BNDNHL3UZSFHT5NHDAISG2N3MWCZY3WNXL3LXN3.',
+      'The issuer account\'s home domain on Horizon is vnx.li. vnx.li does not publish a stellar.toml. Horizon returns 0 for authorized balances, liquidity-pool balances, claimable balances, and contract balances, and num_contracts is 0. That is 0 issued on this classic asset. It is not a balance hiding on a Stellar Asset Contract under another code.',
       'ReserveWatch has not checked the gold.',
     ],
   },
@@ -165,6 +186,7 @@ export const CHAIN_TOKENS: ChainToken[] = [
     id: 'stellar-assetiko-xaua',
     ledger: 'stellar',
     classSlug: 'gold',
+    metal: 'XAU',
     name: 'Assetiko Gold',
     project: 'Assetiko',
     displayCode: 'XAUa',
@@ -181,6 +203,202 @@ export const CHAIN_TOKENS: ChainToken[] = [
       'Assetiko says native Stellar XAUa and native XRPL XAUa are separate network assets under the same product framework and are not automatically interchangeable on-chain. The XRPL XAUa is tracked separately as Assetiko XAUa on the XRP Ledger.',
       'Assetiko describes its reserve as a diversified reserve portfolio that may include allocated physical gold, gold ETFs, gold certificates, cash and cash-equivalent assets, not only physical gold. That is the issuer\'s own statement.',
       'Assetiko says each XAUa is intended to represent one fine troy ounce of gold exposure. ReserveWatch has not checked the gold.',
+    ],
+  },
+  {
+    id: 'stellar-wisdomtree-gold',
+    ledger: 'stellar',
+    classSlug: 'gold',
+    metal: 'XAU',
+    name: 'WisdomTree Gold Token',
+    project: 'WisdomTree',
+    displayCode: 'GOLD',
+    gramsPerToken: GRAMS_PER_TROY_OZ,
+    address: 'GOLD',
+    issuer: 'GCK75CK3VX5L4ZLSD7HHNVA4L3LKGIAYWLCZO2IBNGOFTBV3HJBE2MPJ',
+    kind: 'classic',
+    bridged: false,
+    website: 'https://www.wisdomtreeprime.com/',
+    sourceUrl: 'https://stellar.wisdomtree.com/.well-known/stellar.toml',
+    explorerUrl: 'https://stellar.expert/explorer/public/asset/GOLD-GCK75CK3VX5L4ZLSD7HHNVA4L3LKGIAYWLCZO2IBNGOFTBV3HJBE2MPJ',
+    notes: [
+      'WisdomTree lists GOLD, issuer GCK75CK3VX5L4ZLSD7HHNVA4L3LKGIAYWLCZO2IBNGOFTBV3HJBE2MPJ, in stellar.wisdomtree.com/.well-known/stellar.toml. The issuer account\'s home domain is stellar.wisdomtree.com. The file sets anchor_asset_type to commodity.',
+      'WisdomTree\'s Gold Token document says each Gold Token represents ownership of a one-troy ounce portion of an LBMA gold bar. That is the issuer\'s statement. ReserveWatch has not checked the gold.',
+    ],
+  },
+  {
+    id: 'stellar-zeam-xauz',
+    ledger: 'stellar',
+    classSlug: 'gold',
+    metal: 'XAU',
+    name: 'Zeam Gold',
+    project: 'Zeam',
+    displayCode: 'XAUZ',
+    gramsPerToken: GRAMS_PER_TROY_OZ,
+    address: 'XAUZ',
+    issuer: 'GD3MMNHD5U5H732GTLYO7DZVUNGPVP462KVNFO4HALNPP6C7ESQAGOLD',
+    kind: 'classic',
+    bridged: false,
+    website: 'https://zeam.money/',
+    sourceUrl: 'https://zeam.money/.well-known/stellar.toml',
+    explorerUrl: 'https://stellar.expert/explorer/public/asset/XAUZ-GD3MMNHD5U5H732GTLYO7DZVUNGPVP462KVNFO4HALNPP6C7ESQAGOLD',
+    notes: [
+      'Zeam lists XAUZ, issuer GD3MMNHD5U5H732GTLYO7DZVUNGPVP462KVNFO4HALNPP6C7ESQAGOLD, in zeam.money/.well-known/stellar.toml. The issuer account\'s home domain is zeam.money.',
+      'Zeam says Zeam Gold is backed by Pax Gold (PAXG) and Tether Gold (XAUT), and that it is expressed in troy ounces. The same stellar.toml sets anchor_asset_type to crypto. That is the issuer\'s statement. ReserveWatch has not checked that backing.',
+    ],
+  },
+  {
+    id: 'stellar-unitedcoin-ucc',
+    ledger: 'stellar',
+    classSlug: 'gold',
+    metal: 'XAU',
+    name: 'United Coin Gold',
+    project: 'United Coin',
+    displayCode: 'UCC',
+    gramsPerToken: GRAMS_PER_TROY_OZ / 480,
+    address: 'UCC',
+    issuer: 'GBA7CPVFM2CCRMY2SZGB46AECMVXAHHBFVZVVUXE6EYRSKJ3BMBJYVC2',
+    kind: 'classic',
+    bridged: false,
+    website: 'https://unitedcoin.cc/',
+    sourceUrl: 'https://unitedcoin.cc/.well-known/stellar.toml',
+    explorerUrl: 'https://stellar.expert/explorer/public/asset/UCC-GBA7CPVFM2CCRMY2SZGB46AECMVXAHHBFVZVVUXE6EYRSKJ3BMBJYVC2',
+    notes: [
+      'United Coin lists UCC, issuer GBA7CPVFM2CCRMY2SZGB46AECMVXAHHBFVZVVUXE6EYRSKJ3BMBJYVC2, in unitedcoin.cc/.well-known/stellar.toml. The issuer account\'s home domain is unitedcoin.cc. The file sets anchor_asset_type to commodity and anchor_asset to XAU/480.',
+      'ReserveWatch reads XAU/480 as one token per 1/480 troy ounce, which is one grain. That reading comes from the issuer\'s anchor_asset field. The issuer says physical gold redemption starts at a 400 troy ounce bar. ReserveWatch has not checked the gold.',
+    ],
+  },
+  {
+    id: 'stellar-unitedcoin-ucs',
+    ledger: 'stellar',
+    classSlug: 'silver',
+    metal: 'XAG',
+    name: 'United Coin Sterling',
+    project: 'United Coin',
+    displayCode: 'UCS',
+    gramsPerToken: GRAMS_PER_TROY_OZ / 480,
+    address: 'UCS',
+    issuer: 'GBA7CPVFM2CCRMY2SZGB46AECMVXAHHBFVZVVUXE6EYRSKJ3BMBJYVC2',
+    kind: 'classic',
+    bridged: false,
+    website: 'https://unitedcoin.cc/',
+    sourceUrl: 'https://unitedcoin.cc/.well-known/stellar.toml',
+    explorerUrl: 'https://stellar.expert/explorer/public/asset/UCS-GBA7CPVFM2CCRMY2SZGB46AECMVXAHHBFVZVVUXE6EYRSKJ3BMBJYVC2',
+    notes: [
+      'United Coin lists UCS as United Coin Sterling, issuer GBA7CPVFM2CCRMY2SZGB46AECMVXAHHBFVZVVUXE6EYRSKJ3BMBJYVC2, in unitedcoin.cc/.well-known/stellar.toml. The issuer account\'s home domain is unitedcoin.cc. The file sets anchor_asset_type to commodity and anchor_asset to XAG/480.',
+      'ReserveWatch reads XAG/480 as one token per 1/480 troy ounce of silver. That reading comes from the issuer\'s anchor_asset field. The issuer says physical silver redemption starts at a 400 troy ounce bar. ReserveWatch has not checked the silver.',
+    ],
+  },
+  {
+    id: 'stellar-mintx-gold',
+    ledger: 'stellar',
+    classSlug: 'gold',
+    metal: 'XAU',
+    name: 'MINTX Gold',
+    project: 'MINTX',
+    displayCode: 'GOLD',
+    gramsPerToken: 1,
+    address: 'GOLD',
+    issuer: 'GBC5ZGK6MQU3XG5Y72SXPA7P5R5NHYT2475SNEJB2U3EQ6J56QLVGOLD',
+    kind: 'classic',
+    bridged: false,
+    website: 'https://mintx.co/',
+    sourceUrl: 'https://mintx.co/.well-known/stellar.toml',
+    explorerUrl: 'https://stellar.expert/explorer/public/asset/GOLD-GBC5ZGK6MQU3XG5Y72SXPA7P5R5NHYT2475SNEJB2U3EQ6J56QLVGOLD',
+    pregenerated: true,
+    notes: [
+      'MINTX lists GOLD, issuer GBC5ZGK6MQU3XG5Y72SXPA7P5R5NHYT2475SNEJB2U3EQ6J56QLVGOLD, in mintx.co/.well-known/stellar.toml. The issuer account\'s home domain is mintx.co. MINTX says 1 GOLD equals 1 gram of gold.',
+      'MINTX says on its audit page that pregenerated tokens in distribution accounts are not client circulation. This page shows the Horizon total, which includes those balances. ReserveWatch does not split them, so the token stays out of the ounce total. ReserveWatch has not checked the gold.',
+    ],
+  },
+  {
+    id: 'stellar-mintx-slvr',
+    ledger: 'stellar',
+    classSlug: 'silver',
+    metal: 'XAG',
+    name: 'MINTX Silver',
+    project: 'MINTX',
+    displayCode: 'SLVR',
+    gramsPerToken: 1,
+    address: 'SLVR',
+    issuer: 'GBZVELEQD3WBN3R3VAG64HVBDOZ76ZL6QPLSFGKWPFED33Q3234NSLVR',
+    kind: 'classic',
+    bridged: false,
+    website: 'https://mintx.co/',
+    sourceUrl: 'https://mintx.co/.well-known/stellar.toml',
+    explorerUrl: 'https://stellar.expert/explorer/public/asset/SLVR-GBZVELEQD3WBN3R3VAG64HVBDOZ76ZL6QPLSFGKWPFED33Q3234NSLVR',
+    pregenerated: true,
+    notes: [
+      'MINTX lists SLVR, issuer GBZVELEQD3WBN3R3VAG64HVBDOZ76ZL6QPLSFGKWPFED33Q3234NSLVR, in mintx.co/.well-known/stellar.toml. The issuer account\'s home domain is mintx.co. MINTX says 1 SLVR equals 1 gram of silver.',
+      'MINTX says on its audit page that pregenerated tokens in distribution accounts are not client circulation. This page shows the Horizon total, which includes those balances. ReserveWatch does not split them, so the token stays out of the ounce total. ReserveWatch has not checked the silver.',
+    ],
+  },
+  {
+    id: 'stellar-mintx-plat',
+    ledger: 'stellar',
+    classSlug: 'platinum',
+    metal: 'XPT',
+    name: 'MINTX Platinum',
+    project: 'MINTX',
+    displayCode: 'PLAT',
+    gramsPerToken: 1,
+    address: 'PLAT',
+    issuer: 'GBIMVJJJOTAKJYWJIY5YEXDZ4QIWQZLRJ4BXVHKH6EXWQ3WAEYBTPLAT',
+    kind: 'classic',
+    bridged: false,
+    website: 'https://mintx.co/',
+    sourceUrl: 'https://mintx.co/.well-known/stellar.toml',
+    explorerUrl: 'https://stellar.expert/explorer/public/asset/PLAT-GBIMVJJJOTAKJYWJIY5YEXDZ4QIWQZLRJ4BXVHKH6EXWQ3WAEYBTPLAT',
+    pregenerated: true,
+    notes: [
+      'MINTX lists PLAT, issuer GBIMVJJJOTAKJYWJIY5YEXDZ4QIWQZLRJ4BXVHKH6EXWQ3WAEYBTPLAT, in mintx.co/.well-known/stellar.toml. The issuer account\'s home domain is mintx.co. MINTX says 1 PLAT equals 1 gram of platinum.',
+      'MINTX says on its audit page that pregenerated tokens in distribution accounts are not client circulation. This page shows the Horizon total, which includes those balances. ReserveWatch does not split them, so the token stays out of the ounce total. ReserveWatch has not checked the platinum.',
+    ],
+  },
+  {
+    id: 'stellar-mintx-pall',
+    ledger: 'stellar',
+    classSlug: 'palladium',
+    metal: 'XPD',
+    name: 'MINTX Palladium',
+    project: 'MINTX',
+    displayCode: 'PALL',
+    gramsPerToken: 1,
+    address: 'PALL',
+    issuer: 'GCQ5ZYECTNYW6BZ47AZN6M5BXKV7ZZ24XPNHPSYZVUDVK7CIITOMPALL',
+    kind: 'classic',
+    bridged: false,
+    website: 'https://mintx.co/',
+    sourceUrl: 'https://mintx.co/.well-known/stellar.toml',
+    explorerUrl: 'https://stellar.expert/explorer/public/asset/PALL-GCQ5ZYECTNYW6BZ47AZN6M5BXKV7ZZ24XPNHPSYZVUDVK7CIITOMPALL',
+    pregenerated: true,
+    notes: [
+      'MINTX lists PALL, issuer GCQ5ZYECTNYW6BZ47AZN6M5BXKV7ZZ24XPNHPSYZVUDVK7CIITOMPALL, in mintx.co/.well-known/stellar.toml. The issuer account\'s home domain is mintx.co. MINTX says 1 PALL equals 1 gram of palladium.',
+      'MINTX says on its audit page that pregenerated tokens in distribution accounts are not client circulation. This page shows the Horizon total, which includes those balances. ReserveWatch does not split them, so the token stays out of the ounce total. ReserveWatch has not checked the palladium.',
+    ],
+  },
+  {
+    id: 'stellar-mintx-zinc',
+    ledger: 'stellar',
+    classSlug: 'other',
+    metal: 'OTHER',
+    name: 'MINTX Zinc',
+    project: 'MINTX',
+    displayCode: 'ZINC',
+    gramsPerToken: 0,
+    address: 'ZINC',
+    issuer: 'GBUFGJH3XHG25FM3BZVFWKUAYTNF4MP7XVMQ7VL6EWWM2ZSHYW44ZINC',
+    kind: 'classic',
+    bridged: false,
+    website: 'https://mintx.co/',
+    sourceUrl: 'https://mintx.co/.well-known/stellar.toml',
+    explorerUrl: 'https://stellar.expert/explorer/public/asset/ZINC-GBUFGJH3XHG25FM3BZVFWKUAYTNF4MP7XVMQ7VL6EWWM2ZSHYW44ZINC',
+    pregenerated: true,
+    titleMetal: 'zinc',
+    unitText: '1 token = 1 kilogram of zinc, as MINTX states. ReserveWatch does not convert that into troy ounces.',
+    notes: [
+      'MINTX lists ZINC, issuer GBUFGJH3XHG25FM3BZVFWKUAYTNF4MP7XVMQ7VL6EWWM2ZSHYW44ZINC, in mintx.co/.well-known/stellar.toml. The issuer account\'s home domain is mintx.co. MINTX says 1 ZINC equals 1 kilogram of zinc.',
+      'MINTX says on its audit page that pregenerated tokens in distribution accounts are not client circulation. This page shows the Horizon total, which includes those balances. ReserveWatch does not split them. There is no public zinc spot feed on this page, so price versus spot is not measured. ReserveWatch has not checked the zinc.',
     ],
   },
 ];
@@ -201,5 +419,14 @@ export function nameWithCode(name: string, code: string): string {
   return `${name} (${code})`;
 }
 
-/** Tokens whose commodity hub is `slug`. Silver and the other classes are empty until one is listed. */
+/** Tokens whose commodity hub is `slug`. */
 export const chainTokensByClass = (slug: string) => CHAIN_TOKENS.filter(token => token.classSlug === slug);
+
+/** English token-page title. Includes "commodity" and stays within 60 characters. */
+export function chainTokenTitle(token: ChainToken): string {
+  const ledger = token.ledger === 'solana' ? 'Solana' : 'Stellar';
+  const shared = CHAIN_TOKENS.some(item => item.id !== token.id && item.ledger === token.ledger && item.displayCode === token.displayCode);
+  if (shared) return `${token.project} ${token.displayCode} commodity token on ${ledger} · ReserveWatch`;
+  const metal = token.titleMetal ?? commodityMeta(token.metal).name;
+  return `${token.displayCode} ${metal} commodity token on ${ledger} · ReserveWatch`;
+}

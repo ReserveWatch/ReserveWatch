@@ -7,14 +7,14 @@ import { CLASS_PAGES } from '../src/content/commodities.ts';
 import { LEARN_GUIDES } from '../src/content/learn.ts';
 import { NEWS_LEDGERS, NEWS_TAGS, loadNews } from '../src/content/news.ts';
 import { SNAPSHOTS } from '../src/content/snapshots.ts';
-import { TOKENS } from '../src/config/tokens.ts';
+import { TOKENS, commodityMeta } from '../src/config/tokens.ts';
 import { ETH_TOKENS } from '../src/ledgers/ethereum.ts';
-import { CHAIN_TOKENS } from '../src/ledgers/registry.ts';
+import { CHAIN_TOKENS, chainTokenTitle } from '../src/ledgers/registry.ts';
 import { localizedHref } from '../src/i18n/locales.ts';
 import { localeBriefCopy, localeCommodityCopy, localeLearnCopy, localeLedgerCopy, localeNewsLedgerCopy, localeNewsTagCopy, localeNewsWeekCopy, localeSnapshotCopy } from '../src/i18n/page-titles.ts';
 import { fill, ui } from '../src/i18n/ui.ts';
 import { classPublicPath } from '../src/seo.ts';
-import { app } from '../src/server.ts';
+import { app, localeChainTitle } from '../src/server.ts';
 
 const LOCALES = ['es', 'ja', 'ko'] as const;
 const LEARN = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption', 'what-are-commodity-tokens', 'xrpl-amm-commodity-tokens', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply', 'check-xrpl-gold-token-backing', 'stellar-gold-commodity-tokens', 'xrpl-silver-commodity-tokens'];
@@ -151,9 +151,9 @@ const PHRASE = {
 } as const;
 
 /** English token pages keep these titles. Locale pages must not copy them. */
-function englishTokenTitle(code: string, ledger: string): string {
+function englishTokenTitle(code: string, ledger: string, metal = 'gold'): string {
   if (ledger === 'XRPL') return `${code} on XRPL · ReserveWatch`;
-  return `${code} gold commodity token on ${ledger} · ReserveWatch`;
+  return `${code} ${metal} commodity token on ${ledger} · ReserveWatch`;
 }
 
 function headTitles(html: string) {
@@ -165,9 +165,9 @@ function headTitles(html: string) {
 
 test('es, ja, and ko token titles differ from each other and from English', async () => {
   const rows = [
-    ...TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: 'XRPL' as const })),
-    ...CHAIN_TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: t.ledger === 'solana' ? 'Solana' as const : 'Stellar' as const })),
-    ...ETH_TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: 'Ethereum' as const })),
+    ...TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: 'XRPL' as const, metal: 'gold' })),
+    ...CHAIN_TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: t.ledger === 'solana' ? 'Solana' as const : 'Stellar' as const, metal: t.titleMetal ?? commodityMeta(t.metal).name })),
+    ...ETH_TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: 'Ethereum' as const, metal: 'gold' })),
   ];
   assert.ok(rows.length >= 26);
   assert.deepEqual([...new Set(rows.map(r => r.ledger))].sort(), ['Ethereum', 'Solana', 'Stellar', 'XRPL']);
@@ -177,7 +177,8 @@ test('es, ja, and ko token titles differ from each other and from English', asyn
   assert.equal(fill(ui('ko').tokenTitle, { code: 'PAXG', ledger: 'Solana' }), 'PAXG · Solana 원자재 준비금 · ReserveWatch');
 
   for (const row of rows) {
-    const en = englishTokenTitle(row.code, row.ledger);
+    const chain = CHAIN_TOKENS.find(token => token.id === row.id);
+    const en = chain ? chainTokenTitle(chain) : englishTokenTitle(row.code, row.ledger, row.metal);
     const titles = {
       es: fill(ui('es').tokenTitle, row),
       ja: fill(ui('ja').tokenTitle, row),
@@ -206,7 +207,8 @@ test('es, ja, and ko token titles differ from each other and from English', asyn
   };
   try {
     for (const row of rows) {
-      const en = englishTokenTitle(row.code, row.ledger);
+      const chain = CHAIN_TOKENS.find(token => token.id === row.id);
+    const en = chain ? chainTokenTitle(chain) : englishTokenTitle(row.code, row.ledger, row.metal);
       const english = await get(`/token/${row.id}`);
       assert.ok(english.status === 200 || english.status === 503, `/token/${row.id} ${english.status}`);
       const enHead = headTitles(english.text);
@@ -214,7 +216,8 @@ test('es, ja, and ko token titles differ from each other and from English', asyn
       assert.equal(enHead.og, en, row.id);
       assert.equal(enHead.twitter, en, row.id);
       for (const locale of LOCALES) {
-        const expected = fill(ui(locale).tokenTitle, row);
+        const chain = CHAIN_TOKENS.find(token => token.id === row.id);
+        const expected = chain ? localeChainTitle(locale, chain) : fill(ui(locale).tokenTitle, row);
         const page = await get(localizedHref(locale, `/token/${row.id}`));
         assert.ok(page.status === 200 || page.status === 503, `/${locale}/token/${row.id} ${page.status}`);
         const head = headTitles(page.text);

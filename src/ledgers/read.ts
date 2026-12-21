@@ -1,8 +1,10 @@
 // Reads Solana and Stellar commodity tokens. One token's failure does not throw.
 import { rpc as SRpc, Contract, TransactionBuilder, Networks, Account, Keypair, BASE_FEE, scValToNative } from '@stellar/stellar-sdk';
+import type { Commodity } from '../config/tokens.js';
+import { commodityMeta } from '../config/tokens.js';
 import { getSpot } from '../spot.js';
 import { CHAIN_TOKENS, type ChainToken } from './registry.js';
-import { fmtNum, parseAquaUsdc, parseHorizonAsset, parseJupiterPrices, parseSolanaHolders, parseSolanaMintAccount, parseSolanaSupply, sorobanSupply, troyOz, type SolanaControls, GRAMS_PER_TROY_OZ } from './parse.js';
+import { fmtNum, parseAquaUsdc, parseHorizonAsset, parseJupiterPrices, parseLiquidityPools, parseOrderBook, parseSolanaHolders, parseSolanaMintAccount, parseSolanaSupply, sorobanSupply, troyOz, type SolanaControls, type StellarDepth, GRAMS_PER_TROY_OZ, STELLAR_DEPTH_PAGE } from './parse.js';
 
 export interface ChainCheck { key: string; result: 'ok' | 'feature' | 'na' | 'warn' | 'critical'; message: string }
 
@@ -12,7 +14,9 @@ export interface ChainReading {
   name: string;
   project: string;
   displayCode: string;
-  metal: 'gold';
+  /** Lower-case commodity name, such as "gold" or "silver". */
+  metal: string;
+  commodity: Commodity;
   gramsPerToken: number;
   bridged: boolean;
   address: string;
@@ -40,8 +44,12 @@ export interface ChainReading {
   error?: string;
   updatedAt: string;
   notes: string[];
-  /** False when supply is a known zero. Those rows stay listed and stay out of totals. */
+  /** False when supply is a known zero, or the issuer says the Horizon total includes pregenerated balances. Those rows stay listed and stay out of totals. */
   countInTotal: boolean;
+  /** Issuer says the Horizon total includes pregenerated balances this reading does not split. */
+  pregenerated?: boolean;
+  /** Classic Horizon AMM pools and order books. Absent on Solana. */
+  depth?: StellarDepth;
 }
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
@@ -52,6 +60,16 @@ const HORIZON = () => process.env.STELLAR_HORIZON_URL || 'https://horizon.stella
 const SOROBAN = () => process.env.STELLAR_SOROBAN_RPC_URL || 'https://mainnet.sorobanrpc.com';
 const USDC_STELLAR = 'CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75';
 const USDC_CLASSIC = 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN';
+/** USDV on Stellar, the counter asset in the XAUa classic AMM pool. */
+const USDV_STELLAR = 'GBLAJOKBIIT7P32BJQFCSRJVOE2SXHI4D5ZGLFJ4DLMFJXI2NN6R37G5';
+const SEP41_DEPTH: StellarDepth = {
+  poolsMeasured: false,
+  pools: [],
+  poolsCapped: false,
+  booksMeasured: false,
+  books: [],
+  note: 'Not measured. Horizon AMM pools and order books are classic-asset reads. This token is a SEP-41 contract.',
+};
 /** Quote liquidity, in USD, required before a Solana or Stellar price is graded. */
 export const CHAIN_PEG_LIQ_USD = 25_000;
 const PRICE_TTL = 5 * 60 * 1000;
@@ -116,13 +134,14 @@ function emptyControls(): SolanaControls {
 function base(token: ChainToken, spotUsd: number | null, now: string): ChainReading {
   return {
     id: token.id, ledger: token.ledger, name: token.name, project: token.project, displayCode: token.displayCode,
-    metal: 'gold', gramsPerToken: token.gramsPerToken, bridged: token.bridged, address: token.address, issuer: token.issuer,
+    metal: commodityMeta(token.metal).name, commodity: token.metal, gramsPerToken: token.gramsPerToken, bridged: token.bridged, address: token.address, issuer: token.issuer,
     kind: token.kind, explorerUrl: token.explorerUrl, website: token.website,
     supply: null, holders: null, holdersNote: '', mintAuthority: null, freezeAuthority: null,
     authRequired: null, revocable: null, clawback: null, controls: null, spotUsd, spotSource: '',
     priceUsd: null, pricePerOz: null, liquidityUsd: null,
     pegNote: 'Price vs spot is not available.',
-    checks: [], error: undefined, updatedAt: now, notes: token.notes, countInTotal: true,
+    checks: [], error: undefined, updatedAt: now, notes: token.notes, countInTotal: !token.pregenerated,
+    pregenerated: token.pregenerated, depth: undefined,
   };
 }
 
@@ -163,12 +182,15 @@ function pegGrade(row: ChainReading): ChainCheck['result'] {
 
 function finish(row: ChainReading): ChainReading {
   const checks: ChainCheck[] = [];
+  if (row.pregenerated) row.countInTotal = false;
   if (row.supply === 0 && row.ledger === 'stellar') {
     row.countInTotal = false;
     checks.push({ key: 'supply', result: 'ok', message: '0 issued on Stellar. The token stays listed. It is left out of totals.' });
-  } else if (row.supply != null) {
+  } else if (row.supply != null && row.gramsPerToken > 0) {
     const oz = troyOz(row.supply, row.gramsPerToken);
     checks.push({ key: 'supply', result: 'ok', message: `${fmtNum(row.supply)} ${row.displayCode} = ${fmtNum(row.supply * row.gramsPerToken)} g ≈ ${fmtNum(oz)} troy oz. This count is tokens, not a vault check.` });
+  } else if (row.supply != null) {
+    checks.push({ key: 'supply', result: 'ok', message: `${fmtNum(row.supply)} ${row.displayCode}. This count is tokens, not a vault check.` });
   } else checks.push({ key: 'supply', result: 'na', message: row.error ? `Supply not available (${row.error}).` : 'Supply not available from the public endpoint.' });
   if (row.holders != null) checks.push({ key: 'holders', result: 'ok', message: `${row.holders} holder accounts reported. Not a safety rating.` });
   else checks.push({ key: 'holders', result: 'na', message: row.holdersNote || 'Holder count is not available.' });
@@ -241,6 +263,46 @@ async function readSolana(token: ChainToken, fetchImpl: FetchLike, env: NodeJS.P
   return keep(row);
 }
 
+function unmeasuredDepth(note: string): StellarDepth {
+  return { poolsMeasured: false, pools: [], poolsCapped: false, booksMeasured: false, books: [], note };
+}
+
+async function horizonJson(fetchImpl: FetchLike, url: string): Promise<unknown | null> {
+  const res = await fetchImpl(url, { signal: AbortSignal.timeout(8000), headers: { accept: 'application/json' } });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+/** Classic AMM pools and order books. A failed call is not measured, not zero. */
+async function readClassicDepth(fetchImpl: FetchLike, horizon: string, code: string, issuer: string): Promise<StellarDepth> {
+  const assetType = code.length <= 4 ? 'credit_alphanum4' : 'credit_alphanum12';
+  const reserve = `${code}:${issuer}`;
+  const poolUrl = `${horizon}/liquidity_pools?reserves=${encodeURIComponent(reserve)}&limit=${STELLAR_DEPTH_PAGE}`;
+  const books: { counter: string; url: string }[] = [
+    { counter: 'XLM', url: `${horizon}/order_book?selling_asset_type=${assetType}&selling_asset_code=${encodeURIComponent(code)}&selling_asset_issuer=${encodeURIComponent(issuer)}&buying_asset_type=native&limit=${STELLAR_DEPTH_PAGE}` },
+    { counter: 'USDC', url: `${horizon}/order_book?selling_asset_type=${assetType}&selling_asset_code=${encodeURIComponent(code)}&selling_asset_issuer=${encodeURIComponent(issuer)}&buying_asset_type=credit_alphanum4&buying_asset_code=USDC&buying_asset_issuer=${USDC_CLASSIC}&limit=${STELLAR_DEPTH_PAGE}` },
+    { counter: 'USDV', url: `${horizon}/order_book?selling_asset_type=${assetType}&selling_asset_code=${encodeURIComponent(code)}&selling_asset_issuer=${encodeURIComponent(issuer)}&buying_asset_type=credit_alphanum4&buying_asset_code=USDV&buying_asset_issuer=${USDV_STELLAR}&limit=${STELLAR_DEPTH_PAGE}` },
+  ];
+  const [poolBody, ...bookBodies] = await Promise.all([
+    horizonJson(fetchImpl, poolUrl).catch(() => null),
+    ...books.map(book => horizonJson(fetchImpl, book.url).catch(() => null)),
+  ]);
+  const parsedPools = poolBody == null ? null : parseLiquidityPools(poolBody, STELLAR_DEPTH_PAGE);
+  const parsedBooks = books.map((book, i) => bookBodies[i] == null ? null : parseOrderBook(bookBodies[i], book.counter, STELLAR_DEPTH_PAGE));
+  const booksOk = parsedBooks.every((book): book is NonNullable<typeof book> => book != null);
+  const noteParts: string[] = [];
+  if (!parsedPools) noteParts.push('Horizon did not return a liquidity pool list.');
+  if (!booksOk) noteParts.push('Horizon did not return every order book.');
+  return {
+    poolsMeasured: parsedPools != null,
+    pools: parsedPools?.pools ?? [],
+    poolsCapped: parsedPools?.capped ?? false,
+    booksMeasured: booksOk,
+    books: booksOk ? parsedBooks : [],
+    note: noteParts.length ? `${noteParts.join(' ')} Not measured.` : '',
+  };
+}
+
 async function readStellar(token: ChainToken, fetchImpl: FetchLike, env: NodeJS.ProcessEnv, spotUsd: number | null, now: string, call: SorobanCall): Promise<ChainReading> {
   const row = base(token, spotUsd, now);
   const horizon = (env.STELLAR_HORIZON_URL || HORIZON()).replace(/\/$/, '');
@@ -264,6 +326,7 @@ async function readStellar(token: ChainToken, fetchImpl: FetchLike, env: NodeJS.
       });
       const dest = Number((path as { _embedded?: { records?: { destination_amount?: unknown }[] } })?._embedded?.records?.[0]?.destination_amount);
       applyPrice(row, Number.isFinite(dest) ? dest : null, null);
+      row.depth = await readClassicDepth(fetchImpl, horizon, token.address, token.issuer);
     } else {
       const [raw, dec] = await Promise.all([call(soroban, token.address, 'total_supply'), call(soroban, token.address, 'decimals')]);
       row.supply = sorobanSupply(raw as bigint, Number(dec));
@@ -280,8 +343,12 @@ async function readStellar(token: ChainToken, fetchImpl: FetchLike, env: NodeJS.
       });
       const parsed = aqua ? parseAquaUsdc(aqua, 1000000000n, Number(dec)) : { usd: null, liquidity: null };
       applyPrice(row, parsed.usd, parsed.liquidity);
+      row.depth = SEP41_DEPTH;
     }
-  } catch (e) { row.error = unreachable(e); }
+  } catch (e) {
+    row.error = unreachable(e);
+    if (!row.depth) row.depth = unmeasuredDepth('Not measured. The Horizon read did not finish.');
+  }
   return keep(row);
 }
 
@@ -297,14 +364,20 @@ export async function readChainLedgers(opts: ReadOpts = {}): Promise<ChainReadin
   const fetchImpl = opts.fetchImpl ?? fetch;
   const env = opts.env ?? process.env;
   const call = opts.sorobanCall ?? sorobanCall;
-  let spot = opts.spotUsd ?? null;
-  let spotSource = '';
-  if (opts.spotUsd === undefined) {
-    try {
-      const quote = await getSpot('XAU');
-      spot = quote.usdPerOz;
-      spotSource = quote.source;
-    } catch { spot = null; }
+  const metals = [...new Set(CHAIN_TOKENS.map(token => token.metal))];
+  const spotByMetal = new Map<Commodity, { usd: number | null; source: string }>();
+  if (opts.spotUsd !== undefined) {
+    // A caller-supplied number is the gold spot used by tests. Other metals are not graded against it.
+    for (const metal of metals) spotByMetal.set(metal, { usd: metal === 'XAU' ? opts.spotUsd : null, source: '' });
+  } else {
+    await Promise.all(metals.map(async metal => {
+      try {
+        const quote = await getSpot(metal);
+        spotByMetal.set(metal, { usd: quote.usdPerOz, source: quote.unsupported ? '' : quote.source });
+      } catch {
+        spotByMetal.set(metal, { usd: null, source: '' });
+      }
+    }));
   }
   const now = new Date().toISOString();
   const mints = CHAIN_TOKENS.filter(token => token.ledger === 'solana').map(token => token.address);
@@ -313,17 +386,22 @@ export async function readChainLedgers(opts: ReadOpts = {}): Promise<ChainReadin
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return parseJupiterPrices(await res.json());
   });
-  const settled = await Promise.allSettled(CHAIN_TOKENS.map(token => token.ledger === 'solana'
-    ? readSolana(token, fetchImpl, env, spot, jupiter?.[token.address], now)
-    : readStellar(token, fetchImpl, env, spot, now, call)));
+  const settled = await Promise.allSettled(CHAIN_TOKENS.map(token => {
+    const spot = spotByMetal.get(token.metal)?.usd ?? null;
+    return token.ledger === 'solana'
+      ? readSolana(token, fetchImpl, env, spot, jupiter?.[token.address], now)
+      : readStellar(token, fetchImpl, env, spot, now, call);
+  }));
   return settled.map((item, i) => {
+    const spot = spotByMetal.get(CHAIN_TOKENS[i].metal);
     const row = item.status === 'fulfilled' ? item.value : (() => {
-      const failed = base(CHAIN_TOKENS[i], spot, now);
+      const failed = base(CHAIN_TOKENS[i], spot?.usd ?? null, now);
       failed.error = unreachable(item.reason);
       failed.holdersNote = 'Not available.';
+      if (CHAIN_TOKENS[i].ledger === 'stellar' && !failed.depth) failed.depth = unmeasuredDepth('Not measured. The Horizon read did not finish.');
       return keep(failed);
     })();
-    return { ...row, spotSource };
+    return { ...row, spotSource: spot?.source ?? '' };
   });
 }
 

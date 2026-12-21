@@ -79,6 +79,7 @@ export interface Ui {
   tokensInTotal: string;
   holdersUnavailable: string;
   stellarZero: string;
+  stellarPregenerated: string;
   ethSupplySeparate: string;
   notVaultCheck: string;
   notAdvice: string;
@@ -98,6 +99,7 @@ export interface Ui {
   labelCaution: string;
   labelNominal: string;
   labelChainBoundary: string;
+  labelStellarBoundary: string;
   labelEthBoundary: string;
   updated: string;
   refreshFailed: string;
@@ -386,6 +388,7 @@ const en: Ui = {
   tokensInTotal: '{n} tokens in the total',
   holdersUnavailable: '{n} with holders not available.',
   stellarZero: ' A token with 0 issued on Stellar stays listed and is left out of this total.',
+  stellarPregenerated: ' A token whose Horizon supply includes issuer-stated pregenerated balances stays listed and is left out of this ounce total. This reading does not split those balances.',
   ethSupplySeparate: ' Ethereum supply is on its own cards and is not included in this ounce line.',
   notVaultCheck: 'Not a vault check.',
   notAdvice: 'Informational only, not investment advice.',
@@ -404,8 +407,9 @@ const en: Ui = {
   labelGap: 'Gap means the data is missing. No pool is not a broken peg. An unconfirmed issuer link is not a fraud finding.',
   labelCaution: 'Caution and Critical are only for an active problem or conflicting records: Global Freeze, a discontinued token, a reliable peg at least {warn}% from spot, supply that is actually frozen, or issuer records that disagree with the account. Those lines stay on the card. They are not accusations.',
   labelNominal: 'RLUSD and USDV are valued at a nominal $1. That is the issuer-stated peg, not a reserve check. USDV is not graded as a commodity.',
-  labelChainBoundary: 'On Solana and Stellar, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available on this ledger. That is the ledger boundary. It is not a failed check.',
-  labelEthBoundary: 'On Solana and Stellar, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available on this ledger. On Ethereum, AMM and DEX liquidity, peg vs spot, holders, trust lines, and 7-day volume are Not measured. That is the ledger boundary. It is not a failed check and it is not zero.',
+  labelChainBoundary: 'On Solana, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available on this ledger. That is the ledger boundary. It is not a failed check.',
+  labelStellarBoundary: 'On Stellar, xrp-ledger.toml and the legacy overall are not available. Classic AMM pool reserves and order-book depth are read from Horizon for a classic asset. A SEP-41 contract is not in those classic reads, so that line says Not measured. A missing read is not zero. That is the ledger boundary. It is not a failed check.',
+  labelEthBoundary: 'On Solana, xrp-ledger.toml, AMM pools, order books, and the legacy overall are not available. On Stellar, classic AMM pool reserves and order-book depth are read from Horizon. A SEP-41 contract says Not measured for those classic reads. On Ethereum, AMM and DEX liquidity, peg vs spot, holders, trust lines, and 7-day volume are Not measured. That is the ledger boundary. It is not a failed check and it is not zero.',
   updated: 'Updated',
   refreshFailed: 'refresh failed',
   snapshotError: 'Snapshot error',
@@ -689,6 +693,7 @@ const es: Ui = {
   tokensInTotal: '{n} tokens en el total',
   holdersUnavailable: '{n} con tenedores no disponibles.',
   stellarZero: ' Un token con 0 emitido en Stellar sigue en la lista y queda fuera de este total.',
+  stellarPregenerated: ' Un token cuyo suministro de Horizon incluye saldos pregenerados que el emisor declara sigue en la lista y queda fuera de este total en onzas. Esta lectura no separa esos saldos.',
   ethSupplySeparate: ' El suministro de Ethereum está en sus propias tarjetas y no entra en esta línea de onzas.',
   notVaultCheck: 'No es una inspección de bóveda.',
   notAdvice: 'Solo información, no es asesoramiento de inversión.',
@@ -707,8 +712,9 @@ const es: Ui = {
   labelGap: 'Dato ausente significa que falta el dato. Sin pool no es una paridad rota. Un enlace de emisor no confirmado no es un hallazgo de fraude.',
   labelCaution: 'Precaución y Crítico son solo para un problema activo o registros en conflicto: Global Freeze, un token descontinuado, una paridad fiable al menos {warn}% lejos del spot, suministro realmente congelado, o registros del emisor que no coinciden con la cuenta. Esas líneas permanecen en la tarjeta. No son acusaciones.',
   labelNominal: 'RLUSD y USDV se valoran a un nominal de 1 USD. Es la paridad declarada por el emisor, no una comprobación de reserva. USDV no se trata como una materia prima.',
-  labelChainBoundary: 'En Solana y Stellar, xrp-ledger.toml, los pools AMM, los libros de órdenes y el agregado legado no están disponibles. Es el límite del libro. No es una comprobación fallida.',
-  labelEthBoundary: 'En Solana y Stellar, xrp-ledger.toml, los pools AMM, los libros de órdenes y el agregado legado no están disponibles. En Ethereum, la liquidez AMM y DEX, la paridad frente al spot, los tenedores, las líneas de confianza y el volumen de 7 días están no medidos. Es el límite del libro. No es una comprobación fallida y no es cero.',
+  labelChainBoundary: 'En Solana, xrp-ledger.toml, los pools AMM, los libros de órdenes y el agregado legado no están disponibles. Es el límite del libro. No es una comprobación fallida.',
+  labelStellarBoundary: 'En Stellar, xrp-ledger.toml y el agregado legado no están disponibles. Las reservas de pools AMM clásicos y la profundidad del libro de órdenes se leen en Horizon para un activo clásico. Un contrato SEP-41 no entra en esas lecturas, así que esa línea dice No medido. Una lectura ausente no es cero. Es el límite del libro. No es una comprobación fallida.',
+  labelEthBoundary: 'En Solana, xrp-ledger.toml, los pools AMM, los libros de órdenes y el agregado legado no están disponibles. En Stellar, las reservas AMM clásicas y la profundidad del libro se leen en Horizon. Un SEP-41 dice No medido en esas lecturas. En Ethereum, la liquidez AMM y DEX, la paridad frente al spot, los tenedores, las líneas de confianza y el volumen de 7 días están no medidos. Es el límite del libro. No es una comprobación fallida y no es cero.',
   updated: 'Actualizado',
   refreshFailed: 'la actualización falló',
   snapshotError: 'Error de instantánea',
@@ -992,6 +998,7 @@ const ja: Ui = {
   tokensInTotal: '合計に {n} トークン',
   holdersUnavailable: '保有者数が取得できないものが {n}。',
   stellarZero: ' Stellar で発行 0 のトークンは一覧に残り、この合計から外れます。',
+  stellarPregenerated: ' Horizonの供給に発行者が述べる事前発行残高が含まれるトークンは一覧に残り、このオンス合計から外れます。この読取りはそれらの残高を分けません。',
   ethSupplySeparate: ' Ethereum の供給はそれぞれのカードにあり、このオンスの行には入りません。',
   notVaultCheck: '保管庫の検査ではありません。',
   notAdvice: '情報であり、投資助言ではありません。',
@@ -1010,8 +1017,9 @@ const ja: Ui = {
   labelGap: '欠測はデータがないことを指します。プールがないことはペッグの崩れではありません。未確認の発行者リンクは不正の所見ではありません。',
   labelCaution: '注意と重大は、進行中の問題か記録の不一致だけに使います。Global Freeze、廃止されたトークン、スポットから少なくとも {warn}% 離れた信頼できるペッグ、実際に凍結された供給、またはアカウントと一致しない発行者記録です。それらの行はカードに残します。非難ではありません。',
   labelNominal: 'RLUSD と USDV は額面1ドルで評価します。発行者が述べたペッグであり、準備金の検査ではありません。USDV はコモディティとしては扱いません。',
-  labelChainBoundary: 'Solana と Stellar では、xrp-ledger.toml、AMM プール、板、従来の総合表示はありません。台帳の境界です。失敗した点検ではありません。',
-  labelEthBoundary: 'Solana と Stellar では、xrp-ledger.toml、AMM プール、板、従来の総合表示はありません。Ethereum では AMM と DEX の流動性、スポットとのペッグ、保有者、トラストライン、7日出来高は測定されていません。台帳の境界です。失敗した点検ではなく、ゼロでもありません。',
+  labelChainBoundary: 'Solana では、xrp-ledger.toml、AMM プール、板、従来の総合表示はありません。台帳の境界です。失敗した点検ではありません。',
+  labelStellarBoundary: 'Stellar では、xrp-ledger.toml と従来の総合表示はありません。クラシック資産の AMM 準備高と板の深さは Horizon から読みます。SEP-41 契約はその読取りに入らないので、その行は測定されていません。欠測はゼロではありません。台帳の境界です。失敗した点検ではありません。',
+  labelEthBoundary: 'Solana では、xrp-ledger.toml、AMM プール、板、従来の総合表示はありません。Stellar ではクラシック AMM の準備高と板の深さを Horizon から読みます。SEP-41 はその読取りでは測定されていません。Ethereum では AMM と DEX の流動性、スポットとのペッグ、保有者、トラストライン、7日出来高は測定されていません。台帳の境界です。失敗した点検ではなく、ゼロでもありません。',
   updated: '更新',
   refreshFailed: '更新に失敗',
   snapshotError: 'スナップショットのエラー',
@@ -1295,6 +1303,7 @@ const ko: Ui = {
   tokensInTotal: '합계에 토큰 {n}개',
   holdersUnavailable: '보유자 수를 알 수 없는 항목 {n}개.',
   stellarZero: ' Stellar에서 발행 0인 토큰은 목록에 남고 이 합계에서는 빠집니다.',
+  stellarPregenerated: ' Horizon 공급에 발행자가 밝힌 사전 발행 잔액이 포함된 토큰은 목록에 남고 이 온스 합계에서는 빠집니다. 이 판독은 그 잔액을 나누지 않습니다.',
   ethSupplySeparate: ' Ethereum 공급은 각자의 카드에 있으며 이 온스 줄에 들어가지 않습니다.',
   notVaultCheck: '금고 검사가 아닙니다.',
   notAdvice: '정보이며 투자 자문이 아닙니다.',
@@ -1313,8 +1322,9 @@ const ko: Ui = {
   labelGap: '결측은 데이터가 없다는 뜻입니다. 풀이 없는 것은 페그가 깨진 것이 아닙니다. 확인되지 않은 발행자 링크는 사기 판단이 아닙니다.',
   labelCaution: '주의와 중대는 진행 중인 문제나 기록이 어긋날 때만 씁니다. Global Freeze, 중단된 토큰, 현물에서 적어도 {warn}% 떨어진 신뢰할 수 있는 페그, 실제로 동결된 공급, 또는 계정과 다른 발행자 기록입니다. 그 줄은 카드에 남습니다. 비난이 아닙니다.',
   labelNominal: 'RLUSD와 USDV는 액면 1달러로 평가합니다. 발행자가 밝힌 페그이며 준비금 검사가 아닙니다. USDV는 원자재로 다루지 않습니다.',
-  labelChainBoundary: 'Solana와 Stellar에서는 xrp-ledger.toml, AMM 풀, 호가창, 이전 종합 표시를 쓸 수 없습니다. 원장의 경계입니다. 실패한 점검이 아닙니다.',
-  labelEthBoundary: 'Solana와 Stellar에서는 xrp-ledger.toml, AMM 풀, 호가창, 이전 종합 표시를 쓸 수 없습니다. Ethereum에서는 AMM과 DEX 유동성, 현물 대비 페그, 보유자, 트러스트라인, 7일 거래량이 측정되지 않습니다. 원장의 경계입니다. 실패한 점검이 아니고 0도 아닙니다.',
+  labelChainBoundary: 'Solana에서는 xrp-ledger.toml, AMM 풀, 호가창, 이전 종합 표시를 쓸 수 없습니다. 원장의 경계입니다. 실패한 점검이 아닙니다.',
+  labelStellarBoundary: 'Stellar에서는 xrp-ledger.toml과 이전 종합 표시를 쓸 수 없습니다. 클래식 자산의 AMM 준비금과 호가창 깊이는 Horizon에서 읽습니다. SEP-41 계약은 그 판독에 들어가지 않으므로 그 줄은 측정되지 않음입니다. 빠진 판독은 0이 아닙니다. 원장의 경계입니다. 실패한 점검이 아닙니다.',
+  labelEthBoundary: 'Solana에서는 xrp-ledger.toml, AMM 풀, 호가창, 이전 종합 표시를 쓸 수 없습니다. Stellar에서는 클래식 AMM 준비금과 호가창 깊이를 Horizon에서 읽습니다. SEP-41은 그 판독에서 측정되지 않습니다. Ethereum에서는 AMM과 DEX 유동성, 현물 대비 페그, 보유자, 트러스트라인, 7일 거래량이 측정되지 않습니다. 원장의 경계입니다. 실패한 점검이 아니고 0도 아닙니다.',
   updated: '업데이트',
   refreshFailed: '새로고침 실패',
   snapshotError: '스냅샷 오류',
