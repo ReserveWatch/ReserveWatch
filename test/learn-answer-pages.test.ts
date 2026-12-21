@@ -55,7 +55,7 @@ test('Dec 16 answer pages are dated, titled, and issuer-neutral', () => {
   const stellarHtml = stellar.body(CTX);
   assert.match(stellarHtml, /gold commodity tokens ReserveWatch tracks on Stellar/);
   assert.match(stellarHtml, /not added/);
-  for (const href of ['/gold', '/ledger/stellar', '/ledger/all', '/token/stellar-vnxau', '/token/stellar-xaum', '/token/stellar-assetiko-xaua', '/token/solana-vnxau', '/token/solana-xaum', '/learn/stellar-gold-supply', '/attestations', '/learn/clawback-freeze-trust-lines', 'https://developers.stellar.org/docs/learn/fundamentals/stellar-data-structures/assets', 'https://developers.stellar.org/docs/tokens/control-asset-access', 'https://stellar.expert']) {
+  for (const href of ['/gold', '/ledger/stellar', '/ledger/all', '/token/stellar-vnxau', '/token/stellar-xaum', '/token/stellar-assetiko-xaua', '/token/stellar-wisdomtree-gold', '/token/stellar-zeam-xauz', '/token/stellar-unitedcoin-ucc', '/token/stellar-mintx-gold', '/token/solana-vnxau', '/token/solana-xaum', '/learn/stellar-gold-supply', '/attestations', '/learn/clawback-freeze-trust-lines', 'https://developers.stellar.org/docs/learn/fundamentals/stellar-data-structures/assets', 'https://developers.stellar.org/docs/tokens/control-asset-access', 'https://stellar.expert']) {
     assert.ok(stellarHtml.includes(href), href);
   }
   assert.equal(stellarHtml.includes('balances.authorized'), false);

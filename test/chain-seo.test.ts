@@ -88,14 +88,15 @@ test('chain pages match the XRPL metadata, FAQ, and cross-link standard', async 
     const gold = await get('/gold');
     assert.match(gold.html, /<title>Gold commodity tokens · ReserveWatch<\/title>/);
     assert.match(gold.html, /commodity/);
-    for (const token of CHAIN_TOKENS) assert.match(gold.html, new RegExp(`href="/token/${token.id}"`));
+    for (const token of CHAIN_TOKENS.filter(token => token.classSlug === 'gold')) assert.match(gold.html, new RegExp(`href="/token/${token.id}"`));
     assert.match(gold.html, /Which gold commodity tokens does ReserveWatch track on Solana and Stellar\?/);
     assert.equal(gold.html.includes('covers XRPL only'), false);
     assert.equal(/vault was verified|reserves were verified/i.test(gold.html), false);
 
     const silver = await get('/silver');
     assert.match(silver.html, /<title>Silver commodity tokens · ReserveWatch<\/title>/);
-    assert.match(silver.html, /No Solana or Stellar silver commodity token is tracked/);
+    assert.match(silver.html, /No Solana silver commodity token is tracked|href="\/token\/stellar-unitedcoin-ucs"/);
+    assert.match(silver.html, /href="\/token\/stellar-mintx-slvr"/);
     assert.equal(silver.html.includes('/token/solana-'), false);
     assert.match(silver.html, /href="\/ledger\/solana"/);
     assert.match(silver.html, /href="\/ledger\/stellar"/);
@@ -110,8 +111,8 @@ test('chain pages match the XRPL metadata, FAQ, and cross-link standard', async 
     const parsed = JSON.parse(body) as { otherLedgers: { id: string; ledger: string }[] };
     assert.ok(parsed.otherLedgers.some(row => row.id === 'solana-paxg' && row.ledger === 'solana'));
     assert.ok(parsed.otherLedgers.some(row => row.id === 'stellar-vnxau' && row.ledger === 'stellar'));
-    const silverApi = JSON.parse((await get('/api/commodities/silver')).html) as { otherLedgers: unknown[] };
-    assert.equal(silverApi.otherLedgers.length, 0);
+    const silverApi = JSON.parse((await get('/api/commodities/silver')).html) as { otherLedgers: { id: string; ledger: string }[] };
+    assert.ok(silverApi.otherLedgers.some(row => row.id === 'stellar-unitedcoin-ucs' && row.ledger === 'stellar'));
 
     const llms = await (await get('/llms.txt')).html;
     assert.match(llms, /\/api\/tokens\?ledger=solana/);
