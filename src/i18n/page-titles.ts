@@ -221,6 +221,16 @@ const LEARN: Record<string, Record<ProseLocale, Copy>> = {
     ja: { h1: 'XRPLの銀コモディティ' },
     ko: { h1: 'XRPL 은 원자재 토큰' },
   },
+  'verify-paxg-reserves-on-chain': {
+    es: { h1: 'Reservas commodity de PAXG on-chain' },
+    ja: { h1: 'PAXGのコモディティ準備を確認' },
+    ko: { h1: 'PAXG 원자재 준비금 온체인 확인' },
+  },
+  'xrpl-gold-commodity-tokens': {
+    es: { h1: 'Oro commodity en XRPL' },
+    ja: { h1: 'XRPLの金コモディティ一覧' },
+    ko: { h1: 'XRPL 금 원자재 토큰 목록' },
+  },
 };
 
 const NEWS_LEDGER: Record<string, Record<ProseLocale, Copy>> = {

@@ -6,6 +6,8 @@
 import type { LearnGuide } from './learn.js';
 
 const DATED = '2026-12-08';
+const SOLANA_REVIEWED = '2026-12-23';
+const SOLANA_REVIEWED_LINE = 'Last reviewed: Dec 23, 2026';
 
 // ---------- Solana ----------
 export const SOLANA_SUPPLY: LearnGuide = {
@@ -13,11 +15,30 @@ export const SOLANA_SUPPLY: LearnGuide = {
   title: 'Solana commodity token supply · ReserveWatch',
   h1: 'Solana commodity tokens: how supply and issuer controls work',
   crumb: 'Solana token supply',
-  description: 'How a Solana mint stores supply, mint authority, and freeze authority, and what Token-2022 adds. Not a vault check. Not advice.',
-  blurb: 'How Solana gold-token supply is read, and what mint, freeze, and Token-2022 controls mean.',
-  datePublished: DATED, dateModified: DATED,
+  description: 'PAXG, XAUt0, and VNXAU supply on Solana, read with getTokenSupply and never summed across ledgers. Not a vault check. Not advice.',
+  blurb: 'How Solana gold-token supply is read, including PAXG, XAUt0, and VNXAU, and what mint, freeze, and Token-2022 controls mean.',
+  datePublished: DATED, dateModified: SOLANA_REVIEWED, dateline: SOLANA_REVIEWED_LINE,
   body: () => `<p class="notice"><b>Short version:</b> On Solana, a token is a <b>mint account</b>. The mint stores the total supply, the decimals, an optional <b>mint authority</b> that may create more tokens, and an optional <b>freeze authority</b> that may freeze a holder's token account. A mint made with the Token Extension Program (Token-2022) can add more controls, such as a <b>permanent delegate</b> or a <b>pause</b>. ReserveWatch shows the supply and the authorities the public endpoint returns. A Solana supply is its own number: it is not added to the same project's tokens on Ethereum, Stellar, or the XRP Ledger. A token count does not show that gold is in a vault. This page is not investment advice.</p>
-<p class="muted">Sources read 8 December 2026, all from Solana's own documentation: <a href="https://solana.com/docs/tokens/basics/create-mint">Create a token mint</a>, <a href="https://solana.com/docs/rpc/http/gettokensupply">getTokenSupply</a>, <a href="https://solana.com/docs/tokens/basics/set-authority">Set authority</a>, <a href="https://solana.com/docs/tokens/basics/freeze-account">Freeze account</a>, <a href="https://solana.com/docs/tokens/extensions/permanent-delegate">Permanent delegate</a>, <a href="https://solana.com/docs/tokens/extensions/pausable">Pausable mint</a>, and the <a href="https://spl.solana.com/token-2022/extensions">Token-2022 extension list</a>.</p>
+<p class="muted">Sources re-checked 23 December 2026 (2026-12-23): <a href="https://solana.com/docs/tokens/basics/create-mint">Create a token mint</a>, <a href="https://solana.com/docs/rpc/http/gettokensupply">getTokenSupply</a>, <a href="https://solana.com/docs/tokens/basics/set-authority">Set authority</a>, <a href="https://solana.com/docs/tokens/basics/freeze-account">Freeze account</a>, <a href="https://solana.com/docs/tokens">Solana token docs</a>, <a href="https://solana.com/docs/tokens/extensions/permanent-delegate">Permanent delegate</a>, <a href="https://solana.com/docs/tokens/extensions/pausable">Pausable mint</a>, the <a href="https://spl.solana.com/token">SPL Token program</a>, the <a href="https://spl.solana.com/token-2022">Token-2022 program</a>, the <a href="https://spl.solana.com/token-2022/extensions">Token-2022 extension list</a>, <a href="https://www.paxos.com/pax-gold">Paxos PAX Gold</a>, <a href="https://docs.paxos.com/guides/stablecoin/paxg/mainnet">Paxos PAXG mainnet addresses</a>, <a href="https://gold.tether.to/">Tether Gold</a>, <a href="https://usdt0.gitbook.io/xaut0/technical-documentation/developer">XAUt0 developer docs</a>, and <a href="https://vnx.gitbook.io/vnx-platform/vnx-gold/token-details">VNX Gold token details</a>.</p>
+
+<h2>Tracked Solana commodity tokens: how supply and reserves are read</h2>
+<p>ReserveWatch tracks five Solana gold commodity tokens. Current supply is on each live token page, or on <a href="/ledger/solana">/ledger/solana</a>. If a reading is absent, the page says <b>Not measured</b>. A missing figure is not zero. Supplies are never summed across ledgers.</p>
+<ul>
+<li><a href="/token/solana-paxg">PAX Gold (PAXG) on Solana</a></li>
+<li><a href="/token/solana-xaut0">Tether Gold (XAUT0) on Solana</a>, labeled bridged</li>
+<li><a href="/token/solana-xaum">Matrixdock Gold (XAUm) on Solana</a></li>
+<li><a href="/token/solana-dgld">DGLD on Solana</a></li>
+<li><a href="/token/solana-vnxau">VNX Gold (VNXAU) on Solana</a></li>
+</ul>
+
+<h3>PAXG on Solana supply</h3>
+<p>PAXG on Solana supply is the SPL mint's own supply field. ReserveWatch reads it with the public <a href="https://solana.com/docs/rpc/http/gettokensupply"><code>getTokenSupply</code></a> method. Paxos lists this Solana mint on its <a href="https://docs.paxos.com/guides/stablecoin/paxg/mainnet">PAXG mainnet address page</a>. The live reading is on <a href="/token/solana-paxg">/token/solana-paxg</a>. Ethereum PAXG is a separate ERC-20 reading on <a href="/token/ethereum-paxg">/token/ethereum-paxg</a>. The two supplies are reported separately and never summed across ledgers. How to compare those token counts with Paxos's monthly attestation: <a href="/learn/verify-paxg-reserves-on-chain">how to verify PAXG commodity reserves on-chain</a>. A Solana token count does not show that gold is in a vault.</p>
+
+<h3>XAUT0 Solana reserves</h3>
+<p>XAUt0 on Solana is the omnichain LayerZero form of Tether Gold. Tether's XAUt0 docs list the Solana token and the Ethereum OFT Adapter that holds XAUt locked for that form. The Solana reading is on <a href="/token/solana-xaut0">/token/solana-xaut0</a>. Ethereum XAUt is on <a href="/token/ethereum-xaut">/token/ethereum-xaut</a>. Solana on-chain supply shows how many XAUt0 tokens the mint reports. It cannot prove that physical gold sits in a vault, and it is not added to the Ethereum XAUt supply. The Ethereum adapter balance is its own line. ReserveWatch has not checked any vault.</p>
+
+<h3>VNXAU on Solana vs. Stellar</h3>
+<p>VNX Gold is tracked separately on Solana and on Stellar. Solana VNXAU is on <a href="/token/solana-vnxau">/token/solana-vnxau</a>. Stellar VNXAU is on <a href="/token/stellar-vnxau">/token/stellar-vnxau</a>. The Stellar ledger index is <a href="/ledger/stellar">/ledger/stellar</a>. VNX's token-details page lists both. Each supply is its own ledger reading. ReserveWatch does not sum VNXAU across Solana and Stellar. A token count on either ledger does not show that gold is in a vault.</p>
 
 <h2>1. The mint account</h2>
 <p>Solana's documentation says a mint account defines and uniquely identifies a token. The mint address is the token's identifier in wallets, apps, and explorers. The base <code>Mint</code> state in the Token Program has five fields:</p>
@@ -64,17 +85,25 @@ export const SOLANA_SUPPLY: LearnGuide = {
 <h2>7. Questions and answers</h2>
 <h3>Where does a Solana token's supply come from?</h3>
 <p>From the mint account's <code>supply</code> field, which ReserveWatch reads through the public <code>getTokenSupply</code> method. It is a token count in base units, scaled by the mint's decimals.</p>
+<h3>What is PAXG on Solana supply?</h3>
+<p>It is the Solana mint's supply, read with getTokenSupply, and shown on the Solana PAXG token page. It is reported separately from Ethereum PAXG. The two figures are never summed across ledgers.</p>
+<h3>What do XAUT0 Solana reserves show?</h3>
+<p>Solana on-chain supply shows how many XAUt0 tokens the mint reports. XAUt0 is the omnichain form of Tether Gold tied to locked XAUt on Ethereum. The Solana count cannot prove physical gold in a vault, and it is not added to Ethereum XAUt.</p>
+<h3>Is VNXAU on Solana the same supply as VNXAU on Stellar?</h3>
+<p>No. VNX Gold is tracked separately on Solana and Stellar. The two supplies are not summed across ledgers.</p>
 <h3>What does it mean if a mint has no mint authority?</h3>
 <p>Solana's documentation says the mint has a fixed supply and no further tokens can be minted. It says nothing about the gold behind the token, and a fixed token count is not a reserve check.</p>
 <h3>Can an issuer freeze a Solana token?</h3>
 <p>If the mint still has a freeze authority, that authority can freeze individual token accounts. A frozen account cannot receive, transfer, or burn until thawed. A Token-2022 mint can also add a pause authority or a permanent delegate. ReserveWatch shows which of these the endpoint returns.</p>
 <h3>Why can one project show up with different supplies on Solana and Ethereum?</h3>
 <p>Because they are different ledgers with different token contracts. PAXG on Solana and PAXG on Ethereum are separate readings. ReserveWatch shows each on its own and never sums them.</p>
-<p class="muted">Related: <a href="/token/solana-paxg">Solana PAXG</a> · <a href="/token/solana-xaut0">Solana XAUT0</a> · <a href="/token/solana-xaum">Solana XAUm</a> · <a href="/token/solana-dgld">Solana DGLD</a> · <a href="/token/solana-vnxau">Solana VNXAU</a> · <a href="/ledger/solana">Solana</a> · <a href="/gold">Gold</a> · <a href="/learn/ethereum-commodity-token-supply">Ethereum token supply</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze and trust lines</a> · <a href="/learn/glossary">Glossary</a> · <a href="/ledger/all">All ledgers</a> · <a href="/methodology">Methodology</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
+<p class="muted">Related: <a href="/token/solana-paxg">Solana PAXG</a> · <a href="/token/ethereum-paxg">Ethereum PAXG</a> · <a href="/token/solana-xaut0">Solana XAUT0</a> · <a href="/token/ethereum-xaut">Ethereum XAUT</a> · <a href="/token/solana-xaum">Solana XAUm</a> · <a href="/token/solana-dgld">Solana DGLD</a> · <a href="/token/solana-vnxau">Solana VNXAU</a> · <a href="/token/stellar-vnxau">Stellar VNXAU</a> · <a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/gold">Gold</a> · <a href="/learn/verify-paxg-reserves-on-chain">Verify PAXG on-chain</a> · <a href="/learn/ethereum-commodity-token-supply">Ethereum token supply</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback, freeze and trust lines</a> · <a href="/learn/glossary">Glossary</a> · <a href="/ledger/all">All ledgers</a> · <a href="/methodology">Methodology</a> · <a href="/learn">All guides</a> · <a href="/disclaimer">Disclaimer</a></p>`,
   faq: () => [
     { q: 'Where does a Solana token\'s supply come from?', a: 'From the supply field of the token\'s mint account. ReserveWatch reads it with the public getTokenSupply method, which returns the raw total in base units, the mint\'s decimals, and a decimal-scaled string. It is a token count. It is not a count of holders or of gold, and it is not added to the same project\'s tokens on other chains.' },
+    { q: 'What is PAXG on Solana supply?', a: 'It is the supply of the PAXG mint on Solana, read with getTokenSupply and shown on the Solana PAXG token page. Ethereum PAXG is a separate ERC-20 reading. The two supplies are reported separately and never summed across ledgers. A token count does not show that gold is in a vault.' },
+    { q: 'What do XAUT0 Solana reserves show?', a: 'XAUt0 on Solana is the omnichain LayerZero form of Tether Gold, tied to locked XAUt on Ethereum. Solana on-chain supply shows the mint\'s token count. It cannot prove physical gold in a vault, and it is not added to the Ethereum XAUt supply. ReserveWatch has not checked any vault.' },
+    { q: 'Is VNXAU on Solana the same as VNXAU on Stellar?', a: 'No. VNX Gold is tracked separately on Solana and on Stellar. Each supply is its own ledger reading. ReserveWatch does not sum VNXAU across those ledgers.' },
     { q: 'What are the mint authority and the freeze authority on Solana?', a: 'The mint authority is an optional address that can create new tokens. If a mint has none, its supply is fixed. The freeze authority is an optional address that can freeze a token account, which then cannot receive, transfer, or burn until it is thawed. Setting either to None removes that role permanently. They are issuer controls, not events, and ReserveWatch shows them without a grade.' },
-    { q: 'What do Token-2022 extensions add to a gold token?', a: 'Token-2022, also called the Token Extension Program, is a superset of the original Token Program with optional extensions. Two change who controls a holder\'s balance. A permanent delegate can authorize transfers and burns for any token account of the mint, and owners cannot revoke it. A pause authority can pause and resume transfers, mints, and burns for the whole mint. ReserveWatch shows these when the endpoint returns the mint\'s extension data. A control that is not shown has not been confirmed absent.' },
     { q: 'Does a Solana supply figure show that the gold is in a vault?', a: 'No. It is a token count from a public ledger. It does not show that gold exists, sits with a custodian, matches a report, or can be redeemed. ReserveWatch has not checked any vault, and this page is not investment advice.' },
   ],
 };
