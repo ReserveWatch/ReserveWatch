@@ -12,6 +12,7 @@ import { SNAPSHOTS, type WeeklySnapshot, type SnapToken } from './content/snapsh
 import { BRIEFS, HOW_TO_ADD, type Brief } from './content/briefs.js';
 import { LEARN_GUIDES, CLAWBACK_FAQ, LEARN_REVIEWED_ISO, LEARN_REVIEWED_LINE, type LearnGuide, type LearnCtx } from './content/learn.js';
 import { answerTableHtml, LEARN_DEC16_LINE, STELLAR_GOLD_LIST_SLUG, XRPL_GOLD_SLUG, XRPL_SILVER_SLUG, type LiveAnswer } from './content/learn-dec16.js';
+import { XRPL_GOLD_LIST_SLUG, xrplGoldListTableHtml } from './content/learn-dec23.js';
 import { seoHead, robotsTxt, sitemapXml, llmsTxt, orgLd, orgRef, websiteLd, datasetLd, breadcrumbLd, faqPageLd, tokenThingLd, snapshotsDatasetLd, classPublicPath, DEFAULT_DESCRIPTION, TAGLINE, SITE_URL, OG_IMAGE_PATH, type SeoMeta } from './seo.js';
 import { llmsFullTxt, type LlmsPage } from './llms-full.js';
 import { presentFromReport, PRESENTATION_MODEL, type PresentItem, type PresentTone } from './presentation.js';
@@ -1820,6 +1821,9 @@ function learnLiveTable(slug: string): { html: string; asOf: string } {
   if (slug === XRPL_GOLD_SLUG || slug === STELLAR_GOLD_LIST_SLUG || slug === XRPL_SILVER_SLUG) {
     return { asOf, html: answerTableHtml(slug, liveAnswerMap(), asOf) };
   }
+  if (slug === XRPL_GOLD_LIST_SLUG) {
+    return { asOf, html: xrplGoldListTableHtml(liveAnswerMap(), asOf) };
+  }
   return { asOf, html: '' };
 }
 
@@ -2143,7 +2147,7 @@ ${chainClassSection(c)}
 ${c.elsewhere ? `<h2>Outside the XRP Ledger</h2><p>${esc(c.elsewhere)} These notes are context. They are not an endorsement and not a vault check.</p>` : ''}
 <h2>Questions to ask before relying on a ${esc(c.noun ?? classLabel(c))} token</h2><ul>${qs.map(q => `<li>${q}</li>`).join('')}</ul>
 ${classFaqs.length ? `<h2>Short answers</h2>${classFaqs.map(f => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}` : ''}
-<p class="muted">How labels are set: <a href="/methodology">methodology</a> · Data: <a href="/api/commodities/${c.slug}">/api/commodities/${c.slug}</a> and <a href="/api/tokens">/api/tokens</a> · <a href="/state">State of XRPL commodity tokens</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback &amp; freeze explained</a>${c.slug === 'diamonds' ? ' · <a href="/learn/how-diamond-tokenization-works">How diamond tokenization works</a>' : ''}${(c.slug === 'gold' || c.slug === 'silver' || c.slug === 'platinum') ? ' · <a href="/learn/commodity-token-redemption">How commodity token redemption works</a>' : ''}${c.slug === 'gold' ? ' · <a href="/learn/check-xrpl-gold-token-backing">Check an XRPL gold commodity token</a> · <a href="/learn/stellar-gold-commodity-tokens">Stellar gold commodity tokens</a>' : ''}${c.slug === 'silver' ? ' · <a href="/learn/xrpl-silver-commodity-tokens">XRPL silver commodity tokens</a>' : ''}${related ? ` · Related: ${related}` : ''}</p>
+<p class="muted">How labels are set: <a href="/methodology">methodology</a> · Data: <a href="/api/commodities/${c.slug}">/api/commodities/${c.slug}</a> and <a href="/api/tokens">/api/tokens</a> · <a href="/state">State of XRPL commodity tokens</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback &amp; freeze explained</a>${c.slug === 'diamonds' ? ' · <a href="/learn/how-diamond-tokenization-works">How diamond tokenization works</a>' : ''}${(c.slug === 'gold' || c.slug === 'silver' || c.slug === 'platinum') ? ' · <a href="/learn/commodity-token-redemption">How commodity token redemption works</a>' : ''}${c.slug === 'gold' ? ' · <a href="/learn/check-xrpl-gold-token-backing">Check an XRPL gold commodity token</a> · <a href="/learn/xrpl-gold-commodity-tokens">XRPL gold commodity tokens</a> · <a href="/learn/stellar-gold-commodity-tokens">Stellar gold commodity tokens</a> · <a href="/learn/verify-paxg-reserves-on-chain">Verify PAXG on-chain</a>' : ''}${c.slug === 'silver' ? ' · <a href="/learn/xrpl-silver-commodity-tokens">XRPL silver commodity tokens</a>' : ''}${related ? ` · Related: ${related}` : ''}</p>
 ${citeLine(path, snap?.updatedAt)}</div>` });
 }
 
@@ -2260,12 +2264,12 @@ const FAQ_BLOCKS = (): { q: string; a: string; more: string }[] => [
   {
     q: 'Is PAXG on Solana backed?',
     a: 'ReserveWatch does not check that, and the Solana ledger cannot show it. The PAX Gold (PAXG) page reads the public Solana mint: reported supply, and mint or freeze authority when the endpoint returns them. That is a count of tokens and an issuer control. It does not show that gold is in a vault, that a reserve was audited, or that a holder can redeem. ReserveWatch has not checked any vault. This is not a buy or sell rating.',
-    more: '<a href="/token/solana-paxg">PAXG on Solana</a> · <a href="/ledger/solana">Solana commodity tokens</a> · <a href="/gold">Gold</a>',
+    more: '<a href="/token/solana-paxg">PAXG on Solana</a> · <a href="/learn/verify-paxg-reserves-on-chain">Verify PAXG on-chain</a> · <a href="/ledger/solana">Solana commodity tokens</a> · <a href="/gold">Gold</a>',
   },
   {
     q: 'Which commodity tokens does ReserveWatch read on Solana and Stellar?',
     a: 'Solana gold: PAX Gold (PAXG), Tether Gold (XAUT0, labeled bridged), Matrixdock Gold (XAUm), DGLD, and VNX Gold (VNXAU). Stellar gold: Matrixdock Gold (XAUm), VNX Gold (VNXAU), Assetiko Gold (XAUa), WisdomTree Gold (GOLD), Zeam Gold (XAUZ), United Coin Gold (UCC), and MINTX Gold (GOLD). Stellar also lists United Coin Sterling and MINTX silver, platinum, palladium, and zinc. Ethereum gold: PAX Gold (PAXG) and Tether Gold (XAUT). Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana. On Solana, AMM pool tables and order books are not available. On Stellar, classic AMM pool reserves and order-book depth are read from Horizon. A SEP-41 contract is not in those classic reads, so that line says Not measured. xrp-ledger.toml and the legacy overall are not available on Solana or Stellar. 7-day volume is labeled separately for each ledger and is not added into one total. Ethereum 7-day volume is not measured. None of these readings is a vault check.',
-    more: '<a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/learn/solana-commodity-token-supply">Solana token supply</a> · <a href="/learn/ethereum-commodity-token-supply">Ethereum token supply</a> · <a href="/gold">Gold</a> · <a href="/silver">Silver</a>',
+    more: '<a href="/ledger/solana">Solana</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/learn/stellar-gold-supply">Stellar gold supply</a> · <a href="/learn/solana-commodity-token-supply">Solana token supply</a> · <a href="/learn/ethereum-commodity-token-supply">Ethereum token supply</a> · <a href="/learn/xrpl-gold-commodity-tokens">XRPL gold commodity tokens</a> · <a href="/gold">Gold</a> · <a href="/silver">Silver</a>',
   },
   {
     q: 'How should I cite a Solana or Stellar reading?',
@@ -2701,7 +2705,7 @@ function llmsFullPages(): LlmsPage[] {
     { title: 'Independence', path: '/independent', html: INDEPENDENT() },
     { title: 'Disclaimer', path: '/disclaimer', html: DISCLAIMER },
     { title: 'Clawback, freeze and trust lines', path: '/learn/clawback-freeze-trust-lines', html: clawbackArticleHtml() },
-    ...LEARN_GUIDES.map(g => ({ title: g.h1, path: `/learn/${g.slug}`, html: g.body({ ...ctx, asOf: todayUtc(), liveTable: g.slug === LEARN_ATTESTATION_SLUG ? registryTableHtml(todayUtc()) : (g.slug === XRPL_GOLD_SLUG || g.slug === STELLAR_GOLD_LIST_SLUG || g.slug === XRPL_SILVER_SLUG) ? learnLiveTable(g.slug).html : ctx.liveTable }) })),
+    ...LEARN_GUIDES.map(g => ({ title: g.h1, path: `/learn/${g.slug}`, html: g.body({ ...ctx, asOf: todayUtc(), liveTable: g.slug === LEARN_ATTESTATION_SLUG ? registryTableHtml(todayUtc()) : (g.slug === XRPL_GOLD_SLUG || g.slug === STELLAR_GOLD_LIST_SLUG || g.slug === XRPL_SILVER_SLUG || g.slug === XRPL_GOLD_LIST_SLUG) ? learnLiveTable(g.slug).html : ctx.liveTable }) })),
     { title: COMPARE_H1, path: COMPARE_PATH, html: compareArticleHtml(todayUtc()) },
     { title: 'State of tokenized commodity reserves', path: REPORTS_PATH, html: reportsIndexHtml() },
     ...listReports().map(item => { const report = loadReport(item.id)!; const model = reportPageModel(report); return { title: model.h1, path: item.path, html: model.bodyInner }; }),
@@ -4100,7 +4104,7 @@ function localeLearnIndex(locale: ProseLocale): string {
   const title = locale === 'es' ? 'Guías · ReserveWatch' : locale === 'ja' ? '案内 · ReserveWatch' : '안내 · ReserveWatch';
   const attestation = ['/learn/attestation-vs-audit-vs-proof-of-reserves', locale === 'es' ? 'Atestación, auditoría y prueba de reservas' : locale === 'ja' ? '証明、監査、準備金の証明' : '증명, 감사, 준비금 증명'] as const;
   const before = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary'];
-  const after = ['how-diamond-tokenization-works', 'commodity-token-redemption', 'what-are-commodity-tokens', 'xrpl-amm-commodity-tokens', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply', 'check-xrpl-gold-token-backing', 'stellar-gold-commodity-tokens', 'xrpl-silver-commodity-tokens'];
+  const after = ['how-diamond-tokenization-works', 'commodity-token-redemption', 'what-are-commodity-tokens', 'xrpl-amm-commodity-tokens', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply', 'check-xrpl-gold-token-backing', 'stellar-gold-commodity-tokens', 'xrpl-silver-commodity-tokens', 'verify-paxg-reserves-on-chain', 'xrpl-gold-commodity-tokens'];
   const guides = [
     ...before.map(slug => [`/learn/${slug}`, localeLearnCopy(locale, slug).h1] as const),
     attestation,
@@ -4164,12 +4168,22 @@ function localeLearnExtra(slug: string, locale: ProseLocale): string | null {
       ja: '<p>ReserveWatchがXRPLで追う銀のコモディティトークンには、供給、価格があるときのペッグ、証明の状態が並びます。Solanaの銀は追っていません。Stellarの銀は別の一覧で、足しません。数値がない欄は Not measured です。助言ではありません。<a href="/learn/xrpl-silver-commodity-tokens">英語の案内</a>。</p>',
       ko: '<p>ReserveWatch가 XRPL에서 따르는 은 원자재 토큰은 공급, 가격이 있을 때의 페그, 증명 상태를 보여 줍니다. Solana의 은은 따르지 않습니다. Stellar의 은은 다른 목록이며 더하지 않습니다. 수치가 없으면 Not measured입니다. 자문이 아닙니다. <a href="/learn/xrpl-silver-commodity-tokens">영어 안내</a>.</p>',
     },
+    'verify-paxg-reserves-on-chain': {
+      es: '<p>Para verificar las reservas commodity de PAXG en la cadena, lea el suministro emitido en cada libro por separado y compárelo con la atestación mensual de Paxos. El suministro on-chain no muestra la bóveda. No se suman las cadenas. No es asesoramiento. <a href="/learn/verify-paxg-reserves-on-chain">La guía en inglés</a>.</p>',
+      ja: '<p>PAXGのコモディティ準備をオンチェーンで見るには、各台帳の発行供給を別々に読み、Paxosの月次証明と比べます。オンチェーン供給は保管庫を示しません。台帳をまたいで足しません。助言ではありません。<a href="/learn/verify-paxg-reserves-on-chain">英語の案内</a>。</p>',
+      ko: '<p>PAXG 원자재 준비금을 온체인에서 보려면 각 원장의 발행 공급을 따로 읽고 Paxos의 월간 증명과 비교합니다. 온체인 공급은 금고를 보여 주지 않습니다. 원장을 넘어 더하지 않습니다. 자문이 아닙니다. <a href="/learn/verify-paxg-reserves-on-chain">영어 안내</a>.</p>',
+    },
+    'xrpl-gold-commodity-tokens': {
+      es: '<p>ReserveWatch sigue tokens de oro commodity en XRPL: IOU nativos, PAXG puenteado de Axelar, y el listado GOLD no verificado. Cada suministro es de este libro. Si falta una cifra, la página dice Not measured. No es una inspección de bóveda. <a href="/learn/xrpl-gold-commodity-tokens">La guía en inglés</a>.</p>',
+      ja: '<p>ReserveWatchがXRPLで追う金のコモディティトークンは、ネイティブIOU、AxelarのブリッジPAXG、未確認のGOLD上場です。供給はこの台帳だけです。数値が無いときは Not measured です。保管庫の検査ではありません。<a href="/learn/xrpl-gold-commodity-tokens">英語の案内</a>。</p>',
+      ko: '<p>ReserveWatch가 XRPL에서 따르는 금 원자재 토큰은 네이티브 IOU, Axelar 브리지 PAXG, 확인되지 않은 GOLD 상장입니다. 공급은 이 원장만입니다. 수치가 없으면 Not measured입니다. 금고 검사가 아닙니다. <a href="/learn/xrpl-gold-commodity-tokens">영어 안내</a>.</p>',
+    },
   };
   return text[slug]?.[locale] ?? null;
 }
 
 function localeLearn(slug: string, locale: ProseLocale): string | null {
-  const known = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption', 'what-are-commodity-tokens', 'xrpl-amm-commodity-tokens', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply', 'check-xrpl-gold-token-backing', 'stellar-gold-commodity-tokens', 'xrpl-silver-commodity-tokens'];
+  const known = ['peg-vs-spot', 'unverified-listings', 'glossary', 'clawback-freeze-trust-lines', 'xrpl-lending-loans-collateral', 'how-diamond-tokenization-works', 'commodity-token-redemption', 'what-are-commodity-tokens', 'xrpl-amm-commodity-tokens', 'stellar-gold-supply', 'xrpl-freeze-clawback-escrow', 'xrpl-lending-vault-glossary', 'solana-commodity-token-supply', 'ethereum-commodity-token-supply', 'check-xrpl-gold-token-backing', 'stellar-gold-commodity-tokens', 'xrpl-silver-commodity-tokens', 'verify-paxg-reserves-on-chain', 'xrpl-gold-commodity-tokens'];
   if (!known.includes(slug)) return null;
   const titled = localeLearnCopy(locale, slug);
   const extra = localeLearnExtra(slug, locale);

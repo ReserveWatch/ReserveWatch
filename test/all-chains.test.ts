@@ -119,7 +119,8 @@ test('sitemap, llms.txt, learn index, and locale pages include the new guides', 
   const xml = sitemapXml('2026-12-08', '2026-11-22');
   const llms = llmsTxt();
   for (const slug of NEW) {
-    assert.match(xml, new RegExp(`<loc>https://thereservewatch\\.com/learn/${slug}</loc><lastmod>2026-12-08</lastmod>`));
+    const lastmod = slug === 'solana-commodity-token-supply' ? '2026-12-23' : '2026-12-08';
+    assert.match(xml, new RegExp(`<loc>https://thereservewatch\\.com/learn/${slug}</loc><lastmod>${lastmod}</lastmod>`));
     assert.ok(llms.includes(`/learn/${slug}`), slug);
   }
   const server = http.createServer(app);
