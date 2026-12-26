@@ -21,6 +21,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ISSUER_REPORTS, ATTESTATION_CHECKED, nextReportExpectedBy, ageDays, type IssuerReport } from '../src/content/attestations.ts';
+import { GENIUS_ISSUERS } from '../src/content/genius-act.ts';
 
 const UA = 'ReserveWatch-issuer-report-checker/1.0 (+https://thereservewatch.com/attestations)';
 const outArg = process.argv.indexOf('--out');
@@ -193,6 +194,21 @@ async function xrplPage(issuer: string, url: string): Promise<{ finding: Finding
 }
 
 /** Re-download every registry PDF and compare its SHA-256 with the stored value. */
+/** Re-download every GENIUS Act v1 issuer PDF and compare its SHA-256 with the stored value.
+ *  A 403 is UNREACHABLE / fetch_blocked, never an automatic stale mark. */
+async function geniusActPdfHashes(): Promise<Finding[]> {
+  return Promise.all(GENIUS_ISSUERS.map(async issuer => {
+    const pdf = await get(issuer.report.sourcePdfUrl);
+    const label = `GENIUS ${issuer.ticker}`;
+    if (pdf.status === 403) return { issuer: label, level: 'UNREACHABLE' as Level, message: 'fetch_blocked: HTTP 403. A person checks the issuer page; this is not marked stale.', url: issuer.report.sourcePdfUrl };
+    if (!pdf.ok) return { issuer: label, level: 'UNREACHABLE' as Level, message: `GENIUS PDF returned HTTP ${pdf.status || 'no response'}.`, url: issuer.report.sourcePdfUrl };
+    const hash = sha256(pdf.bytes);
+    return hash === issuer.report.sourcePdfSha256
+      ? { issuer: label, level: 'OK' as Level, message: 'GENIUS PDF bytes match the stored SHA-256.', url: issuer.report.sourcePdfUrl }
+      : { issuer: label, level: 'PDF_CHANGED' as Level, message: `GENIUS PDF SHA-256 is now ${hash}; stored ${issuer.report.sourcePdfSha256}. Read the new PDF before updating src/content/genius-act.ts.`, url: issuer.report.sourcePdfUrl };
+  }));
+}
+
 async function pdfHashes(): Promise<Finding[]> {
   return Promise.all(ISSUER_REPORTS.filter(r => r.sourcePdfUrl).map(async r => {
     const pdf = await get(r.sourcePdfUrl!);
@@ -227,6 +243,7 @@ async function main() {
     state.seen[key] = [...new Set([...seen, ...c.links])].sort();
   }
   findings.push(...await pdfHashes());
+  findings.push(...await geniusActPdfHashes());
   // Calendar: reports due soon or past their computed date, and a stale registry date.
   const day0 = started.toISOString().slice(0, 10);
   for (const r of ISSUER_REPORTS) {

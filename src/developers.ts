@@ -82,6 +82,8 @@ ${vaultRows}
 ${row('GET', '/api/tokens', 'XRPL readings; ?ledger=solana, stellar, ethereum or all. Volumes are per ledger, never added together', '/api/tokens')}
 ${row('GET', '/api/tokens/{id}', 'One token reading', '/api/tokens/solana-paxg')}
 ${row('GET', '/api/attestations', 'Issuer report registry: reserve date, signed date, engagement, firm, PDF SHA-256, next report expected by, report coverage per network', '/api/attestations')}
+${row('GET', '/api/genius-act', 'GENIUS Act v1 baseline matrix for eight U.S. issuers. PDF figures only. On-chain supply is Not measured.', '/api/genius-act')}
+${row('GET', '/api/genius-act/{issuerId}', 'One GENIUS Act issuer row, keyed by legal entity and contract', '/api/genius-act/usdc')}
 ${row('GET', '/api/corrections', 'Dated corrections log', '/api/corrections')}
 ${row('GET', '/api/escrow-readiness', 'XRPL allowTrustLineLocking (XLS-85) per tracked token', '/api/escrow-readiness')}
 ${row('GET', '/api/commodities', 'Commodity classes and tracked token ids', '/api/commodities')}

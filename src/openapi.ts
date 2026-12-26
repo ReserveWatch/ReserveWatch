@@ -307,6 +307,22 @@ export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unkno
           },
         },
       },
+      '/api/genius-act': {
+        get: {
+          operationId: 'listGeniusActIssuers',
+          summary: 'GENIUS Act v1 baseline matrix for eight U.S. issuers',
+          description: 'English-only curated snapshot. Figures come from issuer PDFs. PDF coverage uses two figures from the same report and date. On-chain supply is Not measured. Not a grade and not investment advice.',
+          responses: { '200': json({ type: 'object', additionalProperties: true }, 'Baseline matrix.') },
+        },
+      },
+      '/api/genius-act/{issuerId}': {
+        get: {
+          operationId: 'getGeniusActIssuer',
+          summary: 'One GENIUS Act issuer row',
+          parameters: [{ name: 'issuerId', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { '200': json({ type: 'object', additionalProperties: true }, 'One issuer.'), '404': err('Unknown issuer id.') },
+        },
+      },
       '/api/attestations': {
         get: {
           operationId: 'listAttestations',

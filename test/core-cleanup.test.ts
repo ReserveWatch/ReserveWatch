@@ -84,7 +84,7 @@ test('homepage leads with the cross-ledger summary and keeps Commodity in the ti
       const page = await get(path);
       assert.ok(page.status === 200 || page.status === 503, `${path} ${page.status}`);
     }
-    assert.equal((await get('/genius-act')).status, 404);
+    assert.equal((await get('/genius-act')).status, 200);
     assert.equal((await get('/es/genius-act')).status, 404);
   });
 });
