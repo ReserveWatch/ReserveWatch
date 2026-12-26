@@ -33,6 +33,7 @@ const paths = [
   ...NEWS_TAGS.filter(tag => newsByTag(tag).length > 0).map(tag => `/news/tag/${tag}`),
   '/disclaimer', '/terms', '/contact', '/privacy', '/license', '/developers', '/snapshots', '/briefs', '/learn', '/vaults',
   '/compare/paxg-vs-xaut', '/reports', '/reports/2026-11',
+  '/genius-act', '/genius-act/usdc', '/genius-act/rlusd', '/genius-act/pyusd', '/genius-act/usd1', '/genius-act/sofid', '/genius-act/usat', '/genius-act/gusd', '/genius-act/usdp',
   '/es', '/ja', '/ko', '/es/attestations', '/ja/attestations', '/ko/attestations',
   '/es/compare/paxg-vs-xaut', '/ja/compare/paxg-vs-xaut', '/ko/compare/paxg-vs-xaut',
   '/es/learn/attestation-vs-audit-vs-proof-of-reserves', '/ja/learn/attestation-vs-audit-vs-proof-of-reserves', '/ko/learn/attestation-vs-audit-vs-proof-of-reserves',

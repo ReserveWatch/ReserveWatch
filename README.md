@@ -64,6 +64,7 @@ Optional: `cp .env.example .env` and edit. **No API keys are required.**
 Token ids: `meld-gld`, `meld-slv`, `unlisted-gold-rmeld` ("Unverified listing" — shown for transparency, not on Meld's published list), `assetiko-xaua`, `assetiko-xaga` (silver), `assetiko-xpta` (platinum), `bpg-xau`.
 
 - `/disclaimer`, `/terms`, `/contact` — public-launch info pages (linked in every page footer). Contact address set by `CONTACT_EMAIL` (default josh@thereservewatch.com).
+- `/genius-act` — English-only GENIUS Act v1 baseline readiness matrix for eight U.S. issuers, keyed by legal entity and contract. Issuer pages: `/genius-act/{id}`. JSON: `/api/genius-act` and `/api/genius-act/{id}`. CSV: `/genius-act.csv`. Not translated. Not a grade.
 
 ## Vault reserves (XRPL lending vaults, XLS-65 / XLS-66)
 Off unless `VAULTS_NETWORK` is set (`devnet` / `testnet` = noindex preview with a "Test network preview" banner; `mainnet` = public).

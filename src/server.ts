@@ -82,6 +82,8 @@ import { hubLinks, directoryRows } from './directory.js';
 import { historyCue, readingFactHtml, usdVolumeKind, type ReadingFact } from './token-facts.js';
 import { homeSummaryHtml, kinesisHubHtml, type HomeSummaryInput } from './content/home-summary.js';
 import { issuerTermsTableHtml } from './content/issuer-terms.js';
+import { GENIUS_ACT_API_PATH, GENIUS_ACT_CSV_PATH, GENIUS_ACT_PATH } from './content/genius-act.js';
+import { geniusActCsv, geniusActHubPage, geniusActIssuerPage, geniusActIssuerPayload, geniusActPayload } from './genius-act.js';
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
 const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
@@ -391,6 +393,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:12px}
 footer nav a{font-weight:650;text-decoration:none}
 .legal{max-width:min(42rem,100%)}.legal p,.legal li{line-height:1.6}
 .legal.legal-wide{max-width:100%}
+.legal-wide a,.legal-wide li,.legal-wide p,.legal-wide code{overflow-wrap:anywhere}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px 18px}
 .kv b{display:block;color:var(--rw-gold-ink);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;font-weight:750;margin-bottom:3px}
 .fail{color:var(--rw-critical)}
@@ -496,6 +499,7 @@ function currentSection(path: string | undefined): string {
   if (bare === '/alerts') return 'alerts';
   if (bare === '/state') return 'state';
   if (bare.startsWith('/compare/')) return 'compare';
+  if (bare === '/genius-act' || bare.startsWith('/genius-act/')) return 'genius-act';
   if (bare === '/commodities' || bare.startsWith('/commodities/') || bare === '/gold' || bare === '/silver' || bare === '/platinum' || bare === '/energy' || bare === '/diamonds' || bare.startsWith('/token/')) return 'commodities';
   return '';
 }
@@ -574,10 +578,11 @@ const page = (o: PageOpts) => {
     link(here('/state'), labels.state, 'state'),
     link(here('/faq'), labels.faq, 'faq'),
     link(here('/about'), labels.about, 'about'),
+    locale === 'en' ? link('/genius-act', 'GENIUS Act', 'genius-act') : '',
     paidNav(),
   ].join('');
   const primaryNav = `<button type="button" class="menu-btn" aria-expanded="false" aria-controls="site-nav">${esc(labels.menu)}</button><nav id="site-nav" class="primary" aria-label="${esc(labels.navPrimary)}">${primaryLinks}<details class="more"${MORE_SECTIONS.has(section) ? ' open' : ''}><summary>${esc(labels.more)}</summary><div class="more-panel">${moreLinks}</div></details></nav>`;
-  const footerNav = `<nav><a href="${here('/about')}">${esc(labels.about)}</a><a href="/independent">${esc(labels.independence)}</a><a href="${here('/commodities')}">${esc(labels.commodities)}</a><a href="${here('/methodology')}">${esc(labels.methodology)}</a><a href="${here('/snapshots')}">${esc(labels.weeklySnapshots)}</a><a href="${here('/news')}">${esc(labels.news)}</a><a href="${att}">${esc(copy.navAttestations)}</a><a href="${localizedHref(locale, '/compare/paxg-vs-xaut')}">${esc(copy.navCompare)}</a><a href="${here('/reports')}">${esc(labels.reports)}</a>${vaultLink}<a href="${here('/state')}">${esc(labels.state)}</a><a href="${here('/briefs')}">${esc(labels.briefs)}</a><a href="${here('/learn')}">${esc(labels.learn)}</a><a href="${here('/faq')}">${esc(labels.faq)}</a><a href="${here('/alerts')}">${esc(labels.alerts)}</a><a href="/disclaimer">${esc(labels.disclaimer)}</a><a href="/license">${esc(labels.dataLicense)}</a><a href="/terms">${esc(labels.terms)}</a><a href="/privacy">${esc(labels.privacy)}</a><a href="/contact">${esc(labels.contact)}</a><a href="${here('/developers')}">${esc(labels.apiMcp)}</a><a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">${esc(labels.onGlama)}</a>${paidNav()}</nav>`;
+  const footerNav = `<nav><a href="${here('/about')}">${esc(labels.about)}</a><a href="/independent">${esc(labels.independence)}</a><a href="${here('/commodities')}">${esc(labels.commodities)}</a><a href="${here('/methodology')}">${esc(labels.methodology)}</a><a href="${here('/snapshots')}">${esc(labels.weeklySnapshots)}</a><a href="${here('/news')}">${esc(labels.news)}</a><a href="${att}">${esc(copy.navAttestations)}</a><a href="${localizedHref(locale, '/compare/paxg-vs-xaut')}">${esc(copy.navCompare)}</a><a href="${here('/reports')}">${esc(labels.reports)}</a>${vaultLink}<a href="${here('/state')}">${esc(labels.state)}</a><a href="${here('/briefs')}">${esc(labels.briefs)}</a><a href="${here('/learn')}">${esc(labels.learn)}</a><a href="${here('/faq')}">${esc(labels.faq)}</a><a href="${here('/alerts')}">${esc(labels.alerts)}</a><a href="/disclaimer">${esc(labels.disclaimer)}</a><a href="/license">${esc(labels.dataLicense)}</a><a href="/terms">${esc(labels.terms)}</a><a href="/privacy">${esc(labels.privacy)}</a><a href="/contact">${esc(labels.contact)}</a><a href="${here('/developers')}">${esc(labels.apiMcp)}</a>${locale === 'en' ? '<a href="/genius-act">GENIUS Act</a>' : ''}<a href="https://glama.ai/mcp/connectors/com.thereservewatch/reserve-watch">${esc(labels.onGlama)}</a>${paidNav()}</nav>`;
   const bare = barePathOf(o.path);
   const isHome = bare === '/';
   const fromLd = crumbsFromLd(o.jsonLd);
@@ -3497,6 +3502,22 @@ function reportIssuePage(id: string): string | null {
   });
 }
 
+app.get(GENIUS_ACT_PATH, (_q, r) => { r.send(page(geniusActHubPage())); });
+app.get(GENIUS_ACT_CSV_PATH, (_q, r) => {
+  r.set('Content-Type', 'text/csv; charset=utf-8');
+  r.set('Content-Disposition', 'attachment; filename="genius-act.csv"');
+  r.send(geniusActCsv());
+});
+app.get(`${GENIUS_ACT_PATH}/:issuerId`, (q, r) => {
+  const out = geniusActIssuerPage(String(q.params.issuerId));
+  if (!out) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: `<h1>Not found</h1><p>Unknown issuer. <a href="${GENIUS_ACT_PATH}">See the GENIUS Act baseline</a>.</p>` }));
+  r.send(page(out));
+});
+app.get(GENIUS_ACT_API_PATH, (_q, r) => { r.json(geniusActPayload()); });
+app.get(`${GENIUS_ACT_API_PATH}/:issuerId`, (q, r) => {
+  const out = geniusActIssuerPayload(String(q.params.issuerId));
+  out ? r.json(out) : r.status(404).json({ error: 'not found' });
+});
 app.get('/attestations', (_q, r) => { r.send(attestationsPage('en', todayUtc())); });
 app.get(CALENDAR_PATH, (_q, r) => {
   const asOf = todayUtc();
