@@ -34,11 +34,11 @@ test('coverage is per network, measured only with a per-network count and a live
   const measured = coverageFor(pax, () => ({ supply: 442_849.432868, asOf: '2026-12-01T15:00:00.000Z' }));
   assert.equal(measured.status, 'MEASURED');
   assert.equal(measured.network, 'Ethereum');
-  assert.equal(measured.reportTokens, 442_891);
-  assert.equal(measured.reportCoversPct, 100.01);
+  assert.equal(measured.reportTokens, 442_851);
+  assert.equal(measured.reportCoversPct, 100);
   assert.equal(measured.supplyAsOf, '2026-12-01T15:00:00.000Z');
-  // The Ethereum line is used, not the 446,552 all-network total.
-  assert.equal(measured.label.includes('446,552'), false);
+  // The Ethereum line is used, not the 448,141 all-network total.
+  assert.equal(measured.label.includes('448,141'), false);
   const unread = coverageFor(pax, () => null);
   assert.equal(unread.status, 'NOT_MEASURED');
   assert.equal(unread.reportCoversPct, null);
@@ -165,7 +165,7 @@ test('sitemap, llms.txt and llms-full.txt list the registry, Ethereum and correc
   const full = llmsFullTxt({ updatedAt: '2026-12-01T00:00:00.000Z', xrplTokens: [], chainReadings: [], rlusdLock: null, xrplMarket: null, pages: [], ethReadings: [] });
   assert.match(full, /Next report expected by/);
   assert.match(full, /Corrections log/i);
-  assert.match(full, /fa03d2a471dacd39cf42c64df0031260f6a9c8e383b686e5f5826b30a1d18087/);
+  assert.match(full, /9c9f62806090796d8aceb2f6fa5ffaf6d80dfe238de7d137831d14736addafdb/);
   assert.match(full, /ethereum-paxg/);
 });
 

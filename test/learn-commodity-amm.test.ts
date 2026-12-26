@@ -117,6 +117,20 @@ test('new learn routes and the refreshed peg page render canonical JSON-LD', asy
     const hub = await get('/learn');
     assert.match(hub.html, /href="\/learn\/what-are-commodity-tokens"/);
     assert.match(hub.html, /href="\/learn\/xrpl-amm-commodity-tokens"/);
+    const home = await get('/');
+    assert.match(home.html, /href="\/learn\/what-are-commodity-tokens"/);
+    const commodities = await get('/commodities');
+    assert.match(commodities.html, /href="\/learn\/what-are-commodity-tokens"/);
+    const gold = await get('/gold');
+    assert.match(gold.html, /href="\/learn\/what-are-commodity-tokens"/);
+    for (const locale of ['es', 'ja', 'ko'] as const) {
+      const localHome = await get(`/${locale}`);
+      assert.match(localHome.html, new RegExp(`href="/${locale}/learn/what-are-commodity-tokens"`), locale);
+      const localCommodities = await get(`/${locale}/commodities`);
+      assert.match(localCommodities.html, new RegExp(`href="/${locale}/learn/what-are-commodity-tokens"`), locale);
+      const localGold = await get(`/${locale}/gold`);
+      assert.match(localGold.html, new RegExp(`href="/${locale}/learn/what-are-commodity-tokens"`), locale);
+    }
     const redeem = await get('/learn/commodity-token-redemption');
     assert.match(redeem.html, /href="\/learn\/what-are-commodity-tokens"/);
     const gloss = await get('/learn/glossary');

@@ -1048,7 +1048,7 @@ function listPage() {
     alternates: alternatePaths('/'),
     jsonLd: [orgLd(CONTACT_EMAIL), websiteLd(), datasetLd(snap?.updatedAt)],
     body: `<div class="mast"><h1>${esc(TAGLINE)}</h1>
-<p class="lede">Public readings for tokenized assets. XRPL is the default view. Solana, Stellar and Ethereum are the other tabs. Not a buy or sell list.</p>
+<p class="lede">Public readings for tokenized assets. XRPL is the default view. Solana, Stellar and Ethereum are the other tabs. Not a buy or sell list. A commodity token is a ledger record, not the metal itself: <a href="/learn/what-are-commodity-tokens">what commodity tokens are</a>.</p>
 ${mastReading('en')}
 ${newsSignupHtml()}
 ${ledgerSwitch('xrpl', ledgerBoard('xrpl'))}
@@ -2011,7 +2011,7 @@ function commoditiesIndex() {
       { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Tokenized commodities on the XRP Ledger', url: SITE_URL + '/commodities',
         hasPart: CLASS_PAGES.map(c => ({ '@type': 'WebPage', name: c.h1, url: SITE_URL + classHref(c.slug) })), publisher: orgRef() }],
     body: `<div class="legal"><h1>Tokenized commodities on the XRP Ledger</h1>
-<p class="notice"><b>Short version:</b> A commodity token is an IOU on the XRP Ledger that says it stands for something physical — gold, a megawatt-hour of electricity, a collection of diamonds, a silo of grain. The ledger can show how many tokens exist, who holds them and what the issuer is allowed to do (freeze, claw back). It <b>cannot</b> show that the physical goods exist. ReserveWatch reads the ledger part, honestly, for every class. Not investment advice; not an audit or proof of reserves.</p>
+<p class="notice"><b>Short version:</b> A commodity token is an IOU on the XRP Ledger that says it stands for something physical — gold, a megawatt-hour of electricity, a collection of diamonds, a silo of grain. The ledger can show how many tokens exist, who holds them and what the issuer is allowed to do (freeze, claw back). It <b>cannot</b> show that the physical goods exist. ReserveWatch reads the ledger part, honestly, for every class. Not investment advice; not an audit or proof of reserves. Plain definition: <a href="/learn/what-are-commodity-tokens">what commodity tokens are</a>.</p>
 <p>Today ReserveWatch runs live checks on <b>${TOKENS.length}</b> XRPL tokens across <b>${live.length}</b> classes (${esc(trackedClassList())}). Solana, Stellar, and Ethereum commodity tokens are linked from their class pages. Supplies are listed per ledger and never added together. No silver commodity token is tracked on Solana. Stellar silver is on the silver page. Every other class below has an explainer page that says plainly when no public XRPL issuer is tracked yet.</p>
 ${hubLinks('en', directoryRows())}
 ${groups}
@@ -2117,10 +2117,10 @@ ${freshNote(locale)}
 <p class="notice">${esc(pageNotice(locale, 'commodity'))}</p>
 <p>${esc(what)}</p>
 ${goldNote}
-${chain.length ? `<p>${esc(chain.map(t => `${t.name} (${t.ledger})`).join(' · '))}${c.slug === 'gold' ? ` · ${esc(ETH_TOKENS.map(t => `${t.name} (Ethereum)`).join(' · '))}` : ''}</p>` : ''}
+${chain.length || (c.slug === 'gold' && ETH_TOKENS.length) ? `<p>${[...chain.map(t => `<a href="${esc(localizedHref(locale, `/token/${t.id}`))}">${esc(t.name)}</a> (${t.ledger === 'solana' ? 'Solana' : 'Stellar'})`), ...(c.slug === 'gold' ? ETH_TOKENS.map(t => `<a href="${esc(localizedHref(locale, `/token/${t.id}`))}">${esc(t.name)}</a> (Ethereum)`) : [])].join(' · ')}</p>` : ''}
 ${tracked}
 ${hubLinks(locale, directoryRows().filter(row => row.commodity === c.slug))}
-<p class="muted"><a href="${esc(localizedHref(locale, '/methodology'))}">${esc(ui(locale).methodology)}</a> · <a href="${esc(localizedHref(locale, '/commodities'))}">${esc(ui(locale).commodities)}</a></p>
+<p class="muted"><a href="${esc(localizedHref(locale, '/learn/what-are-commodity-tokens'))}">${esc(localeLearnCopy(locale as ProseLocale, 'what-are-commodity-tokens').h1)}</a> · <a href="${esc(localizedHref(locale, '/methodology'))}">${esc(ui(locale).methodology)}</a> · <a href="${esc(localizedHref(locale, '/commodities'))}">${esc(ui(locale).commodities)}</a></p>
 ${citeLine(localPath, snap?.updatedAt, locale)}</div>`,
     });
   }
@@ -2136,6 +2136,7 @@ ${citeLine(localPath, snap?.updatedAt, locale)}</div>`,
     body: `<div class="legal legal-wide"><h1>${esc(c.h1)}</h1><p class="muted">Last updated ${LEGAL_UPDATED} · <a href="/commodities">All commodities</a></p>
 ${freshNote('en')}
 ${defs.length ? `<p class="answer">As of ${esc(readingDay())}, ReserveWatch tracks ${defs.length} ${esc(meta.name)} token${defs.length === 1 ? '' : 's'} on the XRP Ledger: ${esc(names)}.${chain.length ? ` Solana and Stellar list ${chain.length} more ${esc(meta.name)} commodity token${chain.length === 1 ? '' : 's'} on their own ledgers.` : c.slug === 'silver' ? ' No Solana or Stellar silver commodity token is tracked.' : ''}${c.slug === 'gold' ? ` Ethereum lists ${ETH_TOKENS.length} more. Supplies are listed per ledger and never added together.` : ''} The figures below are public ledger readings, not a buy or sell list.</p>` : ''}
+${c.slug === 'gold' ? `<p>A gold commodity token is a ledger record, not the metal. Plain definition: <a href="/learn/what-are-commodity-tokens">what commodity tokens are</a>.</p>` : ''}
 ${c.slug === 'diamonds' ? `<h2>How does diamond tokenization work?</h2><p>A diamond token is a record on a ledger that says it stands for a certified stone, or a share of a collection of stones. The ledger can show how many tokens exist and who holds them. It does not show that a stone is in a vault, and ReserveWatch does not check that. Longer explainer: <a href="/learn/how-diamond-tokenization-works">how diamond tokenization works</a>.</p>` : ''}
 <p class="notice"><b>Automated ledger readings, not advice.</b> ReserveWatch is not an audit, not proof of reserves and not investment advice. It does not tell anyone to buy, sell or hold a token.</p>
 <h2>What is a tokenized ${esc(c.noun ?? classLabel(c))} token?</h2><p>${c.what}</p>
@@ -2147,7 +2148,7 @@ ${chainClassSection(c)}
 ${c.elsewhere ? `<h2>Outside the XRP Ledger</h2><p>${esc(c.elsewhere)} These notes are context. They are not an endorsement and not a vault check.</p>` : ''}
 <h2>Questions to ask before relying on a ${esc(c.noun ?? classLabel(c))} token</h2><ul>${qs.map(q => `<li>${q}</li>`).join('')}</ul>
 ${classFaqs.length ? `<h2>Short answers</h2>${classFaqs.map(f => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}` : ''}
-<p class="muted">How labels are set: <a href="/methodology">methodology</a> · Data: <a href="/api/commodities/${c.slug}">/api/commodities/${c.slug}</a> and <a href="/api/tokens">/api/tokens</a> · <a href="/state">State of XRPL commodity tokens</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback &amp; freeze explained</a>${c.slug === 'diamonds' ? ' · <a href="/learn/how-diamond-tokenization-works">How diamond tokenization works</a>' : ''}${(c.slug === 'gold' || c.slug === 'silver' || c.slug === 'platinum') ? ' · <a href="/learn/commodity-token-redemption">How commodity token redemption works</a>' : ''}${c.slug === 'gold' ? ' · <a href="/learn/check-xrpl-gold-token-backing">Check an XRPL gold commodity token</a> · <a href="/learn/xrpl-gold-commodity-tokens">XRPL gold commodity tokens</a> · <a href="/learn/stellar-gold-commodity-tokens">Stellar gold commodity tokens</a> · <a href="/learn/verify-paxg-reserves-on-chain">Verify PAXG on-chain</a>' : ''}${c.slug === 'silver' ? ' · <a href="/learn/xrpl-silver-commodity-tokens">XRPL silver commodity tokens</a>' : ''}${related ? ` · Related: ${related}` : ''}</p>
+<p class="muted">How labels are set: <a href="/methodology">methodology</a> · Data: <a href="/api/commodities/${c.slug}">/api/commodities/${c.slug}</a> and <a href="/api/tokens">/api/tokens</a> · <a href="/state">State of XRPL commodity tokens</a> · <a href="/learn/what-are-commodity-tokens">What commodity tokens are</a> · <a href="/learn/clawback-freeze-trust-lines">Clawback &amp; freeze explained</a>${c.slug === 'diamonds' ? ' · <a href="/learn/how-diamond-tokenization-works">How diamond tokenization works</a>' : ''}${(c.slug === 'gold' || c.slug === 'silver' || c.slug === 'platinum') ? ' · <a href="/learn/commodity-token-redemption">How commodity token redemption works</a>' : ''}${c.slug === 'gold' ? ' · <a href="/learn/check-xrpl-gold-token-backing">Check an XRPL gold commodity token</a> · <a href="/learn/xrpl-gold-commodity-tokens">XRPL gold commodity tokens</a> · <a href="/learn/stellar-gold-commodity-tokens">Stellar gold commodity tokens</a> · <a href="/learn/verify-paxg-reserves-on-chain">Verify PAXG on-chain</a>' : ''}${c.slug === 'silver' ? ' · <a href="/learn/xrpl-silver-commodity-tokens">XRPL silver commodity tokens</a>' : ''}${related ? ` · Related: ${related}` : ''}</p>
 ${citeLine(path, snap?.updatedAt)}</div>` });
 }
 
@@ -3282,7 +3283,7 @@ function attestationsPage(locale: Locale, asOf: string): string {
   const latest = correctionsNewestFirst().slice(0, 3);
   const intro = locale === 'en'
     ? `<p class="cite-summary">For each tracked commodity token, ReserveWatch lists the issuer's latest published report: the reserve date, the date the firm signed, the engagement type in the report's own words, the firm, and the source PDF with its SHA-256. ${esc(ATTESTATION_DISCLAIMER)}</p>
-<p class="muted">Registry checked ${esc(ATTESTATION_CHECKED)}. Dates below are computed on ${esc(asOf)}. A missing date stays "Not published / none found". Each network is a separate row and is never added to another.</p>`
+<p class="muted">Registry checked ${esc(ATTESTATION_CHECKED)}. Dates below are computed on ${esc(asOf)}. A missing date stays "Not published / none found". Each network is a separate row and is never added to another. Each tracked token name opens that token's page.</p>`
     : attestationsLocaleIntro(locale, asOf, ATTESTATION_CHECKED);
   const links = locale === 'en'
     ? `<p>See also: <a href="${CALENDAR_PATH}">Report calendar: next expected dates</a> · <a href="/compare/paxg-vs-xaut">PAXG vs XAUT attestation facts</a> · <a href="/learn/attestation-vs-audit-vs-proof-of-reserves">Attestation vs audit vs proof of reserves</a> · <a href="/reports">Monthly reports</a>.</p>`
@@ -3386,7 +3387,7 @@ function localeHomePage(locale: Locale): string {
     alternates: alternatePaths('/'),
     jsonLd: [orgLd(CONTACT_EMAIL), websiteLd(), datasetLd(snap?.updatedAt)],
     body: `<div class="mast"><h1>${esc(copy.h1Home)}</h1>
-<p class="lede">${esc(copy.ledeHome)}</p>
+<p class="lede">${esc(copy.ledeHome)} <a href="${esc(localizedHref(locale, '/learn/what-are-commodity-tokens'))}">${esc(localeLearnCopy(locale as ProseLocale, 'what-are-commodity-tokens').h1)}</a>.</p>
 ${mastReading(locale)}
 ${newsSignupHtml(locale)}
 ${ledgerSwitch('xrpl', ledgerBoard('xrpl', locale), locale)}
@@ -4025,7 +4026,7 @@ function localeCommodities(locale: ProseLocale): string {
   return page({
     title, description: pageNotice(locale, 'commodity').slice(0, 155), path: localizedHref(locale, '/commodities'), locale,
     alternates: alternatePathsFor('/commodities'),
-    body: `<div class="legal"><h1>${esc(u.commodities)}</h1><p class="notice">${esc(pageNotice(locale, 'commodity'))}</p>${hubLinks(locale, directoryRows())}<ul>${items}</ul></div>`,
+    body: `<div class="legal"><h1>${esc(u.commodities)}</h1><p class="notice">${esc(pageNotice(locale, 'commodity'))}</p><p><a href="${esc(localizedHref(locale, '/learn/what-are-commodity-tokens'))}">${esc(localeLearnCopy(locale, 'what-are-commodity-tokens').h1)}</a></p>${hubLinks(locale, directoryRows())}<ul>${items}</ul></div>`,
   });
 }
 function localeLedger(id: string, locale: ProseLocale): string | null {

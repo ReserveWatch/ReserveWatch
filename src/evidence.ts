@@ -2,7 +2,7 @@
 // Labels stay Enabled / Not enabled / Not read / Not available. No grades and no seals.
 
 import { ATTESTATION_DISCLAIMER, presentAttestation, type CustodianDocument, type FreshnessView } from './content/attestations.js';
-import type { Locale } from './i18n/locales.js';
+import { localizedHref, type Locale } from './i18n/locales.js';
 import { freshnessText, ui } from './i18n/ui.js';
 import { TOKENS } from './config/tokens.js';
 import type { ChainReading } from './ledgers/read.js';
@@ -243,7 +243,7 @@ export function attestationsOverviewHtml(views: FreshnessView[], locale: Locale 
       ? `${view.coverage.reportCoversPct.toFixed(2)}%<div class="muted">${esc(fmtTokens(view.coverage.reportTokens))} in report · ${esc(fmtTokens(view.coverage.supplyToday))} on-chain ${esc((view.coverage.supplyAsOf ?? '').slice(0, 10))}</div>`
       : (locale === 'en' ? 'Not measured' : ui(locale).notMeasured);
     const yesNo = view.livePorFeed ? (locale === 'en' ? 'Yes' : ui(locale).yes) : (locale === 'en' ? 'No' : ui(locale).no);
-    return `<tr><td><a href="/token/${esc(view.tokenId)}">${esc(meta.name)}</a></td><td>${esc(meta.ledger)}</td><td>${esc(view.issuer)}</td><td>${esc(view.reserveDate ?? '—')}</td><td>${esc(view.reportSignedDate ?? '—')}</td><td>${esc(view.engagementType ?? '—')}</td><td>${esc(view.independentFirm ?? '—')}</td><td>${cadence}</td><td>${esc(next)}</td><td>${esc(freshnessText(view.label, locale))}</td><td>${cover}</td><td>${esc(yesNo)}</td><td>${src}</td></tr>`;
+    return `<tr><td><a href="${esc(localizedHref(locale, `/token/${view.tokenId}`))}">${esc(meta.name)}</a></td><td>${esc(meta.ledger)}</td><td>${esc(view.issuer)}</td><td>${esc(view.reserveDate ?? '—')}</td><td>${esc(view.reportSignedDate ?? '—')}</td><td>${esc(view.engagementType ?? '—')}</td><td>${esc(view.independentFirm ?? '—')}</td><td>${cadence}</td><td>${esc(next)}</td><td>${esc(freshnessText(view.label, locale))}</td><td>${cover}</td><td>${esc(yesNo)}</td><td>${src}</td></tr>`;
   }).join('');
   const h = locale === 'en' ? null : ui(locale);
   const heads = h

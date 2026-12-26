@@ -77,7 +77,7 @@ function compareNewest(issuer: string, report: IssuerReport, newest: string | nu
   return { issuer, level: 'OK', message: `Newest listed ${newest}; registry has ${report.reserveDate}.`, url, newestSeen: newest };
 }
 
-/** Paxos PAXG: each PDF link carries aria-label="Open October 2026 report". */
+/** Paxos PAXG: each PDF link carries aria-label="Open November 2026 report" (or another month). */
 async function paxos(): Promise<{ finding: Finding; links: string[] }> {
   const r = reportFor('Paxos');
   const page = await get(r.reportPageUrl);
@@ -147,17 +147,31 @@ async function dgld(): Promise<{ finding: Finding; links: string[] }> {
   return { finding, links };
 }
 
-/** Kinesis: the audits archive has a table ("April 2026 | View | Bureau Veritas") and exposes no PDF links. kinesis.money answers
- * scripts with HTTP 403 (a bot check). That is reported as needing a browser; it is not worked around. The archive was read in a
- * browser on 2026-12-08: newest entry April 2026. The Kinesis rows store the audit page https://kinesis.money/audit-april-2026/ as their source. */
+/** Kinesis: the audits archive lists months such as "October 2026". HTML pages on kinesis.money often answer scripts with HTTP 403.
+ * The October 2026 PDF at a public uploads URL is fetchable, so a 403 on the HTML page falls back to hashing that PDF. The HTML
+ * block itself is not worked around. */
 async function kinesis(): Promise<{ finding: Finding; links: string[] }> {
   const r = reportFor('Kinesis Money (KAU)');
-  const page = await get(r.reportPageUrl);
-  if (!page.ok) return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: 'UNREACHABLE', message: `HTTP ${page.status || 'no response'}. Needs a person with a browser: open https://kinesis.money/audits/ and compare the newest archive entry with the registry reserve date 2026-04-20.`, url: r.reportPageUrl }, links: [] };
-  const months = [...page.text.matchAll(/\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{4})\b/g)].map(m => `${m[2]}-${MONTHS[m[1].toLowerCase()]}`);
-  const links = [...new Set([...page.text.matchAll(/href="([^"]+\.pdf)"/gi)].map(m => new URL(m[1], r.reportPageUrl).href))];
-  const finding = compareNewest('Kinesis Money (KAU / KAG)', r, months.sort().at(-1) ?? null, r.reportPageUrl, 'month');
-  return { finding, links };
+  const archive = 'https://kinesis.money/audits/';
+  const page = await get(archive);
+  const html = page.ok ? page : await get(r.reportPageUrl);
+  if (html.ok) {
+    const months = [...html.text.matchAll(/\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{4})\b/g)].map(m => `${m[2]}-${MONTHS[m[1].toLowerCase()]}`);
+    const links = [...new Set([...html.text.matchAll(/href="([^"]+\.pdf)"/gi)].map(m => new URL(m[1], html === page ? archive : r.reportPageUrl).href))];
+    const finding = compareNewest('Kinesis Money (KAU / KAG)', r, months.sort().at(-1) ?? null, archive, 'month');
+    return { finding, links: r.sourcePdfUrl ? [...new Set([...links, r.sourcePdfUrl])] : links };
+  }
+  if (r.sourcePdfUrl) {
+    const pdf = await get(r.sourcePdfUrl);
+    if (pdf.ok) {
+      const hash = sha256(pdf.bytes);
+      if (r.sourcePdfSha256 && hash !== r.sourcePdfSha256) {
+        return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: 'PDF_CHANGED', message: `Registry PDF SHA-256 is now ${hash}; stored ${r.sourcePdfSha256}. The file at that URL changed.`, url: r.sourcePdfUrl }, links: [r.sourcePdfUrl] };
+      }
+      return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: 'OK', message: `HTML pages returned HTTP ${page.status || html.status || 'no response'}; registry PDF bytes match the stored SHA-256. Newest archive month still needs a person if the HTML stays blocked.`, url: r.sourcePdfUrl }, links: [r.sourcePdfUrl] };
+    }
+  }
+  return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: 'UNREACHABLE', message: `HTTP ${page.status || html.status || 'no response'}. Needs a person with a browser: open https://kinesis.money/audits/ and compare the newest archive entry with the registry reserve date ${r.reserveDate}.`, url: r.reportPageUrl }, links: [] };
 }
 
 /** XRPL issuers with no dated report on file: list PDF links and report-like words so a new one is noticed. */

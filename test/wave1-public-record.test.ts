@@ -60,15 +60,15 @@ test('the registry covers every tracked token, keeps report fields separate, and
     assert.equal(row.livePorFeed, false);
   }
   const pax = presentAttestation('solana-paxg', '2026-12-01', () => null);
-  assert.equal(pax.reserveDate, '2026-10-30');
-  assert.equal(pax.reportSignedDate, '2026-11-25');
+  assert.equal(pax.reserveDate, '2026-11-30');
+  assert.equal(pax.reportSignedDate, '2026-12-21');
   assert.equal(pax.independentFirm, 'KPMG LLP');
   assert.match(pax.engagementType!, /Examination/);
-  assert.equal(pax.sourcePdfUrl, 'https://framerusercontent.com/assets/MYK9AZ20FCoqgvSxOMgztIRvaM.pdf');
-  assert.equal(pax.sourcePdfSha256, 'fa03d2a471dacd39cf42c64df0031260f6a9c8e383b686e5f5826b30a1d18087');
+  assert.equal(pax.sourcePdfUrl, 'https://framerusercontent.com/assets/l9DYLigrfO3kNBvpX7ECGtlYBXE.pdf');
+  assert.equal(pax.sourcePdfSha256, '9c9f62806090796d8aceb2f6fa5ffaf6d80dfe238de7d137831d14736addafdb');
   assert.equal(pax.cadenceDays, 30);
   assert.equal(pax.status, 'WITHIN_STATED_CADENCE');
-  assert.equal(pax.nextReportExpectedBy, '2027-01-13');
+  assert.equal(pax.nextReportExpectedBy, '2027-02-13');
   assert.equal(pax.barLookupUrl, 'https://paxg.com');
   const xaut = presentAttestation('solana-xaut0', '2026-12-01', () => null);
   assert.equal(xaut.issuer.includes('XAUT'), true);
@@ -166,13 +166,13 @@ test('MCP tool results carry the reading, the canonical URL, and the disclaimer'
     params: { name: 'get_attestation_freshness', arguments: { tokenId: 'solana-paxg' } },
   }, { listTokens: () => ({ tokens: [] }), tokenReading: () => null, escrow: async () => ({ rows: [] }) });
   const result = (called.body as { result: { content: { text: string }[]; structuredContent: { canonicalUrl: string; disclaimer: string; data: { reportDate: string; reserveDate: string; reportSignedDate: string } } } }).result;
-  assert.match(result.content[0].text, /2026-10-30/);
-  assert.match(result.content[0].text, /fa03d2a471dacd39cf42c64df0031260f6a9c8e383b686e5f5826b30a1d18087/);
+  assert.match(result.content[0].text, /2026-11-30/);
+  assert.match(result.content[0].text, /9c9f62806090796d8aceb2f6fa5ffaf6d80dfe238de7d137831d14736addafdb/);
   assert.match(result.content[0].text, /https:\/\/thereservewatch\.com\/token\/solana-paxg/);
   assert.equal(result.structuredContent.disclaimer, PUBLIC_RECORD_DISCLAIMER);
-  assert.equal(result.structuredContent.data.reserveDate, '2026-10-30');
-  assert.equal(result.structuredContent.data.reportSignedDate, '2026-11-25');
-  assert.equal(result.structuredContent.data.reportDate, '2026-10-30');
+  assert.equal(result.structuredContent.data.reserveDate, '2026-11-30');
+  assert.equal(result.structuredContent.data.reportSignedDate, '2026-12-21');
+  assert.equal(result.structuredContent.data.reportDate, '2026-11-30');
   const note = await handleMcpMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, {
     listTokens: () => ({ tokens: [] }), tokenReading: () => null, escrow: async () => ({ rows: [] }),
   });

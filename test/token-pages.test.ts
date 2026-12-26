@@ -87,6 +87,28 @@ test('token pages carry a unique reading and strong pages link to tokens and led
     for (const token of TOKENS.filter(token => token.metal === 'DIAMOND')) {
       assert.match(diamonds, new RegExp(`href="/token/${token.id}"`), token.id);
     }
+    const gold = (await get('/gold')).html;
+    for (const token of TOKENS.filter(token => token.metal === 'XAU')) {
+      assert.match(gold, new RegExp(`href="/token/${token.id}"`), token.id);
+    }
+    for (const token of CHAIN_TOKENS.filter(token => token.classSlug === 'gold')) {
+      assert.match(gold, new RegExp(`href="/token/${token.id}"`), token.id);
+    }
+    for (const token of ETH_TOKENS) {
+      assert.match(gold, new RegExp(`href="/token/${token.id}"`), token.id);
+    }
+    const silver = (await get('/silver')).html;
+    for (const token of TOKENS.filter(token => token.metal === 'XAG')) {
+      assert.match(silver, new RegExp(`href="/token/${token.id}"`), token.id);
+    }
+    const attestations = (await get('/attestations')).html;
+    assert.match(attestations, /href="\/token\/ethereum-paxg"/);
+    assert.match(attestations, /href="\/token\/meld-gld"/);
+    const esGold = (await get('/es/gold')).html;
+    assert.match(esGold, /href="\/es\/token\/solana-paxg"/);
+    assert.match(esGold, /href="\/es\/token\/ethereum-paxg"/);
+    const esAttestations = (await get('/es/attestations')).html;
+    assert.match(esAttestations, /href="\/es\/token\/ethereum-paxg"/);
     assert.match(diamonds, /href="\/ledger\/solana"/);
     assert.match(diamonds, /href="\/ledger\/ethereum"/);
     assert.match(diamonds, /href="\/ledger\/all"/);
