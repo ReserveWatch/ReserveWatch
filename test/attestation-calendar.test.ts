@@ -23,10 +23,10 @@ test('every report with a stated cadence gets reserve date + cadence + 45 days, 
   assert.equal(data.graceDays, 45);
   assert.equal(REPORT_GRACE_DAYS, 45);
   const byId = new Map([...data.dated, ...data.undatedWithReport, ...data.noReport].map(r => [r.tokenId, r]));
-  // Paxos: 2026-10-30 + 30 days = 2026-11-29; + 45 = 2027-01-13.
-  assert.equal(byId.get('ethereum-paxg')!.nextReserveDate, '2026-11-29');
-  assert.equal(byId.get('ethereum-paxg')!.nextReportExpectedBy, '2027-01-13');
-  assert.equal(byId.get('solana-paxg')!.nextReportExpectedBy, '2027-01-13');
+  // Paxos: 2026-11-30 + 30 days = 2026-12-30; + 45 = 2027-02-13.
+  assert.equal(byId.get('ethereum-paxg')!.nextReserveDate, '2026-12-30');
+  assert.equal(byId.get('ethereum-paxg')!.nextReportExpectedBy, '2027-02-13');
+  assert.equal(byId.get('solana-paxg')!.nextReportExpectedBy, '2027-02-13');
   // Tether: 2026-09-30 + 90 + 45 = 2027-02-12.
   assert.equal(byId.get('ethereum-xaut')!.nextReportExpectedBy, '2027-02-12');
   // Matrixdock, VNX: no stated cadence, so no date is computed.
@@ -34,12 +34,12 @@ test('every report with a stated cadence gets reserve date + cadence + 45 days, 
     assert.equal(byId.get(id)!.nextReportExpectedBy, null, id);
     assert.ok(data.undatedWithReport.some(r => r.tokenId === id), id);
   }
-  // Kinesis states a twice-a-year cadence: 2026-04-20 + 182 + 45 = 2026-12-03, which is before 2026-12-08.
+  // Kinesis states a twice-a-year cadence: 2026-10-26 + 182 + 45 = 2027-06-10.
   const kau = byId.get('kinesis-kau')!;
-  assert.equal(kau.nextReportExpectedBy, '2026-12-03');
-  assert.equal(kau.daysUntilExpectedBy, -5);
-  assert.equal(byId.get('kinesis-kag')!.nextReportExpectedBy, '2026-12-03');
-  assert.equal(kau.statusLabel, "Overdue per issuer's stated cadence");
+  assert.equal(kau.nextReportExpectedBy, '2027-06-10');
+  assert.equal(kau.daysUntilExpectedBy, 184);
+  assert.equal(byId.get('kinesis-kag')!.nextReportExpectedBy, '2027-06-10');
+  assert.equal(kau.statusLabel, "Within issuer's stated cadence");
   // Dated rows are sorted soonest first.
   const dates = data.dated.map(r => r.nextReportExpectedBy!);
   assert.deepEqual(dates, [...dates].sort());
@@ -67,26 +67,27 @@ test('registry-only rows stay out of the tracked-token list, have no token page 
   assert.ok(html.includes('/token/ethereum-paxg'));
 });
 
-test('XAGm uses the issuer silver report; Kinesis is read from the issuer audit page and stores no hash', () => {
+test('XAGm uses the issuer silver report; Kinesis is read from the issuer October 2026 PDF', () => {
   const xagm = attestationFor('matrixdock-xagm');
   assert.match(xagm.sourcePdfUrl!, /Silver%20Bureau%20Veritas%20Audit%20Jul%202026\.pdf$/);
   assert.match(xagm.sourcePdfSha256!, /^[0-9a-f]{64}$/);
   assert.match(xagm.metalStated!, /Sixty-six \(66\)/);
   for (const id of ['kinesis-kau', 'kinesis-kag']) {
     const k = attestationFor(id);
-    assert.equal(k.sourcePdfSha256, null);
-    assert.match(k.registryNote!, /in a browser on 2026-12-08/);
+    assert.equal(k.sourcePdfSha256, 'dae78f51621bccce6be8eb8759b60ba74fc5265fbe1fedfc52c5dddf989c5dfc');
+    assert.match(k.registryNote!, /KM-Audit-Oct-2026\.pdf on 2026-12-25/);
     assert.equal(/search index/.test(k.registryNote!), false);
-    assert.equal(k.reportSignedDate, '2026-06-03');
-    assert.equal(k.reserveDate, '2026-04-20');
-    assert.equal(k.sourcePdfUrl, null);
-    assert.equal(k.reportPageUrl, 'https://kinesis.money/audit-april-2026/');
-    assert.equal(k.independentFirm, "Inspectorate International (the Kinesis letter); Bureau Veritas (the issuer's audits archive)");
+    assert.equal(k.reportSignedDate, '2026-12-03');
+    assert.equal(k.reserveDate, '2026-10-26');
+    assert.equal(k.sourcePdfUrl, 'https://kinesis.money/wp-content/uploads/2026/12/KM-Audit-Oct-2026.pdf');
+    assert.equal(k.reportPageUrl, 'https://kinesis.money/audit-october-2026/');
+    assert.match(k.independentFirm!, /Bureau Veritas Commodities UK Limited/);
     assert.equal(k.cadenceDays, 182);
     assert.equal(k.networkCounts!.length, 1);
+    assert.equal(k.registryCheckedDate, ATTESTATION_CHECKED);
   }
-  assert.equal(attestationFor('kinesis-kau').networkCounts![0].tokens, 2_565_133.465);
-  assert.equal(attestationFor('kinesis-kag').networkCounts![0].tokens, 3_683_448.057);
+  assert.equal(attestationFor('kinesis-kau').networkCounts![0].tokens, 2_738_630.092);
+  assert.equal(attestationFor('kinesis-kag').networkCounts![0].tokens, 3_672_140.447);
   assert.ok(ISSUER_REPORTS.some(r => r.issuer === 'Kinesis Money (KAU)'));
   assert.equal(presentRegistryOnly('2026-12-08', () => null).length, 3);
 });
@@ -98,15 +99,16 @@ test('calendar page, ICS, and sitemap are public, plain, and free of grades or c
   assert.match(html, /id="rule"/);
   assert.match(html, /45 days/);
   assert.match(html, /Not computed/);
-  assert.match(html, /No report after the 2026-04-20 reserve date is listed on the issuer&#39;s audits page as of 2026-12-08\./);
+  assert.match(html, /2026-10-26/);
   assert.equal(/2026-05-28/.test(html), false);
+  assert.equal(/2026-04-20/.test(html), false);
   assert.match(CALENDAR_RULE_PLAIN, /per token and per network/);
   assert.match(CALENDAR_RULE_PLAIN, /never added across networks/);
   const ics = calendarIcs(data, 'https://thereservewatch.com');
   assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
   assert.match(ics, /END:VCALENDAR\r\n$/);
   assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, data.dated.length);
-  assert.match(ics, /DTSTART;VALUE=DATE:20270113/);
+  assert.match(ics, /DTSTART;VALUE=DATE:20270213/);
   for (const re of FORBIDDEN) assert.equal(re.test(ics), false, `${re}`);
   const xml = sitemapXml('2026-12-08', '2026-11-22');
   assert.match(xml, new RegExp(`<loc>https://thereservewatch\\.com${CALENDAR_PATH.replace(/\//g, '\\/')}</loc><lastmod>${ATTESTATION_CHECKED}</lastmod>`));
@@ -124,7 +126,7 @@ test('HTTP: calendar page, ics, API, and the link from /attestations', async () 
     assert.match(page, /<title>Commodity token report calendar · ReserveWatch<\/title>/);
     assert.match(page, /rel="canonical" href="https:\/\/thereservewatch\.com\/attestations\/calendar"/);
     assert.equal(/noindex/.test(page), false);
-    assert.match(page, /2027-01-13/);
+    assert.match(page, /2027-02-13/);
     assert.match(page, /Kinesis/);
     const ics = await fetch(base + CALENDAR_ICS_PATH);
     assert.equal(ics.status, 200);

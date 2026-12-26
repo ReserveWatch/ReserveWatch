@@ -8,7 +8,7 @@ import { CHAIN_TOKENS } from '../ledgers/registry.js';
 import { ETH_TOKENS } from '../ledgers/ethereum.js';
 
 /** Date the registry rows were last re-read against the issuer pages. */
-export const ATTESTATION_CHECKED = '2026-12-08';
+export const ATTESTATION_CHECKED = '2026-12-25';
 /**
  * Publication grace added after the issuer's next stated reserve date before a report is
  * "Overdue per issuer's stated cadence". On 2026-12-01 the latest reports were published 17 to 31
@@ -179,26 +179,26 @@ export interface FreshnessView extends AttestationEntry {
 
 const PAXOS_REPORT: IssuerReport = {
   issuer: 'Paxos',
-  reserveDate: '2026-10-30',
-  reserveAsOfText: 'as of October 30, 2026 at 5:00 PM Eastern Time',
-  reportSignedDate: '2026-11-25',
+  reserveDate: '2026-11-30',
+  reserveAsOfText: 'as of November 30, 2026 at 5:00 PM Eastern Time',
+  reportSignedDate: '2026-12-21',
   engagementType: "Independent Accountants' Examination Report (examination of management's assertion)",
   engagementStandard: 'Attestation standards established by the American Institute of Certified Public Accountants',
   independentFirm: 'KPMG LLP',
   reportPageUrl: 'https://www.paxos.com/transparency/paxg',
-  sourcePdfUrl: 'https://framerusercontent.com/assets/MYK9AZ20FCoqgvSxOMgztIRvaM.pdf',
-  sourcePdfSha256: 'fa03d2a471dacd39cf42c64df0031260f6a9c8e383b686e5f5826b30a1d18087',
+  sourcePdfUrl: 'https://framerusercontent.com/assets/l9DYLigrfO3kNBvpX7ECGtlYBXE.pdf',
+  sourcePdfSha256: '9c9f62806090796d8aceb2f6fa5ffaf6d80dfe238de7d137831d14736addafdb',
   cadenceDays: 30,
   cadenceStatement: 'Paxos: "We publish monthly reserve reports on Paxos-issued digital assets."',
   cadenceSourceUrl: 'https://www.paxos.com/transparency/paxg',
   networkCounts: [
-    { network: 'Ethereum', tokens: 442_891, basis: 'Exhibit A line a, Total PAXG natively minted tokens, Blockchain Ethereum' },
-    { network: 'Solana', tokens: 3_211, basis: 'Exhibit A line a, Total PAXG natively minted tokens, Blockchain Solana' },
+    { network: 'Ethereum', tokens: 442_851, basis: 'Exhibit A line a, Total PAXG natively minted tokens, Blockchain Ethereum' },
+    { network: 'Solana', tokens: 4_435, basis: 'Exhibit A line a, Total PAXG natively minted tokens, Blockchain Solana' },
     { network: 'Robinhood', tokens: 10, basis: 'Exhibit A line a, Total PAXG natively minted tokens, Blockchain Robinhood' },
-    { network: 'Base', tokens: 440, basis: 'Exhibit A line a, Total PAXG natively minted tokens, Blockchain Base' },
+    { network: 'Base', tokens: 845, basis: 'Exhibit A line a, Total PAXG natively minted tokens, Blockchain Base' },
   ],
-  reportStatedTotal: 'Exhibit A line a, Total column: 446,552 PAXG natively minted tokens; line d: 444,601 PAXG redeemable tokens outstanding',
-  metalStated: 'Exhibit B: 446,552 fine troy ounces of London Good Delivery gold',
+  reportStatedTotal: 'Exhibit A line a, Total column: 448,141 PAXG natively minted tokens; line d: 447,727 PAXG redeemable tokens outstanding (414 temporarily access-restricted nonredeemable)',
+  metalStated: 'Exhibit B: 448,142 fine troy ounces of London Good Delivery gold',
   barLookupUrl: 'https://paxg.com',
   livePorFeed: false,
   livePorName: null,
@@ -342,55 +342,54 @@ const MATRIXDOCK_XAGM_REPORT: IssuerReport = {
   registryCheckedDate: ATTESTATION_CHECKED,
 };
 
-const KINESIS_STATUS_DETAIL =
-  'No report after the 2026-04-20 reserve date is listed on the issuer\'s audits page as of 2026-12-08.';
-
-const KINESIS_AUDIT_PAGE = 'https://kinesis.money/audit-april-2026/';
+const KINESIS_AUDIT_PAGE = 'https://kinesis.money/audit-october-2026/';
 const KINESIS_ARCHIVE = 'https://kinesis.money/audits/';
+const KINESIS_PDF = 'https://kinesis.money/wp-content/uploads/2026/12/KM-Audit-Oct-2026.pdf';
 const KINESIS_NOTE =
-  'Read from the issuer\'s audit page https://kinesis.money/audit-april-2026/ and the audits archive https://kinesis.money/audits/ in a browser on 2026-12-08. ' +
-  'No PDF hash is stored because the issuer page shows no downloadable PDF. ' +
-  'The letter on the audit page is dated 3 June 2026; that letter date is stored as the report date. ' +
-  'The letter says the audit was conducted by Inspectorate International; the issuer\'s audits archive names Bureau Veritas as auditor. ' +
-  'No report after the 2026-04-20 reserve date is listed on the issuer\'s audits page as of 2026-12-08.';
+  'Read from the issuer PDF https://kinesis.money/wp-content/uploads/2026/12/KM-Audit-Oct-2026.pdf on 2026-12-25. ' +
+  'The audits archive https://kinesis.money/audits/ lists October 2026 as the newest entry, audited by Bureau Veritas, gold and silver. ' +
+  'kinesis.money HTML pages returned HTTP 403 to scripts; the PDF and the five page images linked from https://kinesis.money/audit-october-2026/ were fetched from the issuer host. ' +
+  'The Kinesis Money letter in the PDF is dated 7 December 2026. The Bureau Veritas Commodities UK Limited letter is dated 3 December 2026; that firm date is stored as the report signed date. ' +
+  'The Kinesis letter gives inventory and circulation figures as of 26 October 2026. Bureau Veritas names 28 October 2026 as the Audit Reference Date and attendance from 28 October to 3 November 2026. ' +
+  'The Kinesis letter says the audit was conducted by Inspectorate International; the ABX letter says Inspectorate International is a Bureau Veritas company.';
 
 /** Kinesis KAU (gold). Issuer: Kinesis Money. */
 const KINESIS_KAU_REPORT: IssuerReport = {
   issuer: 'Kinesis Money (KAU)',
-  reserveDate: '2026-04-20',
-  reserveAsOfText: 'Allocated Bullion Exchange inventory report of 20 April 2026; the letter says the independent audit was undertaken over 21 to 24 April 2026',
-  reportSignedDate: '2026-06-03',
-  engagementType: 'Kinesis letter of 3 June 2026 presenting the results of its "latest independent audit and holdings verification" (the letter names no engagement standard)',
+  reserveDate: '2026-10-26',
+  reserveAsOfText: 'Allocated Bullion Exchange inventory report of 26 October 2026; the Kinesis letter gives circulation as of ledger number 46115280, Mon, 26 Oct 2026. Bureau Veritas names 28 October 2026 as the Audit Reference Date; attendance 28 October to 3 November 2026',
+  reportSignedDate: '2026-12-03',
+  engagementType: 'Bureau Veritas Commodities UK Limited metal audit letter of 3 December 2026, "in accordance with the agreed procedures for the Audit Reference Date of 28 October 2026" (the letter names no engagement standard). Kinesis letter of 7 December 2026 presents the results of its "latest independent audit and holdings verification"',
   engagementStandard: null,
-  independentFirm: 'Inspectorate International (the Kinesis letter); Bureau Veritas (the issuer\'s audits archive)',
+  independentFirm: 'Bureau Veritas Commodities UK Limited (the signed report); Inspectorate International, a Bureau Veritas company (the Kinesis and ABX letters of 7 December 2026)',
   reportPageUrl: KINESIS_AUDIT_PAGE,
-  sourcePdfUrl: null,
-  sourcePdfSha256: null,
+  sourcePdfUrl: KINESIS_PDF,
+  sourcePdfSha256: 'dae78f51621bccce6be8eb8759b60ba74fc5265fbe1fedfc52c5dddf989c5dfc',
   cadenceDays: 182,
   cadenceStatement: 'Kinesis audits page: "Independent third-party audits are conducted biannually" and "two times a year". Stored as 182 days.',
   cadenceSourceUrl: KINESIS_ARCHIVE,
   networkCounts: [
-    { network: 'Kinesis', tokens: 2_565_133.465, basis: 'Kinesis letter of 3 June 2026: KAU in circulation as of ledger number 43137668, 20 April 2026 (one KAU per gram of gold)' },
+    { network: 'Kinesis', tokens: 2_738_630.092, basis: 'Kinesis letter of 7 December 2026: KAU in circulation as of ledger number 46115280, Mon, 26 Oct 2026 (one KAU per gram of gold)' },
   ],
   reportStatedTotal: null,
-  metalStated: 'Kinesis letter of 3 June 2026: "Gold (9999 fine equivalent): 2,567,133.466g". The letter adds that Kinesis carries an additional 2 x 1kg 9999 gold bars as reserve.',
+  metalStated: 'Kinesis letter of 7 December 2026: "Gold (9999 fine equivalent): 2,741,630.092g". The letter adds that Kinesis carries an additional 3 x 1kg 9999 gold bars as reserve. Bureau Veritas letter of 3 December 2026: reconciled 2,741,630.092g fine gold.',
   barLookupUrl: null,
   livePorFeed: false,
   livePorName: null,
   livePorUrl: null,
-  registryCheckedDate: '2026-12-08',
+  registryCheckedDate: ATTESTATION_CHECKED,
   registryNote: KINESIS_NOTE,
-  statusDetail: KINESIS_STATUS_DETAIL,
 };
 
-/** Kinesis KAG (silver). Same letter as KAU. */
+/** Kinesis KAG (silver). Same PDF as KAU. */
 const KINESIS_KAG_REPORT: IssuerReport = {
   ...KINESIS_KAU_REPORT,
   issuer: 'Kinesis Money (KAG)',
+  reserveAsOfText: 'Allocated Bullion Exchange inventory report of 26 October 2026; the Kinesis letter gives circulation as of ledger number 46138190, Mon, 26 Oct 2026. Bureau Veritas names 28 October 2026 as the Audit Reference Date; attendance 28 October to 3 November 2026',
   networkCounts: [
-    { network: 'Kinesis', tokens: 3_683_448.057, basis: 'Kinesis letter of 3 June 2026: KAG in circulation as of ledger number 43174022, 20 April 2026 (one KAG per troy ounce of silver)' },
+    { network: 'Kinesis', tokens: 3_672_140.447, basis: 'Kinesis letter of 7 December 2026: KAG in circulation as of ledger number 46138190, Mon, 26 Oct 2026 (one KAG per troy ounce of silver)' },
   ],
-  metalStated: 'Kinesis letter of 3 June 2026: "Silver (999 fine equivalent): 3,688,827.985ozt". The letter adds that Kinesis carries an additional 5 x ~1000ozt 999 silver bars as reserve.',
+  metalStated: 'Kinesis letter of 7 December 2026: "Silver (999 fine equivalent): 3,677,235.278ozt". The letter adds that Kinesis carries an additional 5 x ~1000ozt 999 silver bars as reserve. Bureau Veritas letter of 3 December 2026: reconciled 3,677,235.278ozt fine silver.',
 };
 
 /** Which report each tracked token points at, and the network name the report uses for it. */

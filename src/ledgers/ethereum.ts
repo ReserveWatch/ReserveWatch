@@ -51,7 +51,7 @@ export const ETH_TOKENS: EthToken[] = [
     address: '0x45804880De22913dAFE09f4980848ECE6EcbAf78',
     website: 'https://www.paxos.com/pax-gold',
     sourceUrl: 'https://docs.paxos.com/guides/stablecoin/paxg/mainnet',
-    sourceQuote: 'Paxos developer docs, PAXG mainnet token addresses: "Ethereum Mainnet 0x45804880De22913dAFE09f4980848ECE6EcbAf78". The KPMG report as of October 30, 2026 names the same contract for "Blockchain Ethereum".',
+    sourceQuote: 'Paxos developer docs, PAXG mainnet token addresses: "Ethereum Mainnet 0x45804880De22913dAFE09f4980848ECE6EcbAf78". The KPMG report as of November 30, 2026 names the same contract for "Blockchain Ethereum".',
     explorerUrl: 'https://etherscan.io/token/0x45804880De22913dAFE09f4980848ECE6EcbAf78',
     barLookupUrl: 'https://paxg.com',
     controls: {

@@ -18,9 +18,9 @@ registry report is unchanged and none is flagged or unreachable. A person review
 ## What still needs a person
 
 - Reading any new PDF and entering its dates, engagement type, firm, counts, and SHA-256. The script never edits a report row.
-- **Kinesis (KAU, KAG).** kinesis.money returns HTTP 403 (a bot check) to scripts, so the checker reports it as `UNREACHABLE`
-  and a person checks it in a browser. On 2026-12-08 a browser read of https://kinesis.money/audits/ found April 2026 as the newest
-  archive entry. The rows store the issuer's audit page https://kinesis.money/audit-april-2026/ as their source and no PDF hash,
-  because the issuer page shows no downloadable PDF.
+- **Kinesis (KAU, KAG).** kinesis.money HTML pages often return HTTP 403 (a bot check) to scripts. The October 2026 PDF at
+  https://kinesis.money/wp-content/uploads/2026/12/KM-Audit-Oct-2026.pdf is fetchable, so the checker hashes that file when the
+  HTML stays blocked. On 2026-12-25 the audits archive listed October 2026 as the newest entry. The rows store the audit page
+  https://kinesis.money/audit-october-2026/, that PDF URL, and the PDF SHA-256.
 - Assetiko pages (gold, silver, platinum) did not answer from the box on 2026-12-08. They have no dated report on file.
 - Issuers that state no cadence (Matrixdock, VNX): no date is computed. A cadence is stored only when the issuer states one.
