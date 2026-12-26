@@ -33,7 +33,7 @@ export const CLASS_PAGES: ClassPage[] = [
   {
     slug: 'gold', codes: ['XAU'],
     title: 'Gold commodity tokens · ReserveWatch',
-    h1: 'Tokenized gold on the XRP Ledger',
+    h1: 'Tokenized gold',
     description: 'Gold commodity tokens on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together. Not a vault check.',
     what: 'A tokenized gold token is a digital IOU that says it stands for a set amount of gold — often 1 gram or 1 troy ounce — held by the issuer or a vault partner. On the XRP Ledger you hold it through a trust line to the issuer\u2019s account. The token is only as good as the issuer\u2019s promise to redeem it; the ledger shows the token, not the metal.',
     pricing: SPOT_METAL('gold'),
@@ -45,7 +45,7 @@ export const CLASS_PAGES: ClassPage[] = [
   {
     slug: 'silver', codes: ['XAG'],
     title: 'Silver commodity tokens · ReserveWatch',
-    h1: 'Tokenized silver on the XRP Ledger',
+    h1: 'Tokenized silver',
     description: 'Silver commodity tokens on XRPL and Stellar. No Solana silver token is tracked. Not a vault check.',
     what: 'A tokenized silver token is an IOU that says it represents a fixed weight of silver — usually 1 gram or 1 troy ounce. Because silver is cheap per ounce and costly to store, fees and redemption minimums matter more than with gold. Check them before relying on a silver token.',
     pricing: SPOT_METAL('silver'),
@@ -132,8 +132,8 @@ export const CLASS_PAGES: ClassPage[] = [
   },
   {
     slug: 'diamonds', noun: 'diamond', codes: ['DIAMOND'],
-    title: 'How diamond tokenization works on XRPL · ReserveWatch',
-    h1: 'Tokenized diamonds on the XRP Ledger',
+    title: 'Diamond commodity tokens on XRPL · ReserveWatch',
+    h1: 'Tokenized diamonds',
     description: 'How diamond tokenization works: a diamond token is a ledger record of a stone or a collection, not the stone. See the diamond tokens tracked on XRPL.',
     what: 'Every diamond is different (cut, colour, clarity, carat), so there is no single diamond price the way there is for gold. A diamond token usually represents a share of a certified stone or a collection of stones held by a custodian. Its value depends on the appraisal and on whether holders can sell or redeem.',
     pricing: NO_SPOT('diamond', 'stone or collection'),

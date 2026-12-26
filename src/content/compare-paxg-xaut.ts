@@ -11,6 +11,7 @@ import {
 } from './attestation-fields.js';
 import { compareFaqs, faqBlockHtml } from './token-faqs.js';
 import { numbersDifferFaq, numbersDifferHtml } from './numbers-differ.js';
+import { compareIssuerTermRows, issuerTermsTableHtml } from './issuer-terms.js';
 import { breadcrumbLd, faqPageLd, SITE_URL, type SeoMeta } from '../seo.js';
 
 export const COMPARE_PATH = '/compare/paxg-vs-xaut';
@@ -65,7 +66,9 @@ ${field(L('coverage', "Report coverage of today's supply, per chain"), row => es
 ${field(L('next', 'Next report expected by'), row => esc(dateOr(row.nextReport)))}
 ${field(L('sha', 'Source PDF SHA-256'), row => esc(statedOr(row.sourcePdfSha256)))}
 ${field(L('source', 'Issuer report'), row => urlCell(row.officialReportUrl, L('reportLink', 'Report page')))}
-</table></div>`;
+${compareIssuerTermRows(labels)}
+</table></div>
+${issuerTermsTableHtml('gold')}`;
 }
 
 export function compareArticleHtml(asOf: string): string {
