@@ -80,6 +80,8 @@ import { localeBriefCopy, localeCommodityCopy, localeLearnCopy, localeLedgerCopy
 import { analyticsAuthorized, analyticsReport, beaconSameOrigin, flushAnalytics, noteConfirmedView, notePageView, parseDays, presentedToken, selfOptOut, useAnalyticsDir } from './analytics.js';
 import { hubLinks, directoryRows } from './directory.js';
 import { historyCue, readingFactHtml, usdVolumeKind, type ReadingFact } from './token-facts.js';
+import { homeSummaryHtml, kinesisHubHtml, type HomeSummaryInput } from './content/home-summary.js';
+import { issuerTermsTableHtml } from './content/issuer-terms.js';
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
 const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
@@ -1076,6 +1078,22 @@ function mastReading(locale: Locale = 'en'): string {
   const when = snap?.updatedAt ? etTag(snap.updatedAt, locale) : esc(labels.notMeasured);
   return `<p class="mast-when">${esc(labels.readingAsOf)} ${when} · <a href="${esc(href)}">${esc(labels.latestSnapshot)}</a></p>`;
 }
+function silverSpotFallback(): number | null {
+  const silver = snap?.tokens.find(token => token.metal === 'XAG' && token.spot?.usdPerOz != null && token.spot.unsupported !== true);
+  return silver?.spot.usdPerOz ?? chainReadings.find(row => row.commodity === 'XAG' && row.spotUsd != null)?.spotUsd ?? null;
+}
+function homeSummaryInput(): HomeSummaryInput {
+  return {
+    snap, chainReadings, ethReadings,
+    goldSpotUsd: goldSpotFallback().usd ?? chainReadings.find(row => row.commodity === 'XAU' && row.spotUsd != null)?.spotUsd ?? null,
+    silverSpotUsd: silverSpotFallback(),
+  };
+}
+function hubUpdatedIso(): string {
+  const snapDay = (snap?.updatedAt ?? '').slice(0, 10);
+  const days = [snapDay, ATTESTATION_CHECKED].filter(day => /^\d{4}-\d{2}-\d{2}$/.test(day));
+  return days.sort().at(-1) ?? ATTESTATION_CHECKED;
+}
 function listPage() {
   return page({
     title: 'ReserveWatch · Tokenized commodity reserve health',
@@ -1085,19 +1103,24 @@ function listPage() {
     body: `<div class="mast"><h1>${esc(TAGLINE)}</h1>
 <p class="lede">Public readings for tokenized assets. XRPL is the default view. Solana, Stellar and Ethereum are the other tabs. Not a buy or sell list. A commodity token is a ledger record, not the metal itself: <a href="/learn/what-are-commodity-tokens">what commodity tokens are</a>.</p>
 ${mastReading('en')}
+${homeSummaryHtml(homeSummaryInput())}
 ${newsSignupHtml()}
+${homeAnswer()}</div>
+<section id="xrpl-readings" class="below-fold">
+<h2>XRPL token readings</h2>
+<p class="muted">The cards below are the XRP Ledger token readings, including the Ctrl Alt diamond collections. Flagship cross-ledger figures are in the summary above. Supplies are not added across ledgers.</p>
 ${ledgerSwitch('xrpl', ledgerBoard('xrpl'))}
-${homeAnswer()}
 ${header()}
 ${legendRow()}
-${labelsFold('xrpl')}</div>
+${labelsFold('xrpl')}
 ${classStrip('xrpl')}
 ${hubLinks('en', directoryRows().filter(row => row.ledger === 'xrpl'))}
 ${activitySection('xrpl')}
 ${latestNewsHtml()}
 ${todayLine('xrpl')}
 ${bottomLedgerTables('xrpl')}
-${vaultsChrome() ? homeTile(vaultsSnap) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR)) : ''}` });
+${vaultsChrome() ? homeTile(vaultsSnap) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR)) : ''}
+</section>` });
 }
 
 const METAL_NAME: Record<string, string> = Object.fromEntries(Object.entries(COMMODITY_META).map(([k, v]) => [k, v.name]));
@@ -2153,6 +2176,8 @@ ${freshNote(locale)}
 <p class="notice">${esc(pageNotice(locale, 'commodity'))}</p>
 <p>${esc(what)}</p>
 ${goldNote}
+${c.slug === 'gold' || c.slug === 'silver' ? kinesisHubHtml(c.slug) : ''}
+${c.slug === 'gold' ? issuerTermsTableHtml('gold') : c.slug === 'silver' ? issuerTermsTableHtml('silver') : ''}
 ${chain.length || (c.slug === 'gold' && ETH_TOKENS.length) ? `<p>${[...chain.map(t => `<a href="${esc(localizedHref(locale, `/token/${t.id}`))}">${esc(t.name)}</a> (${t.ledger === 'solana' ? 'Solana' : 'Stellar'})`), ...(c.slug === 'gold' ? ETH_TOKENS.map(t => `<a href="${esc(localizedHref(locale, `/token/${t.id}`))}">${esc(t.name)}</a> (Ethereum)`) : [])].join(' · ')}</p>` : ''}
 ${tracked}
 ${['gold', 'silver', 'diamonds'].includes(c.slug) ? classDailyTrendSection(classTrendTokens(c), locale, DATA_DIR) : ''}
@@ -2166,14 +2191,17 @@ ${citeLine(localPath, snap?.updatedAt, locale)}</div>`,
     jsonLd: [
       breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Commodities', path: '/commodities' }, { name: cap(classLabel(c)), path }]),
       ...(classFaqs.length ? [faqPageLd(classFaqs)] : []),
-      { '@context': 'https://schema.org', '@type': 'Article', headline: c.h1, description: c.description, datePublished: '2026-10-30', dateModified: LEGAL_UPDATED_ISO,
+      { '@context': 'https://schema.org', '@type': 'Article', headline: c.h1, description: c.description, datePublished: '2026-10-30', dateModified: hubUpdatedIso(),
         mainEntityOfPage: SITE_URL + path, author: { '@id': SITE_URL + '/#organization' }, publisher: orgRef(),
         about: { '@type': 'Thing', name: meta.title } },
     ],
-    body: `<div class="legal legal-wide"><h1>${esc(c.h1)}</h1><p class="muted">Last updated ${LEGAL_UPDATED} · <a href="/commodities">All commodities</a></p>
+    body: `<div class="legal legal-wide"><h1>${esc(c.h1)}</h1><p class="muted">Last updated ${esc(longDate(hubUpdatedIso()))} · <a href="/commodities">All commodities</a></p>
 ${freshNote('en')}
 ${defs.length ? `<p class="answer">As of ${esc(readingDay())}, ReserveWatch tracks ${defs.length} ${esc(meta.name)} token${defs.length === 1 ? '' : 's'} on the XRP Ledger: ${esc(names)}.${chain.length ? ` Solana and Stellar list ${chain.length} more ${esc(meta.name)} commodity token${chain.length === 1 ? '' : 's'} on their own ledgers.` : c.slug === 'silver' ? ' No Solana or Stellar silver commodity token is tracked.' : ''}${c.slug === 'gold' ? ` Ethereum lists ${ETH_TOKENS.length} more. Supplies are listed per ledger and never added together.` : ''} The figures below are public ledger readings, not a buy or sell list.</p>` : ''}
+${['gold', 'silver', 'diamonds'].includes(c.slug) ? `<p class="muted">This hub covers tokenized ${esc(c.slug === 'diamonds' ? 'diamonds' : c.slug)} across ledgers. The XRP Ledger remains the first ledger named on this page. Supplies stay on their own ledger.</p>` : ''}
 ${c.slug === 'gold' ? `<p>A gold commodity token is a ledger record, not the metal. Plain definition: <a href="/learn/what-are-commodity-tokens">what commodity tokens are</a>.</p>` : ''}
+${c.slug === 'gold' || c.slug === 'silver' ? kinesisHubHtml(c.slug) : ''}
+${c.slug === 'gold' ? issuerTermsTableHtml('gold') : c.slug === 'silver' ? issuerTermsTableHtml('silver') : ''}
 ${c.slug === 'diamonds' ? `<h2>How does diamond tokenization work?</h2><p>A diamond token is a record on a ledger that says it stands for a certified stone, or a share of a collection of stones. The ledger can show how many tokens exist and who holds them. It does not show that a stone is in a vault, and ReserveWatch does not check that. Longer explainer: <a href="/learn/how-diamond-tokenization-works">how diamond tokenization works</a>.</p>` : ''}
 <p class="notice"><b>Automated ledger readings, not advice.</b> ReserveWatch is not an audit, not proof of reserves and not investment advice. It does not tell anyone to buy, sell or hold a token.</p>
 <h2>What is a tokenized ${esc(c.noun ?? classLabel(c))} token?</h2><p>${c.what}</p>
@@ -3428,21 +3456,25 @@ function localeHomePage(locale: Locale): string {
     body: `<div class="mast"><h1>${esc(copy.h1Home)}</h1>
 <p class="lede">${esc(copy.ledeHome)} <a href="${esc(localizedHref(locale, '/learn/what-are-commodity-tokens'))}">${esc(localeLearnCopy(locale as ProseLocale, 'what-are-commodity-tokens').h1)}</a>.</p>
 ${mastReading(locale)}
+${homeSummaryHtml(homeSummaryInput())}
 ${newsSignupHtml(locale)}
-${ledgerSwitch('xrpl', ledgerBoard('xrpl', locale), locale)}
 ${answer}
 <p class="muted">${esc(copy.boardNote)}</p>
-${localeSectionNav(locale)}
+${localeSectionNav(locale)}</div>
+<section id="xrpl-readings" class="below-fold">
+<h2>XRPL token readings</h2>
+${ledgerSwitch('xrpl', ledgerBoard('xrpl', locale), locale)}
 ${header(locale)}
 ${legendRow(locale)}
-${labelsFold('xrpl', locale)}</div>
+${labelsFold('xrpl', locale)}
 ${classStrip('xrpl', locale)}
 ${hubLinks(locale, directoryRows().filter(row => row.ledger === 'xrpl'))}
 ${activitySection('xrpl', locale)}
 ${latestNewsHtml(locale)}
 ${todayLine('xrpl', locale)}
 ${bottomLedgerTables('xrpl', locale)}
-${vaultsChrome() ? homeTile(vaultsSnap, locale) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR), locale) : ''}`,
+${vaultsChrome() ? homeTile(vaultsSnap, locale) : !VAULTS.network ? statusHomeTile(cachedAmendments(DATA_DIR), locale) : ''}
+</section>`,
   });
 }
 

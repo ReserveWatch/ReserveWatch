@@ -230,26 +230,54 @@ function tokenLabel(id: string): { name: string; ledger: string } {
   return { name: id, ledger: '' };
 }
 
-/** Comparison table for /attestations. One row per tracked token. Dates and firms are separate columns. */
-export function attestationsOverviewHtml(views: FreshnessView[], locale: Locale = 'en'): string {
-  const rows = views.map(view => {
-    const meta = tokenLabel(view.tokenId);
-    const src = view.sourcePdfUrl
-      ? `<a href="${esc(view.sourcePdfUrl)}" target="_blank" rel="noopener">PDF</a>${view.sourcePdfSha256 ? `<div class="muted"><code title="${esc(view.sourcePdfSha256)}">${esc(shortHash(view.sourcePdfSha256))}</code></div>` : ''}`
-      : '—';
-    const cadence = view.cadenceDays == null ? '—' : String(view.cadenceDays);
-    const next = view.nextReportExpectedBy ?? '—';
-    const cover = view.coverage.status === 'MEASURED' && view.coverage.reportCoversPct != null
-      ? `${view.coverage.reportCoversPct.toFixed(2)}%<div class="muted">${esc(fmtTokens(view.coverage.reportTokens))} in report · ${esc(fmtTokens(view.coverage.supplyToday))} on-chain ${esc((view.coverage.supplyAsOf ?? '').slice(0, 10))}</div>`
-      : (locale === 'en' ? 'Not measured' : ui(locale).notMeasured);
-    const yesNo = view.livePorFeed ? (locale === 'en' ? 'Yes' : ui(locale).yes) : (locale === 'en' ? 'No' : ui(locale).no);
-    return `<tr><td><a href="${esc(localizedHref(locale, `/token/${view.tokenId}`))}">${esc(meta.name)}</a></td><td>${esc(meta.ledger)}</td><td>${esc(view.issuer)}</td><td>${esc(view.reserveDate ?? '—')}</td><td>${esc(view.reportSignedDate ?? '—')}</td><td>${esc(view.engagementType ?? '—')}</td><td>${esc(view.independentFirm ?? '—')}</td><td>${cadence}</td><td>${esc(next)}</td><td>${esc(freshnessText(view.label, locale))}</td><td>${cover}</td><td>${esc(yesNo)}</td><td>${src}</td></tr>`;
-  }).join('');
+const PUBLISHED_REPORT = new Set(['WITHIN_STATED_CADENCE', 'NO_STATED_CADENCE', 'OVERDUE_PER_STATED_CADENCE']);
+
+export const COVERAGE_DATE_GAP_NOTE =
+  'Supply read {supplyDate} vs. report as of {reserveDate}; issuance or redemption after the reserve date moves this ratio — not a solvency finding';
+
+function coverageDateGapNote(reserveDate: string | null, supplyAsOf: string | null): string {
+  const supplyDate = (supplyAsOf ?? '').slice(0, 10) || 'Not measured';
+  const reportDate = reserveDate || 'Not published';
+  return COVERAGE_DATE_GAP_NOTE.replace('{supplyDate}', supplyDate).replace('{reserveDate}', reportDate);
+}
+
+function attestationRowHtml(view: FreshnessView, locale: Locale): string {
+  const meta = tokenLabel(view.tokenId);
+  const src = view.sourcePdfUrl
+    ? `<a href="${esc(view.sourcePdfUrl)}" target="_blank" rel="noopener">PDF</a>${view.sourcePdfSha256 ? `<div class="muted"><code title="${esc(view.sourcePdfSha256)}">${esc(shortHash(view.sourcePdfSha256))}</code></div>` : ''}`
+    : '—';
+  const cadence = view.cadenceDays == null ? '—' : String(view.cadenceDays);
+  const next = view.nextReportExpectedBy ?? '—';
+  const cover = view.coverage.status === 'MEASURED' && view.coverage.reportCoversPct != null
+    ? `${view.coverage.reportCoversPct.toFixed(2)}%<div class="muted">${esc(fmtTokens(view.coverage.reportTokens))} in report · ${esc(fmtTokens(view.coverage.supplyToday))} on-chain ${esc((view.coverage.supplyAsOf ?? '').slice(0, 10))}</div><div class="muted">Report as of ${esc(view.reserveDate ?? view.coverage.reportReserveDate ?? 'Not published')}. Live supply read ${esc((view.coverage.supplyAsOf ?? '').slice(0, 10) || 'Not measured')}.</div><div class="muted">${esc(coverageDateGapNote(view.reserveDate ?? view.coverage.reportReserveDate, view.coverage.supplyAsOf))}</div>`
+    : (locale === 'en' ? 'Not measured' : ui(locale).notMeasured);
+  const yesNo = view.livePorFeed ? (locale === 'en' ? 'Yes' : ui(locale).yes) : (locale === 'en' ? 'No' : ui(locale).no);
+  return `<tr><td><a href="${esc(localizedHref(locale, `/token/${view.tokenId}`))}">${esc(meta.name)}</a></td><td>${esc(meta.ledger)}</td><td>${esc(view.issuer)}</td><td>${esc(view.reserveDate ?? '—')}</td><td>${esc(view.reportSignedDate ?? '—')}</td><td>${esc(view.engagementType ?? '—')}</td><td>${esc(view.independentFirm ?? '—')}</td><td>${cadence}</td><td>${esc(next)}</td><td>${esc(freshnessText(view.label, locale))}</td><td>${cover}</td><td>${esc(yesNo)}</td><td>${src}</td></tr>`;
+}
+
+function attestationsTableHtml(views: FreshnessView[], locale: Locale): string {
+  const rows = views.map(view => attestationRowHtml(view, locale)).join('');
   const h = locale === 'en' ? null : ui(locale);
   const heads = h
     ? [h.thToken, h.thLedger, h.thIssuer, h.thReserveDate, h.thReportSigned, h.thEngagement, h.thFirm, h.thCadenceDays, h.thNextReport, h.thStatus, h.thCoverage, h.thLivePor, h.thSource]
     : ['Token', 'Ledger', 'Issuer', 'Reserve date (as of)', 'Report signed', 'Engagement, as stated', 'Independent firm', 'Stated cadence, days', 'Next report expected by', 'Status', "Report covers today's supply (this network)", 'Live PoR feed', 'Source PDF and SHA-256'];
   return `<div class="table-wrap"><table><tr>${heads.map(label => `<th>${esc(label)}</th>`).join('')}</tr>${rows}</table></div>`;
+}
+
+/** Comparison table for /attestations. Published reports first. Unpublished rows sit in a labeled fold. */
+export function attestationsOverviewHtml(views: FreshnessView[], locale: Locale = 'en'): string {
+  const published = views.filter(view => PUBLISHED_REPORT.has(view.status));
+  const unpublished = views.filter(view => view.status === 'UNPUBLISHED');
+  const publishedHtml = attestationsTableHtml(published, locale);
+  if (!unpublished.length) return publishedHtml;
+  const summary = locale === 'en'
+    ? `Tokens with no public reserve report (${unpublished.length})`
+    : `Tokens with no public reserve report (${unpublished.length})`;
+  return `${publishedHtml}
+<details class="fold" id="unpublished-reports"><summary>${esc(summary)}</summary><div class="fold-body">
+<p>These tracked tokens have no public reserve report on file. The rows stay listed. A missing report is not a finding about backing.</p>
+${attestationsTableHtml(unpublished, locale)}
+</div></details>`;
 }
 
 function fmtTokens(n: number | null | undefined): string {
