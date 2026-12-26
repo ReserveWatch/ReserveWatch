@@ -44,7 +44,7 @@ Optional: `cp .env.example .env` and edit. **No API keys are required.**
 | `PEG_WARN_PCT` / `PEG_CRIT_PCT` | 3 / 10 | Peg deviation thresholds |
 | `CONCENTRATION_WARN_PCT` | 50 | Top non-treasury, non-AMM holder share that triggers warn |
 | `MAX_DEX_SPREAD_PCT` | 20 | DEX mid used as a price only if bid/ask spread ≤ this |
-| `DATA_DIR` | `./data` | latest.json, alerts.log, alert-state.json |
+| `DATA_DIR` | `./data` | latest.json, alerts.log, alert-state.json, daily-history.json |
 | `REFRESH_TOKEN` | – | Enables `POST /api/refresh` in production (header `x-refresh-token`); always rate-limited to 1/min |
 | `ANALYTICS_TOKEN` | – | Enables `GET /internal/analytics`. Unset or wrong token is a 404. Send `Authorization: Bearer` or `X-Analytics-Token`. Not a public page. |
 | `ANALYTICS_EXCLUDE_IPS` | – | Comma-separated IPv4/IPv6 addresses or CIDR prefixes whose visits are not counted. Unset counts every other eligible page view. Fly secret only; never commit it. |
@@ -58,6 +58,7 @@ Optional: `cp .env.example .env` and edit. **No API keys are required.**
 - `/token/:id` — public transparency page (issuer, currency code, supply, flags, AMM pools, DEX top of book, top holders, checks, notes)
 - `/alerts` — alert log (status transitions)
 - `/api/tokens`, `/api/tokens/:id` — JSON; `/healthz`; `POST /api/refresh`
+- `/api/daily-history`, `/api/daily-history/:tokenId` — one stored daily reading per ledger and token, with 24h / 7d / 30d supply deltas. Missing windows are Not measured. Supplies are never added across ledgers. `POST /api/daily-log` records the current live readings (same auth as refresh).
 - `/developers` — API and MCP docs (curl examples, rate limits, licence, how to cite); `/api` redirects there. `/openapi.json` — OpenAPI 3.1. `POST /mcp` — keyless, read-only MCP server (Streamable HTTP). Free API fair use: 120 requests/min per IP on `/api/*` and `/mcp` (`RATE_LIMIT_PER_MIN`, `0` = off).
 
 Token ids: `meld-gld`, `meld-slv`, `unlisted-gold-rmeld` ("Unverified listing" — shown for transparency, not on Meld's published list), `assetiko-xaua`, `assetiko-xaga` (silver), `assetiko-xpta` (platinum), `bpg-xau`.
@@ -112,7 +113,7 @@ src/alerts.ts         file-based alerts (data/alerts.log JSONL) + Telegram/email
 src/server.ts         Express SSR UI + JSON API + poller
 src/check.ts          one-shot CLI
 scripts/build-weekly-snapshot.ts  Thursday snapshot (XRPL, Solana, Stellar; no cross-ledger totals)
-data/                 latest.json, alerts.log, alert-state.json (gitignored)
+data/                 latest.json, alerts.log, alert-state.json, daily-history.json (gitignored)
 ```
 
 ## Known caveats

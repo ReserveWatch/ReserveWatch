@@ -405,6 +405,12 @@ export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unkno
       '/api/history/{tokenId}': {
         get: { operationId: 'tokenHistory', summary: 'Stored reading changes for one token', parameters: [{ name: 'tokenId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': json({ type: 'object', additionalProperties: true }, 'History.') } },
       },
+      '/api/daily-history': {
+        get: { operationId: 'dailyHistory', summary: 'Daily supply history per ledger and token, with 24h, 7d, and 30d deltas', description: 'One stored reading per UTC day. Supplies are never added across ledgers. A missing window is Not measured.', responses: { '200': json({ type: 'object', additionalProperties: true }, 'Daily history.') } },
+      },
+      '/api/daily-history/{tokenId}': {
+        get: { operationId: 'tokenDailyHistory', summary: 'Daily supply history and deltas for one token on its own ledger', parameters: [{ name: 'tokenId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': json({ type: 'object', additionalProperties: true }, 'Daily history.'), '404': err('Unknown token id.') } },
+      },
       '/api/news': {
         get: { operationId: 'news', summary: 'News JSON (summaries with source links)', responses: { '200': json({ type: 'object', additionalProperties: true }, 'News file.') } },
       },

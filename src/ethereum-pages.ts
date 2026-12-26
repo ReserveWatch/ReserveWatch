@@ -13,6 +13,7 @@ import { presentationFromParts, type PresentItem } from './presentation.js';
 import { abs, breadcrumbLd, faqPageLd, orgRef, tokenThingLd, SITE_URL, type FaqItem } from './seo.js';
 import { formatReadingEt } from './i18n/ui.js';
 import { historyCue, readingFactHtml } from './token-facts.js';
+import { dailyTrendSection } from './daily-log.js';
 import { directoryRows, hubLinks } from './directory.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -138,6 +139,7 @@ ${token.displayCode === 'PAXG' || token.displayCode === 'XAUT' ? numbersDifferHt
 <h2>Short answers</h2>${faqs.map(item => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join('')}
 ${embedFoldHtml(token.id)}
 <details class="fold"><summary>Notes and sources</summary><div class="fold-body"><ul>${token.notes.map(n => `<li>${esc(n)}</li>`).join('')}<li>Address source: <a href="${esc(token.sourceUrl)}" target="_blank" rel="noopener">${esc(token.sourceUrl)}</a>. ${esc(token.sourceQuote)}</li><li>Bar or allocation lookup: <a href="${esc(token.barLookupUrl)}" target="_blank" rel="noopener">${esc(token.barLookupUrl)}</a></li><li>Read through public Ethereum JSON-RPC${row.rpcHost ? ` (${esc(row.rpcHost)} this run)` : ''}. Endpoints tried in order: ${esc(ethereumEndpoints().map(u => new URL(u).host).join(', '))}.</li><li>Issuer site: <a href="${esc(token.website)}" target="_blank" rel="noopener">${esc(token.website)}</a></li></ul></div></details>
+${dailyTrendSection(token.id, 'ethereum', 'en')}
 <p class="muted">JSON: <a href="/api/tokens/${esc(token.id)}">/api/tokens/${esc(token.id)}</a> · <a href="${ETHEREUM_LEDGER_PATH}">Ethereum commodity tokens</a>${siblings ? ` · Also on Ethereum: ${siblings}` : ''} · Other ledger: ${twin} · <a href="/attestations">Attestations</a> · <a href="/disclaimer">Not investment advice and not an audit.</a></p>
 <p class="meter-cap">${esc(PUBLIC_RECORD_DISCLAIMER)}</p>
 ${citeLine(path, row.updatedAt || undefined)}`,

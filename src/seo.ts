@@ -179,6 +179,7 @@ export const robotsTxt = () => `# ${SITE_NAME} — ${SITE_URL}
 User-agent: *
 Allow: /
 Disallow: /api/refresh
+Disallow: /api/daily-log
 Disallow: /healthz
 Disallow: /internal/
 

@@ -183,7 +183,7 @@ test('OpenAPI 3.1 is valid in every mode; vault paths are documented when unset 
   assert.match(JSON.stringify((unset.paths as any)['/api/vaults']), /404 until/);
   assert.ok((unset.components as any)?.schemas?.Vault?.properties?.phase);
   assert.ok((unset.components as any)?.schemas?.Vault?.properties?.private);
-  for (const p of ['/api/tokens', '/api/commodities', '/api/news', '/api/history/{tokenId}']) assert.ok((unset.paths as any)[p], p);
+  for (const p of ['/api/tokens', '/api/commodities', '/api/news', '/api/history/{tokenId}', '/api/daily-history', '/api/daily-history/{tokenId}']) assert.ok((unset.paths as any)[p], p);
   for (const n of ['mainnet', 'testnet', 'devnet'] as const) {
     const doc = openApiDocument({ vaults: n }) as any;
     checkOpenApi(doc);

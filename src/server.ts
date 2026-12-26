@@ -43,6 +43,7 @@ import { commodityEscrowRows, escrowPayload, escrowTableHtml, readAllowTrustLine
 import { handleMcpMessage, wantsEventStream, type McpContext } from './mcp.js';
 import { openApiDocument } from './openapi.js';
 import { sparkSection } from './sparklines.js';
+import { classDailyTrendSection, dailyFromChain, dailyFromEth, dailyFromXrpl, dailyHistory, dailyHistoryPayload, dailyTrendSection, recordDailyLog, type ClassTrendToken, type DailyLedger } from './daily-log.js';
 import { isTestNetwork, vaultsConfig, type VaultsSnapshot } from './vaults/read.js';
 import { PLANNED_CHAINS, xrplAdapter } from './vaults/adapter.js';
 import { brokerDetailPage, brokerPath, chainTabs, homeTile, plannedChainPage, methodNote, overviewPage, parseOverviewQuery, snapshotsIndexPage, vaultsMethodPage, tokenVaultLine, vaultDetailPage, vaultPath, vaultsPlain, VAULT_FAQ, VAULTS_PATH, OVERVIEW_DESCRIPTION, OVERVIEW_H1, type Rendered, type VaultsCtx } from './vaults/pages.js';
@@ -101,8 +102,38 @@ let chainReadings: ChainReading[] = [];
 let ethReadings: EthReading[] = [];
 const ETH_REFRESH_MS = Math.max(60, Number(process.env.ETHEREUM_REFRESH_SEC) || 600) * 1000;
 async function refreshEthereum(): Promise<void> {
-  try { ethReadings = await readEthereumLedger(); }
+  try {
+    ethReadings = await readEthereumLedger();
+    recordDailyFromLive({ ethereum: ethReadings });
+  }
   catch (e) { console.error('[ethereum] read failed', e); }
+}
+
+function recordDailyFromLive(parts: { xrpl?: TokenReport[]; chain?: ChainReading[]; ethereum?: EthReading[] } = {}): void {
+  try {
+    const readings = [
+      ...(parts.xrpl ?? []).map(dailyFromXrpl),
+      ...(parts.chain ?? []).map(dailyFromChain),
+      ...(parts.ethereum ?? []).filter(row => row.updatedAt).map(dailyFromEth),
+    ];
+    if (readings.length) recordDailyLog(readings, { dir: DATA_DIR });
+  } catch (e) { console.error('[daily-log] record failed', e); }
+}
+
+function classTrendTokens(c: ClassPage): ClassTrendToken[] {
+  return [
+    ...classTokens(c).map(token => ({ id: token.id, name: token.name, ledger: 'xrpl' as const })),
+    ...chainTokensByClass(c.slug).map(token => ({ id: token.id, name: token.name, ledger: token.ledger })),
+    ...(c.slug === 'gold' ? ETH_TOKENS.map(token => ({ id: token.id, name: token.name, ledger: 'ethereum' as const })) : []),
+  ];
+}
+
+function tokenLedgerOf(id: string): DailyLedger | null {
+  if (TOKENS.some(token => token.id === id)) return 'xrpl';
+  const chain = chainTokenById(id);
+  if (chain) return chain.ledger;
+  if (ethTokenById(id)) return 'ethereum';
+  return null;
 }
 // Report-coverage facts compare an issuer's per-network count with the same network's live supply.
 setAttestationSupplyLookup(tokenId => {
@@ -151,6 +182,7 @@ async function refreshVaults() {
 
 // Serve the last saved snapshot immediately on boot (marked by its own updatedAt) instead of a blank page.
 try { snap = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'latest.json'), 'utf8')); console.log(`[server] loaded cached snapshot from ${snap?.updatedAt}`); } catch { /* none yet */ }
+if (snap?.tokens?.length) recordDailyFromLive({ xrpl: snap.tokens });
 
 async function refresh() {
   if (running) return; running = true;
@@ -188,6 +220,7 @@ async function refresh() {
       if (paidTierEnabled()) void deliverChangeAlerts(events, DATA_DIR).catch(err => console.warn('[paid]', (err as Error).message));
     }
   } catch (e) { console.error('[history] record failed', e); }
+  recordDailyFromLive({ xrpl: freshXrpl, chain: freshChain ?? undefined, ethereum: ethReadings });
 }
 
 let volumeBusy = false;
@@ -401,6 +434,8 @@ footer nav a{font-weight:650;text-decoration:none}
 .sparks{display:flex;flex-wrap:wrap;gap:8px 28px;margin:8px 0 16px}
 .sparks figure{margin:0}
 .sparks figcaption{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--rw-gold-ink);font-weight:750}
+.daily-trend{margin:16px 0}
+.daily-trend h2{margin:0 0 8px}
 .flag-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:8px 0 0;padding:0;list-style:none}
 ul.flag-row{align-items:flex-start}
 .flag-row li{font-size:.92rem}
@@ -1319,6 +1354,7 @@ ${t.ethereumLock ? bridgeLockHtml({ balance: t.ethereumLock.balance, holder: t.e
 </div>
 ${evidenceRowHtml(t.id, xrplFlags(t.flags), xrplExplorers(t.issuer))}
 ${sparkSection(t.id, DATA_DIR)}
+${dailyTrendSection(t.id, 'xrpl', 'en', DATA_DIR)}
 <details class="fold"><summary>Raw automated checks</summary><div class="fold-body">
 <p class="muted">These severities are the legacy model. They are not relabeled. One WARN still makes the legacy overall WARN, including a feature or a gap. The comparison above is a separate reading of the same facts. Historical snapshots keep the legacy labels they were published with.</p>
 <div class="table-wrap"><table>${checks}</table></div></div></details>
@@ -2119,6 +2155,7 @@ ${freshNote(locale)}
 ${goldNote}
 ${chain.length || (c.slug === 'gold' && ETH_TOKENS.length) ? `<p>${[...chain.map(t => `<a href="${esc(localizedHref(locale, `/token/${t.id}`))}">${esc(t.name)}</a> (${t.ledger === 'solana' ? 'Solana' : 'Stellar'})`), ...(c.slug === 'gold' ? ETH_TOKENS.map(t => `<a href="${esc(localizedHref(locale, `/token/${t.id}`))}">${esc(t.name)}</a> (Ethereum)`) : [])].join(' · ')}</p>` : ''}
 ${tracked}
+${['gold', 'silver', 'diamonds'].includes(c.slug) ? classDailyTrendSection(classTrendTokens(c), locale, DATA_DIR) : ''}
 ${hubLinks(locale, directoryRows().filter(row => row.commodity === c.slug))}
 <p class="muted"><a href="${esc(localizedHref(locale, '/learn/what-are-commodity-tokens'))}">${esc(localeLearnCopy(locale as ProseLocale, 'what-are-commodity-tokens').h1)}</a> · <a href="${esc(localizedHref(locale, '/methodology'))}">${esc(ui(locale).methodology)}</a> · <a href="${esc(localizedHref(locale, '/commodities'))}">${esc(ui(locale).commodities)}</a></p>
 ${citeLine(localPath, snap?.updatedAt, locale)}</div>`,
@@ -2143,6 +2180,7 @@ ${c.slug === 'diamonds' ? `<h2>How does diamond tokenization work?</h2><p>A diam
 <h2>How price is compared</h2><p>${c.pricing}</p>
 <h2>${esc(cap(classLabel(c)))} on the XRP Ledger today</h2>${c.xrplStatus}
 ${tracked}
+${['gold', 'silver', 'diamonds'].includes(c.slug) ? classDailyTrendSection(classTrendTokens(c), 'en', DATA_DIR) : ''}
 ${hubLinks('en', directoryRows().filter(row => row.commodity === c.slug))}
 ${chainClassSection(c)}
 ${c.elsewhere ? `<h2>Outside the XRP Ledger</h2><p>${esc(c.elsewhere)} These notes are context. They are not an endorsement and not a vault check.</p>` : ''}
@@ -2604,6 +2642,7 @@ ${kv('7-day volume', `${esc(volumeFiguresLine(activity))}<div class="muted">${es
 ${evidenceRowHtml(token.id, chainFlags(row), chainExplorers(token))}
 ${token.ledger === 'stellar' ? claimableTokenSection(token.id, token.displayCode, row.clawback) : ''}
 ${sparkSection(token.id, DATA_DIR)}
+${dailyTrendSection(token.id, token.ledger, 'en', DATA_DIR)}
 ${token.ledger === 'stellar' ? stellarDepthHtml(row, token.displayCode) : '<details class="fold"><summary>AMM pools, order book, and trust-line stats</summary><div class="fold-body"><p>Not available on this ledger. ReserveWatch does not publish an AMM table, an order book, a trust-line freeze count, or a legacy OK / WARN / CRITICAL overall for this token.</p></div></details>'}
 <details class="fold"><summary>Notes</summary><div class="fold-body"><ul>${token.notes.map(n => `<li>${esc(n)}</li>`).join('')}<li>Explorer: <a href="${esc(token.explorerUrl)}" target="_blank" rel="noopener">${esc(token.explorerUrl)}</a></li><li>Address source: <a href="${esc(token.sourceUrl)}" target="_blank" rel="noopener">${esc(token.sourceUrl)}</a></li><li>Issuer site: <a href="${esc(token.website)}" target="_blank" rel="noopener">${esc(token.website)}</a></li></ul></div></details>
 <details class="fold"><summary>Embed this reading</summary><div class="fold-body"><p>The image links back to this page. It is a measured line, not a rating.</p><img src="/badge/${esc(token.id)}.svg" alt="${esc(token.name)} on ReserveWatch" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}"><pre><code>${esc(badgeEmbed({ pageUrl: SITE_URL + '/token/' + token.id, imageUrl: SITE_URL + '/badge/' + token.id + '.svg', name: token.name, symbol: token.displayCode }))}</code></pre></div></details>
@@ -2766,7 +2805,7 @@ app.get('/token/:id', (q, r) => {
   const t = snap?.tokens.find(x => x.id === q.params.id);
   if (!t) {
     const def = TOKENS.find(x => x.id === q.params.id);
-    if (def && !snap) return void r.status(503).set('Retry-After', '60').send(page({ title: tokenTitle(def), description: tokenDescription(def), path: `/token/${def.id}`, crumbs: tokenCrumbs('en', 'XRPL', '/', def.metal, def.name, `/token/${def.id}`), body: `<h1>${esc(def.name)}</h1>${asOfBlock(null, 'en')}${readingParagraph(def.id, { locale: 'en', name: def.name, code: def.displayCode, ledger: 'XRPL', metal: def.metal, supply: null, holders: null, asOf: null, volume: 'not-measured' })}` }));
+    if (def && !snap) return void r.status(503).set('Retry-After', '60').send(page({ title: tokenTitle(def), description: tokenDescription(def), path: `/token/${def.id}`, crumbs: tokenCrumbs('en', 'XRPL', '/', def.metal, def.name, `/token/${def.id}`), body: `<h1>${esc(def.name)}</h1>${asOfBlock(null, 'en')}${readingParagraph(def.id, { locale: 'en', name: def.name, code: def.displayCode, ledger: 'XRPL', metal: def.metal, supply: null, holders: null, asOf: null, volume: 'not-measured' })}${dailyTrendSection(def.id, 'xrpl', 'en', DATA_DIR)}` }));
     return void r.status(snap ? 404 : 503).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: `<h1>Not found</h1>${snap ? '<p>Unknown token. <a href="/">See all monitored XRPL commodity tokens</a> or <a href="/commodities">browse by commodity</a>.</p>' : header()}` }));
   }
   r.send(tokenPage(t));
@@ -3574,7 +3613,7 @@ function sendLocaleToken(id: string, locale: Locale, r: express.Response): void 
   const liveIso = t?.updatedAt || ethReadings.find(row => row.id === id)?.updatedAt || chainReadings.find(row => row.id === id)?.updatedAt || null;
   const crumbs = tokenCrumbs(locale, ledger, ledgerPath, metal, name, path);
   if (known && !t && !snap && !eth && !chain) {
-    r.status(503).set('Retry-After', '60').send(page({ title: fill(u.tokenTitle, { code: known.displayCode, ledger: 'XRPL' }), description: fill(u.tokenDesc, { code: known.displayCode, ledger: 'XRPL' }), path: localizedHref(locale, path), locale, alternates: alternatePathsFor(path), crumbs, body: `<h1>${esc(known.name)}</h1>${asOfBlock(null, locale)}${readingParagraph(known.id, { locale, name: known.name, code: known.displayCode, ledger: 'XRPL', metal: known.metal, supply: null, holders: null, asOf: null, volume: 'not-measured' })}` }));
+    r.status(503).set('Retry-After', '60').send(page({ title: fill(u.tokenTitle, { code: known.displayCode, ledger: 'XRPL' }), description: fill(u.tokenDesc, { code: known.displayCode, ledger: 'XRPL' }), path: localizedHref(locale, path), locale, alternates: alternatePathsFor(path), crumbs, body: `<h1>${esc(known.name)}</h1>${asOfBlock(null, locale)}${readingParagraph(known.id, { locale, name: known.name, code: known.displayCode, ledger: 'XRPL', metal: known.metal, supply: null, holders: null, asOf: null, volume: 'not-measured' })}${dailyTrendSection(known.id, 'xrpl', locale, DATA_DIR)}` }));
     return;
   }
   r.send(page({
@@ -3582,7 +3621,7 @@ function sendLocaleToken(id: string, locale: Locale, r: express.Response): void 
     description: fill(u.tokenDesc, { code, ledger }),
     path: localizedHref(locale, path), locale, crumbs,
     alternates: alternatePathsFor(path),
-    body: `<h1>${esc(name)}</h1>${asOfBlock(liveIso, locale)}${localeTokenFact(id, locale, code, name, ledger)}${t ? renderDetailLead(t, undefined, locale) : ''}<p><a href="${esc(localizedHref(locale, '/methodology'))}">${esc(u.methodology)}</a></p>${citeLine(path, t?.updatedAt, locale)}`,
+    body: `<h1>${esc(name)}</h1>${asOfBlock(liveIso, locale)}${localeTokenFact(id, locale, code, name, ledger)}${t ? renderDetailLead(t, undefined, locale) : ''}${tokenLedgerOf(id) ? dailyTrendSection(id, tokenLedgerOf(id)!, locale, DATA_DIR) : ''}<p><a href="${esc(localizedHref(locale, '/methodology'))}">${esc(u.methodology)}</a></p>${citeLine(path, t?.updatedAt, locale)}`,
   }));
 }
 function localeNewsIndex(locale: Locale): string {
@@ -3901,6 +3940,17 @@ app.get('/api/tokens', (q, r) => {
   snap ? r.json(publicSnap(snap)) : r.status(503).json({ error: lastError ?? 'warming up' });
 });
 app.get('/api/history/:tokenId', (q, r) => { r.json(tokenHistory(String(q.params.tokenId), DATA_DIR)); });
+app.get('/api/daily-history', (_q, r) => { r.json(dailyHistoryPayload(DATA_DIR)); });
+app.get('/api/daily-history/:tokenId', (q, r) => {
+  const id = String(q.params.tokenId);
+  const ledger = tokenLedgerOf(id);
+  if (!ledger) return void r.status(404).json({ error: 'not found' });
+  const history = dailyHistory(id, ledger, DATA_DIR);
+  r.json({
+    ...(history ?? { ledger, tokenId: id, firstDay: null, lastDay: null, days: [], deltas: { h24: { window: '24h', days: 1, fromDay: null, toDay: null, fromSupply: null, toSupply: null, change: null, status: 'collecting' }, d7: { window: '7d', days: 7, fromDay: null, toDay: null, fromSupply: null, toSupply: null, change: null, status: 'collecting' }, d30: { window: '30d', days: 30, fromDay: null, toDay: null, fromSupply: null, toSupply: null, change: null, status: 'collecting' } } }),
+    note: 'One daily reading per ledger and token. Supplies are never added across ledgers. A missing window is Not measured.',
+  });
+});
 app.get('/api/tokens/:id', (q, r) => {
   const eth = ethTokenById(String(q.params.id));
   if (eth) return void r.json(publicEth(eth, ethReadings.find(row => row.id === eth.id)));
@@ -3974,6 +4024,15 @@ app.post('/api/refresh', async (q, r) => {
   if (Date.now() - lastManualRefresh < 60_000) return void r.status(429).json({ error: 'rate limited (60s)' });
   lastManualRefresh = Date.now();
   await refresh(); r.json({ ok: !lastError, updatedAt: snap?.updatedAt });
+});
+// Authenticated daily-log hook: records today's live readings without a second ledger poll.
+app.post('/api/daily-log', (q, r) => {
+  const tok = process.env.REFRESH_TOKEN;
+  if (tok && q.get('x-refresh-token') !== tok) return void r.status(403).json({ error: 'forbidden' });
+  if (!tok && process.env.NODE_ENV === 'production') return void r.status(403).json({ error: 'set REFRESH_TOKEN to enable' });
+  recordDailyFromLive({ xrpl: snap?.tokens, chain: chainReadings, ethereum: ethReadings });
+  const payload = dailyHistoryPayload(DATA_DIR);
+  r.json({ ok: true, updatedAt: payload.updatedAt, tokens: payload.tokens.length });
 });
 
 app.use((q, r, next) => {

@@ -86,6 +86,8 @@ ${row('GET', '/api/corrections', 'Dated corrections log', '/api/corrections')}
 ${row('GET', '/api/escrow-readiness', 'XRPL allowTrustLineLocking (XLS-85) per tracked token', '/api/escrow-readiness')}
 ${row('GET', '/api/commodities', 'Commodity classes and tracked token ids', '/api/commodities')}
 ${row('GET', '/api/history/{tokenId}', 'Stored reading changes for one token', '/api/history/solana-paxg')}
+${row('GET', '/api/daily-history', 'Daily supply history per ledger and token, with 24h, 7d, and 30d deltas. Missing windows are Not measured. Supplies are never added across ledgers', '/api/daily-history')}
+${row('GET', '/api/daily-history/{tokenId}', 'Daily supply history and deltas for one token on its own ledger', '/api/daily-history/solana-paxg')}
 ${row('GET', '/api/news', 'News summaries with source links', '/api/news')}
 ${row('GET', '/api/amendments', 'XRPL lending amendments: validator yes votes against the votes needed, plus dated majority history', '/api/amendments')}
 ${row('GET', '/api/amendments/history.csv', 'Majority gained and lost history as CSV (also history.json)', '/api/amendments/history.csv')}
@@ -95,7 +97,8 @@ ${row('GET', '/snapshots/{week}.json.sig', 'Detached Ed25519 signature of that f
 <pre class="scrollcode">curl -s ${esc(u)}/api/tokens
 curl -s "${esc(u)}/api/tokens?ledger=all"
 curl -s ${esc(u)}/api/tokens/solana-paxg
-curl -s ${esc(u)}/api/history/solana-paxg</pre>
+curl -s ${esc(u)}/api/history/solana-paxg
+curl -s ${esc(u)}/api/daily-history/solana-paxg</pre>
 ${live ? vaultLive : vaultPending}
 <h2 id="mcp">MCP server for AI agents</h2>
 <p>Streamable HTTP, JSON-RPC 2.0, at <code>${esc(u)}/mcp</code>. No key, no login. Every tool is read only: no tool writes, signs, holds funds or moves anything. Each result carries the data, the canonical page URL to cite, and the disclaimer. The server lists all ${TOOL_NAMES.length} tools in every mode.</p>
