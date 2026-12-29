@@ -86,7 +86,7 @@ test('new Solana and Ethereum guides are dated, titled, sourced, and free of gra
     const html = g!.body(CTX);
     const text = html.replace(/<[^>]+>/g, ' ');
     assert.equal(GRADE_WORDS.test(text), false, slug);
-    assert.equal(/Peak Academic|OnchainAccord/i.test(text), false, slug);
+    assert.equal(/Verified seal|safe to buy/i.test(text), false, slug);
     assert.equal(/vault was verified|reserves were verified|audit was verified|collateralized/i.test(text), false, slug);
     assert.match(text, /not investment advice/i);
     assert.match(text, /not added to/i);

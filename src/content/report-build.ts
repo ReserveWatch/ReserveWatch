@@ -76,10 +76,8 @@ function bestChainRow(snaps: WeeklySnapshot[], tokenId: string, ledger: 'solana'
   return null;
 }
 
-/** Weekly snapshots do not carry an Ethereum section yet. When one does, it is read here without a type change to the snapshot file. */
-interface LooseEthereumSection { capturedAt?: string; cursor?: number | null; tokens?: { id: string; supply: number | null }[] }
-function ethereumSection(snap: WeeklySnapshot): LooseEthereumSection | null {
-  const section = (snap.ledgers as unknown as { ethereum?: LooseEthereumSection } | undefined)?.ethereum;
+function ethereumSection(snap: WeeklySnapshot) {
+  const section = snap.ledgers?.ethereum;
   return section && Array.isArray(section.tokens) ? section : null;
 }
 

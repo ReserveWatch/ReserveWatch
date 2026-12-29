@@ -6,6 +6,7 @@ import { SOLANA_VOLUME_METHOD } from './ledgers/markets.js';
 import { CHAIN_TOKENS, nameWithCode } from './ledgers/registry.js';
 import { ETH_TOKENS } from './ledgers/ethereum.js';
 import { ATTESTATION_CHECKED, NEXT_REPORT_RULE, presentAttestation } from './content/attestations.js';
+import { GENIUS_ACT_CHECKED } from './content/genius-act.js';
 import { CORRECTIONS, CORRECTIONS_PATH } from './content/corrections.js';
 import { loadNews, newsDays, type NewsFile } from './content/news.js';
 import { SNAPSHOTS } from './content/snapshots.js';
@@ -89,11 +90,16 @@ export const SAME_AS: string[] = [...new Set([...SAME_AS_STATIC, ...(process.env
   .map(u => u.trim()).filter(u => /^https:\/\/[^\s,]+$/.test(u)))];
 
 /** Organization node that can stand alone. Google rejects a creator or publisher that is only an @id. */
+export const ORG_ALTERNATE_NAME = 'ReserveWatch (thereservewatch.com)';
+export const ORG_DESCRIPTION =
+  'ReserveWatch at thereservewatch.com is an issuer-neutral monitor of tokenized commodity supply and issuer-published reserve reports on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together. Not a vault check and not investment advice.';
+
 export function orgRef() {
   return {
     '@type': 'Organization' as const,
     '@id': SITE_URL + '/#organization',
     name: SITE_NAME,
+    alternateName: ORG_ALTERNATE_NAME,
     url: SITE_URL + '/',
     logo: { '@type': 'ImageObject' as const, url: abs(LOGO_PATH), width: LOGO_W, height: LOGO_H },
   };
@@ -102,14 +108,14 @@ export function orgRef() {
 export const orgLd = (email: string) => ({
   '@context': 'https://schema.org',
   ...orgRef(),
-  slogan: TAGLINE, description: TAGLINE, email,
+  slogan: TAGLINE, description: ORG_DESCRIPTION, email,
   contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email, url: abs('/contact'), availableLanguage: 'en' },
   ...(SAME_AS.length ? { sameAs: SAME_AS } : {}),
 });
 
 export const websiteLd = () => ({
   '@context': 'https://schema.org', '@type': 'WebSite', '@id': SITE_URL + '/#website',
-  name: SITE_NAME, alternateName: `${SITE_NAME} — ${TAGLINE}`, url: SITE_URL + '/', inLanguage: 'en',
+  name: SITE_NAME, alternateName: [ORG_ALTERNATE_NAME, `${SITE_NAME} — ${TAGLINE}`], url: SITE_URL + '/', inLanguage: 'en',
   description: DEFAULT_DESCRIPTION, publisher: orgRef(),
   // No SearchAction: the site has no query search. A made-up search target would be invalid.
 });
@@ -247,7 +253,8 @@ ${learn.map(l => `- [${l.title}](${l.href}): ${l.note}`).join('\n')}
 - [Commodities](${abs('/commodities')}): asset classes on the XRP Ledger, including classes with no public issuer tracked yet.
 - [State of XRPL commodity tokens](${abs('/state')}): issuers, tokens, AMM depth, 7-day volume, and legacy counts from the current reading.
 ${CLASS_PAGES.filter(c => TOKENS.some(t => c.codes.includes(t.metal))).map(c => `- [${c.h1}](${abs(classPublicPath(c.slug))}): tracked ${c.slug} tokens with live readings.`).join('\n')}
-- [Weekly snapshots](${abs('/snapshots')}): frozen weekly copies of commodity-token readings. Each week lists XRPL, and Solana and Stellar when that week included them. Supplies are not added across ledgers. Each week: ${abs('/snapshots')}/{YYYY-MM-DD}. JSON: ${abs('/snapshots')}/{YYYY-MM-DD}.json.
+- [Weekly snapshots](${abs('/snapshots')}): frozen weekly copies of commodity-token readings. Each week lists XRPL, and Solana, Stellar, and Ethereum when that week included them. Supplies are not added across ledgers. Each week: ${abs('/snapshots')}/{YYYY-MM-DD}. JSON: ${abs('/snapshots')}/{YYYY-MM-DD}.json.
+- Daily supply history: ${abs('/api/daily-history')} and ${abs('/api/daily-history')}/{tokenId}. One stored reading per ledger and token, with 24h, 7d, and 30d deltas. Missing windows are Not measured. Supplies are never added across ledgers.
 - [Briefs](${abs('/briefs')}): short dated notes when a new commodity issuer appears or a CRITICAL / soft-label situation is worth documenting. Each brief: ${abs('/briefs')}/{slug}.
 News: /news (daily summaries with sources), RSS /news/feed.xml, JSON /api/news
 - [About](${abs('/about')}): what ${SITE_NAME} watches and what it does not do.
@@ -298,8 +305,8 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs('/state'), lastmod: liveDate, changefreq: 'daily', priority: '0.9' },
     ...CLASS_PAGES.map(c => ({ loc: abs(classPublicPath(c.slug)), lastmod: TOKENS.some(t => c.codes.includes(t.metal)) ? liveDate : legalDate, changefreq: 'weekly', priority: TOKENS.some(t => c.codes.includes(t.metal)) ? '0.8' : '0.5' })),
     { loc: abs('/attestations'), lastmod: ATTESTATION_CHECKED, changefreq: 'daily', priority: '0.7' },
-    { loc: abs('/genius-act'), lastmod: '2026-12-26', changefreq: 'weekly', priority: '0.6' },
-    ...['usdc', 'rlusd', 'pyusd', 'usd1', 'sofid', 'usat', 'gusd', 'usdp'].map(id => ({ loc: abs(`/genius-act/${id}`), lastmod: '2026-12-26', changefreq: 'weekly', priority: '0.5' })),
+    { loc: abs('/genius-act'), lastmod: GENIUS_ACT_CHECKED, changefreq: 'weekly', priority: '0.6' },
+    ...['usdc', 'rlusd', 'pyusd', 'usd1', 'sofid', 'usat', 'gusd', 'usdp'].map(id => ({ loc: abs(`/genius-act/${id}`), lastmod: GENIUS_ACT_CHECKED, changefreq: 'weekly', priority: '0.5' })),
     { loc: abs('/attestations/calendar'), lastmod: ATTESTATION_CHECKED, changefreq: 'daily', priority: '0.7' },
     { loc: abs(CORRECTIONS_PATH), lastmod: [...CORRECTIONS.map(c => c.date)].sort().at(-1) ?? legalDate, changefreq: 'weekly', priority: '0.5' },
     { loc: abs('/compare/paxg-vs-xaut'), lastmod: '2026-12-01', changefreq: 'weekly', priority: '0.7' },

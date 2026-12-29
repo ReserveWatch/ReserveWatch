@@ -2,8 +2,8 @@
 // archive page never changes after publishing. Add new weeks to the TOP of SNAPSHOTS.
 // The committed file is a placeholder. Production swaps in the live file at deploy; do not commit that file.
 //
-// Top-level fields are the XRP Ledger section, so older entries still render. `ledgers` adds Solana and
-// Stellar when that week included them. Supplies and dollar figures are never added across ledgers.
+// Top-level fields are the XRP Ledger section, so older entries still render. `ledgers` adds Solana,
+// Stellar, and Ethereum when that week included them. Supplies and dollar figures are never added across ledgers.
 import type { Severity } from '../monitor.js';
 import type { Commodity } from '../config/tokens.js';
 
@@ -73,11 +73,35 @@ export interface SnapChainSection {
   tokens: SnapChainToken[];
 }
 
+/** One Ethereum commodity token, frozen from the same ERC-20 reading the Ethereum token page shows. */
+export interface SnapEthToken {
+  id: string;
+  name: string;
+  displayCode: string;
+  metal: 'gold';
+  /** ERC-20 totalSupply. null means Not measured. 0 is a measured zero. */
+  supply: number | null;
+  address: string;
+  blockNumber: number | null;
+  paused: boolean | null;
+  notes: string[];
+}
+
+export interface SnapEthSection {
+  ledger: 'ethereum';
+  capturedAt: string;
+  /** Ethereum block number. null when the RPC did not return one. */
+  cursor: number | null;
+  cursorKind: 'blockNumber';
+  tokens: SnapEthToken[];
+}
+
 export interface WeeklyLedgers {
   xrpl: SnapXrplSection;
   /** Omitted when that ledger was not part of the week's snapshot. */
   solana?: SnapChainSection;
   stellar?: SnapChainSection;
+  ethereum?: SnapEthSection;
 }
 
 export interface WeeklySnapshot {
@@ -89,7 +113,7 @@ export interface WeeklySnapshot {
   tokens: SnapToken[];
   /**
    * Per-ledger sections. Absent on snapshots saved before Solana and Stellar were included.
-   * A missing solana or stellar key means that ledger was not part of that week.
+   * A missing solana, stellar, or ethereum key means that ledger was not part of that week.
    */
   ledgers?: WeeklyLedgers;
 }

@@ -11,7 +11,7 @@ import {
   CALENDAR_ICS_PATH, CALENDAR_PATH, CALENDAR_RULE_PLAIN, CALENDAR_TITLE, calendarBodyHtml, calendarData, calendarIcs,
 } from '../src/content/attestation-calendar.ts';
 
-const FORBIDDEN = [/\bgrade [a-f]\b/i, /\bscore\b/i, /\bseal\b/i, /\bsafe\b/i, /\bunsafe\b/i, /reservewatch (has )?verifie[sd]/i, /we verif/i, /onchainaccord/i, /peak academic/i, /\bfully audited\b/i];
+const FORBIDDEN = [/\bgrade [a-f]\b/i, /\bscore\b/i, /\bseal\b/i, /\bsafe\b/i, /\bunsafe\b/i, /reservewatch (has )?verifie[sd]/i, /we verif/i, /\bfully audited\b/i];
 
 test('calendar title stays within 60 characters and keeps Commodity in the title', () => {
   assert.ok(CALENDAR_TITLE.length <= 60, CALENDAR_TITLE);

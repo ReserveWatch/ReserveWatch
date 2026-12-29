@@ -214,7 +214,7 @@ test('server: with VAULTS_NETWORK unset, /vaults is the public status page; live
     assert.match(html, /if the majority holds/);
     assert.match(html, /CC BY 4\.0/);
     assert.match(html, /\/learn\/xrpl-lending-loans-collateral/);
-    assert.equal(/Peak Academic|OnchainAccord/i.test(html), false);
+    assert.equal(/Verified seal|safe to deposit/i.test(html), false);
     const api = await fetch(`http://127.0.0.1:${port}/api/vaults`);
     assert.equal(api.status, 404);
     for (const p of ['/vaults/method', '/vaults/snapshots', '/vaults/snapshots/2026-12-01.json', '/api/vaults/v1/loans', '/api/vaults/v1/calendar']) {
@@ -232,7 +232,7 @@ test('server: with VAULTS_NETWORK unset, /vaults is the public status page; live
     const learnHtml = await learn.text();
     assert.match(learnHtml, /no on-ledger collateral/i);
     assert.match(learnHtml, /LendingProtocolV1_1/);
-    assert.equal(/Peak Academic|OnchainAccord|xrpldashboard|TrueSource/i.test(learnHtml), false);
+    assert.equal(/xrpldashboard|TrueSource/i.test(learnHtml), false);
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }

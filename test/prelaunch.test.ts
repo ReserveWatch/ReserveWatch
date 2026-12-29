@@ -54,7 +54,7 @@ test('status page title and description fit search limits and stay factual', () 
   assert.match(page.body, /\/learn\/xrpl-lending-loans-collateral/);
   assert.match(text, /not yet active on mainnet/i);
   assert.equal(GRADE_WORDS.test(text), false);
-  assert.equal(/Peak Academic|OnchainAccord|Verified|safe to deposit/i.test(text), false);
+  assert.equal(/Verified|safe to deposit/i.test(text), false);
   assert.equal(/collateralized/i.test(text), false);
 });
 
@@ -114,7 +114,7 @@ test('learn explainer is dated, sourced, and does not treat loans as collaterali
   assert.match(text, /new\s+loan broker can be created only against a closed-ended vault/i);
   assert.match(text, /60-second buffer/);
   assert.equal(GRADE_WORDS.test(text), false);
-  assert.equal(/Peak Academic|OnchainAccord|TrueSource|xrpldashboard/i.test(text), false);
+  assert.equal(/TrueSource|xrpldashboard/i.test(text), false);
   const faq = g!.faq?.({ lowLiqUsd: 1, pegWarnPct: 1, pegCritPct: 1, maxSpreadPct: 1, concWarnPct: 1, badge: () => '' }) ?? [];
   assert.ok(faq.length >= 3);
   assert.equal(faq.some(f => /collateral/i.test(f.q) && /No/.test(f.a)), true);

@@ -31,7 +31,7 @@ const MONTHS: Record<string, string> = {
   jan: '01', feb: '02', mar: '03', apr: '04', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
 };
 
-type Level = 'NEW_REPORT' | 'PDF_CHANGED' | 'NEW_PDF_LINK' | 'SHA_MISSING' | 'STALE_REGISTRY' | 'UNREACHABLE' | 'OK' | 'INFO';
+type Level = 'NEW_REPORT' | 'PDF_CHANGED' | 'NEW_PDF_LINK' | 'SHA_MISSING' | 'STALE_REGISTRY' | 'UNREACHABLE' | 'BLOCKED' | 'OK' | 'INFO';
 interface Finding { issuer: string; level: Level; message: string; url?: string; newestSeen?: string | null }
 interface State { seen: Record<string, string[]> }
 
@@ -82,6 +82,7 @@ function compareNewest(issuer: string, report: IssuerReport, newest: string | nu
 async function paxos(): Promise<{ finding: Finding; links: string[] }> {
   const r = reportFor('Paxos');
   const page = await get(r.reportPageUrl);
+  if (page.status === 403 || page.status === 0) return { finding: blockedFinding(r.issuer, r.reportPageUrl, page.status), links: [] };
   if (!page.ok) return { finding: { issuer: r.issuer, level: 'UNREACHABLE', message: `HTTP ${page.status}`, url: r.reportPageUrl }, links: [] };
   const rows = [...page.text.matchAll(/href="(https:\/\/framerusercontent\.com\/assets\/[A-Za-z0-9]+\.pdf)"[^>]*aria-label="Open ([A-Za-z]+) (\d{4}) report"/g)]
     .map(m => ({ url: m[1], month: `${m[3]}-${MONTHS[m[2].toLowerCase()] ?? '00'}` }));
@@ -128,6 +129,7 @@ async function matrixdock(issuer = 'Matrixdock', mdUrl = 'https://docs.matrixdoc
 async function vnx(): Promise<{ finding: Finding; links: string[] }> {
   const r = reportFor('VNX Commodities AG');
   const page = await get(r.reportPageUrl);
+  if (page.status === 403 || page.status === 0) return { finding: blockedFinding(r.issuer, r.reportPageUrl, page.status), links: [] };
   if (!page.ok) return { finding: { issuer: r.issuer, level: 'UNREACHABLE', message: `HTTP ${page.status}`, url: r.reportPageUrl }, links: [] };
   const links = [...new Set([...page.text.matchAll(/href="([^"]+\.pdf)"/gi)].map(m => new URL(m[1], r.reportPageUrl).href))];
   const dates = [...page.text.matchAll(/\b(\d{2})\.(\d{2})\.(\d{4})\b/g)].map(m => `${m[3]}-${m[2]}-${m[1]}`);
@@ -138,6 +140,7 @@ async function vnx(): Promise<{ finding: Finding; links: string[] }> {
 async function dgld(): Promise<{ finding: Finding; links: string[] }> {
   const r = reportFor('Gold Token SA');
   const page = await get(r.reportPageUrl);
+  if (page.status === 403 || page.status === 0) return { finding: blockedFinding(r.issuer, r.reportPageUrl, page.status), links: [] };
   if (!page.ok) return { finding: { issuer: r.issuer, level: 'UNREACHABLE', message: `HTTP ${page.status}`, url: r.reportPageUrl }, links: [] };
   const links = [...new Set([...page.text.matchAll(/https:\/\/files\.dgld\.ch\/reports\/[^"'\s<>]+\.pdf/g)].map(m => m[0]))];
   const independent = links.filter(u => /grant_thornton|audit|assurance|procedures/i.test(u));
@@ -162,17 +165,8 @@ async function kinesis(): Promise<{ finding: Finding; links: string[] }> {
     const finding = compareNewest('Kinesis Money (KAU / KAG)', r, months.sort().at(-1) ?? null, archive, 'month');
     return { finding, links: r.sourcePdfUrl ? [...new Set([...links, r.sourcePdfUrl])] : links };
   }
-  if (r.sourcePdfUrl) {
-    const pdf = await get(r.sourcePdfUrl);
-    if (pdf.ok) {
-      const hash = sha256(pdf.bytes);
-      if (r.sourcePdfSha256 && hash !== r.sourcePdfSha256) {
-        return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: 'PDF_CHANGED', message: `Registry PDF SHA-256 is now ${hash}; stored ${r.sourcePdfSha256}. The file at that URL changed.`, url: r.sourcePdfUrl }, links: [r.sourcePdfUrl] };
-      }
-      return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: 'OK', message: `HTML pages returned HTTP ${page.status || html.status || 'no response'}; registry PDF bytes match the stored SHA-256. Newest archive month still needs a person if the HTML stays blocked.`, url: r.sourcePdfUrl }, links: [r.sourcePdfUrl] };
-    }
-  }
-  return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: 'UNREACHABLE', message: `HTTP ${page.status || html.status || 'no response'}. Needs a person with a browser: open https://kinesis.money/audits/ and compare the newest archive entry with the registry reserve date ${r.reserveDate}.`, url: r.reportPageUrl }, links: [] };
+  const blocked = page.status === 403 || html.status === 403;
+  return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: blocked ? 'BLOCKED' : 'UNREACHABLE', message: blocked ? `fetch_blocked: HTTP 403 on the audits HTML. A matching registry PDF hash is not treated as unchanged. Needs a person with a browser: open https://kinesis.money/audits/ and compare the newest archive entry with the registry reserve date ${r.reserveDate}.` : `HTTP ${page.status || html.status || 'no response'}. Needs a person with a browser: open https://kinesis.money/audits/ and compare the newest archive entry with the registry reserve date ${r.reserveDate}.`, url: r.reportPageUrl }, links: r.sourcePdfUrl ? [r.sourcePdfUrl] : [] };
 }
 
 /** XRPL issuers with no dated report on file: list PDF links and report-like words so a new one is noticed. */
@@ -187,6 +181,7 @@ const XRPL_PAGES: { issuer: string; url: string }[] = [
 
 async function xrplPage(issuer: string, url: string): Promise<{ finding: Finding; links: string[] }> {
   const page = await get(url);
+  if (page.status === 403 || page.status === 0) return { finding: blockedFinding(issuer, url, page.status), links: [] };
   if (!page.ok) return { finding: { issuer, level: 'UNREACHABLE', message: `HTTP ${page.status || 'no response'}`, url }, links: [] };
   const links = [...new Set([...page.text.matchAll(/href="([^"]+\.pdf)"/gi)].map(m => { try { return new URL(m[1], url).href; } catch { return m[1]; } }))];
   const words = [...new Set([...page.text.matchAll(/\b(attestation|audit(?:ed)? report|reserve report|proof of reserves?|assurance report|quarterly)\b/gi)].map(m => m[1].toLowerCase()))];
@@ -194,13 +189,63 @@ async function xrplPage(issuer: string, url: string): Promise<{ finding: Finding
 }
 
 /** Re-download every registry PDF and compare its SHA-256 with the stored value. */
+function blockedFinding(issuer: string, url: string, status: number): Finding {
+  return { issuer, level: 'BLOCKED', message: `fetch_blocked: HTTP ${status || 'no response'}. A blocked fetch is not marked unchanged. A person checks the issuer page.`, url };
+}
+
+/** Newest dated report listed on a GENIUS issuer page. */
+export function newestGeniusReportDate(ticker: string, html: string): string | null {
+  const text = html.replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
+  if (ticker === 'USAT') {
+    const dates = [...text.matchAll(/(\d{2})\.(\d{2})\.(\d{2})_USAT/gi)].map(m => `20${m[3]}-${m[1]}-${m[2]}`);
+    return dates.sort().at(-1) ?? null;
+  }
+  if (ticker === 'RLUSD') {
+    const keyed = [...text.matchAll(/\b(20\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/gi)]
+      .map(m => `${m[1]}-${MONTHS[m[2].toLowerCase()]}`);
+    const files = [...text.matchAll(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*['’]?(\d{2})\b/gi)]
+      .map(m => `20${m[2]}-${MONTHS[m[1].toLowerCase()]}`);
+    const named = [...text.matchAll(/\b(January|February|March|April|May|June|July|August|September|October|November|December)[_ -]?(20\d{2})\b/gi)]
+      .map(m => `${m[2]}-${MONTHS[m[1].toLowerCase()]}`);
+    return [...keyed, ...files, ...named].filter(x => /^\d{4}-\d{2}$/.test(x) && !x.endsWith('-00')).sort().at(-1) ?? null;
+  }
+  if (ticker === 'PYUSD' || ticker === 'USDP' || ticker === 'USDC') {
+    const labels = [...text.matchAll(/aria-label="Open ([A-Za-z]+) (\d{4}) report"/g)]
+      .map(m => `${m[2]}-${MONTHS[m[1].toLowerCase()] ?? '00'}`)
+      .filter(x => !x.endsWith('-00'));
+    if (labels.length) return labels.sort().at(-1) ?? null;
+  }
+  const cleaned = text.replace(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+20\d{2}:\s*no report\b/gi, ' ');
+  const iso = [...cleaned.matchAll(/\b(20\d{2})-(\d{2})-(\d{2})\b/g)].map(m => m[0]);
+  const named = [...cleaned.matchAll(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b/gi)]
+    .map(m => `${m[2]}-${MONTHS[m[1].toLowerCase()]}`);
+  return [...iso, ...named].sort().at(-1) ?? null;
+}
+
+async function geniusActPages(): Promise<Finding[]> {
+  return Promise.all(GENIUS_ISSUERS.map(async issuer => {
+    const label = `GENIUS ${issuer.ticker}`;
+    const page = await get(issuer.report.reportPageUrl);
+    if (page.status === 403 || page.status === 0) return blockedFinding(label, issuer.report.reportPageUrl, page.status);
+    if (!page.ok) return { issuer: label, level: 'UNREACHABLE' as Level, message: `Issuer page returned HTTP ${page.status || 'no response'}.`, url: issuer.report.reportPageUrl };
+    const newest = newestGeniusReportDate(issuer.ticker, page.text);
+    if (!newest) return { issuer: label, level: 'UNREACHABLE' as Level, message: 'Report list could not be parsed. Check the page by hand.', url: issuer.report.reportPageUrl, newestSeen: null };
+    const stored = issuer.report.reserveDate.slice(0, 7);
+    const newestMonth = newest.length === 7 ? newest : newest.slice(0, 7);
+    if (newestMonth > stored || newest > issuer.report.reserveDate) {
+      return { issuer: label, level: 'NEW_REPORT' as Level, message: `Issuer page lists a report for ${newest}; registry has ${issuer.report.reserveDate}. Read the new PDF and update src/content/genius-act.ts.`, url: issuer.report.reportPageUrl, newestSeen: newest };
+    }
+    return { issuer: label, level: 'OK' as Level, message: `Newest listed ${newest}; registry has ${issuer.report.reserveDate}.`, url: issuer.report.reportPageUrl, newestSeen: newest };
+  }));
+}
+
 /** Re-download every GENIUS Act v1 issuer PDF and compare its SHA-256 with the stored value.
- *  A 403 is UNREACHABLE / fetch_blocked, never an automatic stale mark. */
+ *  A 403 is BLOCKED / fetch_blocked, never an automatic stale mark and never unchanged. */
 async function geniusActPdfHashes(): Promise<Finding[]> {
   return Promise.all(GENIUS_ISSUERS.map(async issuer => {
     const pdf = await get(issuer.report.sourcePdfUrl);
     const label = `GENIUS ${issuer.ticker}`;
-    if (pdf.status === 403) return { issuer: label, level: 'UNREACHABLE' as Level, message: 'fetch_blocked: HTTP 403. A person checks the issuer page; this is not marked stale.', url: issuer.report.sourcePdfUrl };
+    if (pdf.status === 403 || pdf.status === 0) return blockedFinding(label, issuer.report.sourcePdfUrl, pdf.status);
     if (!pdf.ok) return { issuer: label, level: 'UNREACHABLE' as Level, message: `GENIUS PDF returned HTTP ${pdf.status || 'no response'}.`, url: issuer.report.sourcePdfUrl };
     const hash = sha256(pdf.bytes);
     return hash === issuer.report.sourcePdfSha256
@@ -212,6 +257,7 @@ async function geniusActPdfHashes(): Promise<Finding[]> {
 async function pdfHashes(): Promise<Finding[]> {
   return Promise.all(ISSUER_REPORTS.filter(r => r.sourcePdfUrl).map(async r => {
     const pdf = await get(r.sourcePdfUrl!);
+    if (pdf.status === 403 || pdf.status === 0) return blockedFinding(r.issuer, r.sourcePdfUrl!, pdf.status);
     if (!pdf.ok) return { issuer: r.issuer, level: 'UNREACHABLE' as Level, message: `Registry PDF returned HTTP ${pdf.status || 'no response'}.`, url: r.sourcePdfUrl };
     const hash = sha256(pdf.bytes);
     if (!r.sourcePdfSha256) return { issuer: r.issuer, level: 'SHA_MISSING' as Level, message: `Registry has no stored SHA-256 and the PDF is now readable. SHA-256 is ${hash}. Read the PDF, then store it.`, url: r.sourcePdfUrl };
@@ -243,6 +289,7 @@ async function main() {
     state.seen[key] = [...new Set([...seen, ...c.links])].sort();
   }
   findings.push(...await pdfHashes());
+  findings.push(...await geniusActPages());
   findings.push(...await geniusActPdfHashes());
   // Calendar: reports due soon or past their computed date, and a stale registry date.
   const day0 = started.toISOString().slice(0, 10);
@@ -256,12 +303,13 @@ async function main() {
   if (regAge > 7) findings.push({ issuer: 'Registry', level: 'STALE_REGISTRY', message: `Registry checked date ${ATTESTATION_CHECKED} is ${regAge} days old. If nothing else is flagged, run with --stamp.` });
   const day = started.toISOString().slice(0, 10);
   const flagged = findings.filter(f => f.level === 'NEW_REPORT' || f.level === 'PDF_CHANGED' || f.level === 'NEW_PDF_LINK' || f.level === 'SHA_MISSING' || f.level === 'STALE_REGISTRY');
-  const unreachable = findings.filter(f => f.level === 'UNREACHABLE');
+  const unreachable = findings.filter(f => f.level === 'UNREACHABLE' || f.level === 'BLOCKED');
+  const blocked = findings.filter(f => f.level === 'BLOCKED');
   const result = {
     checkedAt: started.toISOString(),
     registryCheckedDate: ATTESTATION_CHECKED,
     firstRun,
-    summary: flagged.length ? `ACTION: ${flagged.length} finding(s) need a person to read the issuer PDF.` : unreachable.length ? `No new reports. ${unreachable.length} page(s) unreachable or unparsed.` : 'No new reports. Registry PDFs unchanged.',
+    summary: flagged.length ? `ACTION: ${flagged.length} finding(s) need a person to read the issuer PDF.` : blocked.length ? `No new reports parsed. ${blocked.length} fetch(es) blocked.` : unreachable.length ? `No new reports. ${unreachable.length} page(s) unreachable or unparsed.` : 'No new reports. Registry PDFs unchanged.',
     flagged,
     unreachable,
     findings,
@@ -288,7 +336,7 @@ async function main() {
 function stampRegistry(findings: Finding[], day: string) {
   const autoIssuers = new Set(ISSUER_REPORTS.filter(r => !r.registryNote).map(r => r.issuer));
   const blocking = findings.filter(f => (autoIssuers.has(f.issuer) || ['Paxos', 'Tether Gold (XAUT / XAUt0)', 'Matrixdock', 'VNX Commodities AG', 'Gold Token SA'].includes(f.issuer))
-    && ['NEW_REPORT', 'PDF_CHANGED', 'NEW_PDF_LINK', 'SHA_MISSING', 'UNREACHABLE'].includes(f.level));
+    && ['NEW_REPORT', 'PDF_CHANGED', 'NEW_PDF_LINK', 'SHA_MISSING', 'UNREACHABLE', 'BLOCKED'].includes(f.level));
   if (blocking.length) { console.log(`Not stamped: ${blocking.length} registry finding(s) need a person first.`); return; }
   if (day === ATTESTATION_CHECKED) { console.log(`Already stamped ${day}.`); return; }
   const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../src/content/attestations.ts');
@@ -299,4 +347,5 @@ function stampRegistry(findings: Finding[], day: string) {
   console.log(`Stamped ATTESTATION_CHECKED = ${day} in src/content/attestations.ts. Review the diff and commit it.`);
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+const invoked = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
+if (invoked) main().catch(e => { console.error(e); process.exit(1); });

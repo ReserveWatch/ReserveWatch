@@ -1,5 +1,5 @@
 import { ATTESTATION_DISCLAIMER, PUBLIC_RECORD_DISCLAIMER } from '../content/attestations.js';
-import { isLocaleInnerPath, isTranslatedPath, localizedHref, localizedPath, LOCALE_META, stripLocale, type Locale, type TranslatedPath } from './locales.js';
+import { hasLocaleRoute, isLocaleInnerPath, isTranslatedPath, localizedHref, localizedPath, LOCALE_META, stripLocale, type Locale, type TranslatedPath } from './locales.js';
 import { msg } from './messages.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -7,7 +7,7 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&a
 /** Language links point at the same page when a translation exists, otherwise at that language's home. */
 export function languageTarget(path: string): string {
   const bare = stripLocale((path || '/').split('?')[0] || '/').path || '/';
-  if (bare === '/' || isTranslatedPath(bare) || isLocaleInnerPath(bare)) return bare;
+  if (bare === '/' || isTranslatedPath(bare) || isLocaleInnerPath(bare) || hasLocaleRoute(bare)) return bare;
   return '/';
 }
 

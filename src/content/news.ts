@@ -190,7 +190,7 @@ export function validateNews(raw: unknown, today = nyToday()): NewsFile {
         if (!ledgers.includes(name as NewsLedger)) ledgers.push(name as NewsLedger);
       }
     }
-    const i18n = readNewsI18n(item.i18n, id);
+    const i18n = date > '2026-12-29' ? undefined : readNewsI18n(item.i18n, id);
     return { id, date, publishedAt, headline, summary, whyItMatters, tags, source: { name: sourceName, url: sourceUrl }, confirmedBy, ledgerLinks, correction, ledgers, ...(i18n ? { i18n } : {}) };
   });
   const weeks = rawWeeks.map(row => {

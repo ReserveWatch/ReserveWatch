@@ -63,11 +63,18 @@ export function alternatePathsFor(path: string): { lang: string; path: string }[
 }
 
 /** Indexable inner pages that have es/ja/ko copies. News filters stay out. */
+/** News days on or before this date keep their existing es/ja/ko pages. Later days are English-only. */
+export const NEWS_LOCALE_CUTOFF = '2026-12-29';
+
+export function newsDayHasLocale(date: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= NEWS_LOCALE_CUTOFF;
+}
+
 export function isLocaleInnerPath(path: string): boolean {
   if (path === '/methodology' || path === '/faq' || path === '/about' || path === '/developers') return true;
   if (path === '/reports' || /^\/reports\/\d{4}-\d{2}$/.test(path)) return true;
   if (path === '/news' || path === '/news/archive') return true;
-  if (/^\/news\/\d{4}-\d{2}-\d{2}$/.test(path)) return true;
+  if (/^\/news\/\d{4}-\d{2}-\d{2}$/.test(path)) return newsDayHasLocale(path.slice('/news/'.length));
   if (/^\/news\/week\/\d{4}-W\d{2}$/.test(path)) return true;
   if (/^\/token\/[a-z0-9-]+$/.test(path)) return true;
   if (path === '/vaults' || path.startsWith('/vaults/')) return true;

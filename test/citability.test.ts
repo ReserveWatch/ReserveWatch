@@ -236,7 +236,7 @@ test('how-to-cite block: stable permalinks, hashes, text and BibTeX on method, s
       assert.ok(html.includes(e.sha256));
       assert.ok(html.includes('/vaults/snapshots/2026-11-30.json'));
       assert.match(html, /@misc\{reservewatch_vaults_20261130/);
-      assert.equal(/Peak Academic|OnchainAccord/i.test(html), false);
+      assert.equal(/Verified seal|safe to buy/i.test(html), false);
     }
     const empty = vaultsMethodPage('mainnet', [], SITE).body;
     assert.match(empty, /No daily snapshot is published yet/);

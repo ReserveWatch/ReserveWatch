@@ -57,7 +57,10 @@ test('v1 roster is eight U.S. issuers keyed by legal entity and contract, and cu
   assert.equal(geniusIssuerById('usdc')!.report.independentFirm, 'Deloitte & Touche LLP');
   assert.equal(geniusIssuerById('rlusd')!.report.independentFirm, 'Deloitte & Touche LLP');
   assert.equal(geniusIssuerById('usat')!.report.independentFirm, 'Deloitte & Touche LLP');
-  assert.equal(geniusIssuerById('rlusd')!.table1.find(row => row.rowId === 'treasuries')!.amount, '$1,791,207,637');
+  assert.equal(geniusIssuerById('rlusd')!.report.reserveDate, '2026-11-30');
+  assert.equal(geniusIssuerById('usat')!.report.reserveDate, '2026-11-30');
+  assert.equal(geniusIssuerById('rlusd')!.table1.find(row => row.rowId === 'treasuries')!.amount, '$1,938,368,999');
+  assert.equal(geniusIssuerById('usat')!.report.tokensOutstanding, 174644408);
   assert.equal(geniusIssuerById('usdc')!.report.tokensOutstanding, 68019310326);
   assert.equal(geniusIssuerById('usdc')!.report.reservesUsd, 68097666030);
 });
@@ -117,7 +120,7 @@ test('GENIUS pages stay English-only, carry the federal notice, and avoid grades
     assert.equal(/hreflang="es"[^>]*genius-act/.test(hub.html), false);
     assert.equal(BANNED.test(hub.html), false, hub.html.slice(0, 400));
     assert.equal(hub.html.includes('$0'), false);
-    assert.equal(/Peak Academic Coaching|OnchainAccord/.test(hub.html), false);
+    assert.equal(/other businesses owned by the operator/i.test(hub.html), false);
     assert.match(hub.html, /href="\/genius-act"/);
     const title = hub.html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '';
     assert.ok(title.length <= 60, title);
@@ -128,7 +131,8 @@ test('GENIUS pages stay English-only, carry the federal notice, and avoid grades
       assert.match(page.html, /OCC Table 1 baseline mapping/);
       assert.match(page.html, /Not measured/);
       if (id === 'usdc' || id === 'rlusd' || id === 'usat') assert.match(page.html, /Deloitte &amp; Touche LLP/);
-      if (id === 'rlusd') assert.match(page.html, /\$1,791,207,637/);
+      if (id === 'rlusd') assert.match(page.html, /\$1,938,368,999/);
+      if (id === 'usat') assert.match(page.html, /174,644,408/);
       assert.equal(BANNED.test(page.html), false, id);
       assert.equal(page.html.includes('$0'), false, id);
     }

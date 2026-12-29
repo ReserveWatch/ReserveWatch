@@ -1,21 +1,23 @@
 // Builds and renders weekly commodity-token snapshots.
-// XRPL, Solana, and Stellar stay in separate sections. This module never adds
+// XRPL, Solana, Stellar, and Ethereum stay in separate sections. This module never adds
 // supplies or dollar figures across ledgers, tokens, or quote assets.
 import { QUOTE_ASSETS } from './config/tokens.js';
 import type { Locale } from './i18n/locales.js';
+import type { EthReading } from './ledgers/ethereum.js';
 import type { ChainReading } from './ledgers/read.js';
 import type { Snapshot, TokenReport } from './monitor.js';
-import type { SnapChainSection, SnapChainToken, SnapToken, WeeklySnapshot } from './content/snapshots.js';
+import type { SnapChainSection, SnapChainToken, SnapEthSection, SnapEthToken, SnapToken, WeeklySnapshot } from './content/snapshots.js';
 import { isoWeek } from './volume.js';
 
 export const NOT_IN_SNAPSHOT = {
   solana: 'Solana was not part of this week\'s snapshot.',
   stellar: 'Stellar was not part of this week\'s snapshot.',
+  ethereum: 'Ethereum was not part of this week\'s snapshot.',
 } as const;
 
 export const LEDGER_SEPARATION = 'Supplies and dollar figures are listed per ledger and are not added together.';
 
-const DEFAULT_NOTE = 'Solana and Stellar sections use the same public readings as the Solana and Stellar commodity-token pages. The XRPL section repeats the top-level token list and is the same reading, not a second supply. Supplies and dollar figures are listed per ledger and are not added together. A missing figure is Not measured, not zero. A Stellar supply of 0 stays 0 issued on Stellar.';
+const DEFAULT_NOTE = 'Solana, Stellar, and Ethereum sections use the same public readings as those ledger pages. The XRPL section repeats the top-level token list and is the same reading, not a second supply. Supplies and dollar figures are listed per ledger and are not added together. A missing figure is Not measured, not zero. A Stellar supply of 0 stays 0 issued on Stellar.';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -82,6 +84,20 @@ function chainQuoteAssets(row: ChainReading): string[] {
   return [];
 }
 
+export function snapEthTokenFromReading(row: EthReading): SnapEthToken {
+  return {
+    id: row.id,
+    name: row.name,
+    displayCode: row.displayCode,
+    metal: 'gold',
+    supply: numOrNull(row.supply),
+    address: row.address,
+    blockNumber: numOrNull(row.blockNumber),
+    paused: row.controls.paused,
+    notes: ['ReserveWatch has not checked any vault.'],
+  };
+}
+
 export function snapChainTokenFromReading(row: ChainReading): SnapChainToken {
   return {
     id: row.id,
@@ -143,6 +159,8 @@ export interface WeeklyBuildInput {
   solanaSlot: number | null;
   /** Stellar ledger sequence from Horizon. null when Horizon did not return one. */
   stellarLedger: number | null;
+  /** Ethereum readings from the same pass as /ledger/ethereum. Omitted only in older tests. */
+  ethereum?: EthReading[];
   /** Extra factual notes. The measurement note is always included. */
   notes?: string[];
   /** Validated ledger index, when a direct ledger call returned one. Otherwise the token readings' index is used. */
@@ -159,8 +177,10 @@ export function buildWeeklySnapshot(input: WeeklyBuildInput): WeeklySnapshot {
   const quoteAssets = [...QUOTE_ASSETS];
   const solanaRows = input.chain.filter(row => row.ledger === 'solana');
   const stellarRows = input.chain.filter(row => row.ledger === 'stellar');
+  const ethereumRows = input.ethereum ?? [];
   const solanaTokens = solanaRows.map(snapChainTokenFromReading);
   const stellarTokens = stellarRows.map(snapChainTokenFromReading);
+  const ethereumTokens = ethereumRows.map(snapEthTokenFromReading);
   const solanaSpot = sectionSpot(solanaTokens);
   const stellarSpot = sectionSpot(stellarTokens);
   const notes = [DEFAULT_NOTE, ...(input.notes ?? []).filter(note => note && note !== DEFAULT_NOTE)];
@@ -195,6 +215,15 @@ export function buildWeeklySnapshot(input: WeeklyBuildInput): WeeklySnapshot {
         quoteAssets: unionQuotes(stellarTokens),
         tokens: stellarTokens,
       },
+      ...(ethereumRows.length ? {
+        ethereum: {
+          ledger: 'ethereum' as const,
+          capturedAt: ethereumRows.map(row => row.updatedAt).filter(Boolean).sort().at(-1) || capturedAt,
+          cursor: ethereumTokens.map(token => token.blockNumber).filter((n): n is number => n != null).sort((a, b) => a - b).at(-1) ?? null,
+          cursorKind: 'blockNumber' as const,
+          tokens: ethereumTokens,
+        } satisfies SnapEthSection,
+      } : {}),
     },
   };
   const problems = builtSnapshotProblems(snapshot);
@@ -210,6 +239,7 @@ export function builtSnapshotProblems(s: WeeklySnapshot): string[] {
   }
   if (!s.ledgers?.solana) problems.push('missing solana section');
   if (!s.ledgers?.stellar) problems.push('missing stellar section');
+  if (s.ledgers?.ethereum && !s.ledgers.ethereum.tokens.length) problems.push('empty ethereum section');
   if (s.ledgers && s.ledgers.xrpl.tokens.length !== s.tokens.length) problems.push('xrpl section length');
   if (s.ledgers && s.ledgers.xrpl.tokens.some((token, i) => token.id !== s.tokens[i]?.id)) problems.push('xrpl section does not match top-level tokens');
   for (const section of [s.ledgers?.solana, s.ledgers?.stellar]) {
@@ -231,20 +261,22 @@ export function snapshotIndexClause(s: WeeklySnapshot, counts: { critical: numbe
   const xrpl = `XRPL: ${s.tokens.length} tokens (${counts.critical} CRITICAL, ${counts.warn} WARN, ${counts.ok} OK)`;
   const solana = s.ledgers?.solana ? `Solana: ${s.ledgers.solana.tokens.length} tokens` : NOT_IN_SNAPSHOT.solana.replace(/\.$/, '');
   const stellar = s.ledgers?.stellar ? `Stellar: ${s.ledgers.stellar.tokens.length} tokens` : NOT_IN_SNAPSHOT.stellar.replace(/\.$/, '');
-  return `${xrpl}. ${solana}. ${stellar}. ${LEDGER_SEPARATION}`;
+  const ethereum = s.ledgers?.ethereum ? `Ethereum: ${s.ledgers.ethereum.tokens.length} tokens` : NOT_IN_SNAPSHOT.ethereum.replace(/\.$/, '');
+  return `${xrpl}. ${solana}. ${stellar}. ${ethereum}. ${LEDGER_SEPARATION}`;
 }
 
 export function snapshotArchiveClause(s: WeeklySnapshot): string {
   const solana = s.ledgers?.solana ? `Solana: ${s.ledgers.solana.tokens.length} tokens` : NOT_IN_SNAPSHOT.solana.replace(/\.$/, '');
   const stellar = s.ledgers?.stellar ? `Stellar: ${s.ledgers.stellar.tokens.length} tokens` : NOT_IN_SNAPSHOT.stellar.replace(/\.$/, '');
-  return `XRPL: ${s.tokens.length} tokens. ${solana}. ${stellar}. ${LEDGER_SEPARATION}`;
+  const ethereum = s.ledgers?.ethereum ? `Ethereum: ${s.ledgers.ethereum.tokens.length} tokens` : NOT_IN_SNAPSHOT.ethereum.replace(/\.$/, '');
+  return `XRPL: ${s.tokens.length} tokens. ${solana}. ${stellar}. ${ethereum}. ${LEDGER_SEPARATION}`;
 }
 
-const READING: Record<Locale, { captured: string; xrpl: string; solana: string; stellar: string; notMeasured: string }> = {
-  en: { captured: 'readings captured', xrpl: 'XRPL ledger', solana: 'Solana slot', stellar: 'Stellar ledger sequence', notMeasured: 'Not measured' },
-  es: { captured: 'lecturas capturadas', xrpl: 'libro XRPL', solana: 'ranura de Solana', stellar: 'secuencia del libro de Stellar', notMeasured: 'No medido' },
-  ja: { captured: '取得した読取り', xrpl: 'XRPL台帳', solana: 'Solanaスロット', stellar: 'Stellar台帳番号', notMeasured: '測定されていない' },
-  ko: { captured: '가져온 판독', xrpl: 'XRPL 원장', solana: 'Solana 슬롯', stellar: 'Stellar 원장 시퀀스', notMeasured: '측정되지 않음' },
+const READING: Record<Locale, { captured: string; xrpl: string; solana: string; stellar: string; ethereum: string; notMeasured: string }> = {
+  en: { captured: 'readings captured', xrpl: 'XRPL ledger', solana: 'Solana slot', stellar: 'Stellar ledger sequence', ethereum: 'Ethereum block', notMeasured: 'Not measured' },
+  es: { captured: 'lecturas capturadas', xrpl: 'libro XRPL', solana: 'ranura de Solana', stellar: 'secuencia del libro de Stellar', ethereum: 'bloque de Ethereum', notMeasured: 'No medido' },
+  ja: { captured: '取得した読取り', xrpl: 'XRPL台帳', solana: 'Solanaスロット', stellar: 'Stellar台帳番号', ethereum: 'Ethereumブロック', notMeasured: '測定されていない' },
+  ko: { captured: '가져온 판독', xrpl: 'XRPL 원장', solana: 'Solana 슬롯', stellar: 'Stellar 원장 시퀀스', ethereum: 'Ethereum 블록', notMeasured: '측정되지 않음' },
 };
 
 /** Eastern Time clock, same shape as the XRPL line on the English snapshot page. */
@@ -259,9 +291,9 @@ function etClock(iso: string, locale: Locale): string {
  * One ledger's reading point and capture time.
  * English matches the page header: "readings captured {iso} ({ET}) · XRPL ledger ~{index}".
  */
-export function ledgerReadingLine(kind: 'xrpl' | 'solana' | 'stellar', capturedAt: string, point: number | null, locale: Locale = 'en'): string {
+export function ledgerReadingLine(kind: 'xrpl' | 'solana' | 'stellar' | 'ethereum', capturedAt: string, point: number | null, locale: Locale = 'en'): string {
   const copy = READING[locale];
-  const label = kind === 'xrpl' ? copy.xrpl : kind === 'solana' ? copy.solana : copy.stellar;
+  const label = kind === 'xrpl' ? copy.xrpl : kind === 'solana' ? copy.solana : kind === 'stellar' ? copy.stellar : copy.ethereum;
   const pointText = point == null || !Number.isFinite(point) ? `${label}: ${copy.notMeasured}` : `${label} ~${point}`;
   return `${copy.captured} ${capturedAt} (${etClock(capturedAt, locale)}) · ${pointText}`;
 }
@@ -342,13 +374,49 @@ ${chainChanges(section, previous)}
 ${notes}`;
 }
 
+function ethSupplyText(token: SnapEthToken): string {
+  if (token.supply == null) return 'Not measured';
+  if (token.supply === 0) return '0. Measured zero.';
+  return token.supply.toLocaleString('en-US', { maximumFractionDigits: 6 });
+}
+
+function ethereumSectionHtml(section: SnapEthSection, previous: SnapEthSection | null, locale: Locale): string {
+  const rows = section.tokens.map(token => `<tr>
+<td><a href="/token/${esc(token.id)}">${esc(token.name)}</a></td>
+<td>${esc(ethSupplyText(token))}</td>
+<td><div class="muted">Contract <code>${esc(token.address)}</code></div><div class="muted">Pause: ${token.paused == null ? 'Not measured' : token.paused ? 'Paused' : 'Not paused'}</div></td>
+<td>${token.blockNumber == null ? 'Not measured' : esc(String(token.blockNumber))}</td>
+</tr>`).join('');
+  let changes = `<p>No earlier snapshot in this archive includes Ethereum, so this section is not compared with an earlier Ethereum section.</p>`;
+  if (previous) {
+    const lines: string[] = [];
+    for (const token of section.tokens) {
+      const prior = previous.tokens.find(item => item.id === token.id);
+      if (!prior) {
+        lines.push(`<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a> is new in this Ethereum section. Supply ${esc(ethSupplyText(token))}.</li>`);
+        continue;
+      }
+      if (prior.supply !== token.supply) lines.push(`<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a>: supply ${esc(ethSupplyText(prior))} → ${esc(ethSupplyText(token))}.</li>`);
+    }
+    changes = lines.length ? `<ul>${lines.join('')}</ul>` : '<p>No supply change on Ethereum since the previous Ethereum section.</p>';
+  }
+  return `<h2>Ethereum</h2>
+<p class="muted">${esc(ledgerReadingLine('ethereum', section.capturedAt, section.cursor, locale))}</p>
+<p>Ethereum commodity-token readings from the same public ERC-20 fields as <a href="/ledger/ethereum">/ledger/ethereum</a>. These figures are not added to any other ledger. A missing supply is Not measured. It is not zero.</p>
+<table><tr><th>Token</th><th>Supply</th><th>Contract and pause</th><th>Block</th></tr>${rows}</table>
+${changes}`;
+}
+
 export function chainBlocksHtml(current: WeeklySnapshot, previous?: WeeklySnapshot, locale: Locale = 'en'): string {
   const blocks = (['solana', 'stellar'] as const).map(ledger => {
     const section = current.ledgers?.[ledger];
     if (!section) return `<h2>${ledger === 'solana' ? 'Solana' : 'Stellar'}</h2><p>${esc(NOT_IN_SNAPSHOT[ledger])}</p>`;
     return chainSectionHtml(section, previous?.ledgers?.[ledger] ?? null, locale);
   });
-  return blocks.join('');
+  const ethereum = current.ledgers?.ethereum
+    ? ethereumSectionHtml(current.ledgers.ethereum, previous?.ledgers?.ethereum ?? null, locale)
+    : `<h2>Ethereum</h2><p>${esc(NOT_IN_SNAPSHOT.ethereum)}</p>`;
+  return [...blocks, ethereum].join('');
 }
 
 const MARK = 'export const SNAPSHOTS: WeeklySnapshot[] = [';

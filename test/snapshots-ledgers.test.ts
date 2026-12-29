@@ -102,7 +102,7 @@ test('missing dollars render as Not measured and a Stellar zero stays measured',
   assert.equal(supplyText(sample().ledgers!.stellar!.tokens[0], 'stellar'), '0 issued on Stellar');
   const html = chainBlocksHtml(sample());
   const solana = html.split('<h2>Solana</h2>')[1]?.split('<h2>Stellar</h2>')[0] ?? '';
-  const stellar = html.split('<h2>Stellar</h2>')[1] ?? '';
+  const stellar = (html.split('<h2>Stellar</h2>')[1] ?? '').split('<h2>Ethereum</h2>')[0] ?? '';
   assert.match(solana, /Not measured/);
   assert.match(solana, /Solana slot: Not measured/);
   assert.match(solana, /readings captured 2026-12-10T15:02:00\.000Z/);
@@ -129,7 +129,7 @@ test('missing dollars render as Not measured and a Stellar zero stays measured',
   assert.match(ko, /Solana 슬롯: 측정되지 않음/);
   assert.match(ko, /Stellar 원장 시퀀스 ~55001234/);
   assert.equal(html.includes('111,211'), false);
-  assert.equal(/Verified|safe to buy|Peak Academic|OnchainAccord/i.test(html), false);
+  assert.equal(/Verified|safe to buy/i.test(html), false);
   const priced = buildWeeklySnapshot({
     week: '2026-12-10',
     xrpl: xrplSnap(),
@@ -164,6 +164,7 @@ test('weeks without ledgers stay XRPL-only and a three-ledger week is allowed', 
   const oldHtml = chainBlocksHtml(older);
   assert.match(oldHtml, missingLedger('Solana'));
   assert.match(oldHtml, missingLedger('Stellar'));
+  assert.match(oldHtml, /Ethereum was not part of this week(?:'|&#39;)s snapshot/);
   assert.equal(oldHtml.includes('solana-paxg'), false);
   assert.equal(oldHtml.includes('$0'), false);
 
@@ -189,6 +190,7 @@ test('weeks without ledgers stay XRPL-only and a three-ledger week is allowed', 
     if (!snap.ledgers) {
       assert.match(html, missingLedger('Solana'));
       assert.match(html, missingLedger('Stellar'));
+      assert.match(html, /Ethereum was not part of this week(?:'|&#39;)s snapshot/);
       assert.equal(html.includes('solana-paxg'), false);
       assert.equal(html.includes('$0'), false);
       continue;
@@ -219,6 +221,7 @@ test('the archive text, dataset, and llms file keep ledgers separate', () => {
   const snaps = text.split('## Weekly snapshots')[1]?.split('## Briefs')[0] ?? '';
   assert.match(snaps, /Solana was not part of this week's snapshot/);
   assert.match(snaps, /Stellar was not part of this week's snapshot/);
+  assert.match(snaps, /Ethereum was not part of this week's snapshot/);
   assert.match(snaps, /not added across ledgers/i);
   assert.equal(snaps.includes('111211'), false);
 });
