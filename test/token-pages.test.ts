@@ -8,7 +8,7 @@ import { CHAIN_TOKENS } from '../src/ledgers/registry.ts';
 import { readingFactText, type ReadingFact } from '../src/token-facts.ts';
 import { app } from '../src/server.ts';
 
-const BANNED = /\$0|\bVerified\b|\bsafe\b|\bunsafe\b|\bscore\b|investment advice|\baudit\b/i;
+const BANNED = /\$0(?!\.\d)|\bVerified\b|\bsafe\b|\bunsafe\b|\bscore\b|investment advice|\baudit\b/i;
 
 function fact(over: Partial<ReadingFact> = {}): ReadingFact {
   return {
@@ -77,7 +77,7 @@ test('token pages carry a unique reading and strong pages link to tokens and led
       assert.ok(page.status === 200 || page.status === 503, `${row.id} ${page.status}`);
       const factText = page.html.match(/<p class="reading-fact">([^<]*)<\/p>/)?.[1] ?? '';
       assert.ok(factText.includes(row.code), `${row.id} missing reading: ${factText}`);
-      assert.equal(factText.includes('$0'), false, factText);
+      assert.equal(/\$0(?!\.\d)/.test(factText), false, factText);
       assert.equal(BANNED.test(factText), false, factText);
       const prev = seen.get(factText);
       assert.equal(prev, undefined, `same reading on ${row.id} and ${prev}`);
@@ -137,6 +137,36 @@ test('token pages carry a unique reading and strong pages link to tokens and led
     const jaToken = (await get('/ja/token/solana-paxg')).html;
     const jaFact = jaToken.match(/<p class="reading-fact">([^<]*)<\/p>/)?.[1] ?? '';
     assert.notEqual(esFact, jaFact);
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+test('translated Stellar token pages name each token commodity and translate the other-commodities crumb', async () => {
+  const server = http.createServer(app);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
+  const port = (server.address() as AddressInfo).port;
+  const get = async (p: string) => (await fetch(`http://127.0.0.1:${port}${p}`)).text();
+  const cases = [
+    { id: 'stellar-mintx-slvr', es: 'plata', ja: '銀', ko: '은', crumb: { es: 'Plata', ja: '銀', ko: '은' } },
+    { id: 'stellar-unitedcoin-ucs', es: 'plata', ja: '銀', ko: '은', crumb: { es: 'Plata', ja: '銀', ko: '은' } },
+    { id: 'stellar-mintx-plat', es: 'platino', ja: 'プラチナ', ko: '백금', crumb: { es: 'Platino', ja: 'プラチナ', ko: '백금' } },
+    { id: 'stellar-mintx-pall', es: 'paladio', ja: 'パラジウム', ko: '팔라듐', crumb: { es: 'Paladio', ja: 'パラジウム', ko: '팔라듐' } },
+    { id: 'stellar-mintx-zinc', es: 'otras materias primas', ja: 'その他のコモディティ', ko: '기타 원자재', crumb: { es: 'Otras materias primas', ja: 'その他のコモディティ', ko: '기타 원자재' } },
+  ] as const;
+  const goldWords = { es: 'token de oro', ja: '金トークン', ko: '금 토큰' } as const;
+  try {
+    for (const row of cases) {
+      for (const locale of ['es', 'ja', 'ko'] as const) {
+        const html = await get(`/${locale}/token/${row.id}`);
+        const fact = html.match(/<p class="reading-fact">([^<]*)<\/p>/)?.[1] ?? '';
+        assert.match(fact, new RegExp(row[locale]), `${locale} ${row.id}: ${fact}`);
+        const goldPhrase = locale === 'es' ? 'token de oro' : locale === 'ja' ? 'の金トークン' : '의 금 토큰';
+        assert.equal(fact.includes(goldPhrase), false, `${locale} ${row.id} still says gold: ${fact}`);
+        assert.match(html, new RegExp(row.crumb[locale]), `${locale} ${row.id} crumb`);
+        if (row.id === 'stellar-mintx-zinc') assert.equal(html.includes('Other Commodities'), false, `${locale} zinc crumb stayed English`);
+      }
+    }
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }

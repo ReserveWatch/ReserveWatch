@@ -2,6 +2,9 @@
 import type express from 'express';
 import { amendmentsForPage } from './amendments.js';
 import { amendmentStatusPayload, cachedVotes, historyCsv, historyWithLive, ledgerUrl } from './votes.js';
+import { dailyVotesCsv, loadDailyVotes } from './daily-votes.js';
+import { cachedValidators } from './validators.js';
+import { cachedRelated, trackedVoteNames } from './related.js';
 
 const NOTICE = 'Public ledger readings, not investment advice. The XRPL lending amendments are not enabled and no activation date exists.';
 
@@ -22,5 +25,42 @@ export function registerVoteRoutes(app: express.Express, dataDir: string | null)
       .set('Content-Disposition', 'attachment; filename="xrpl-lending-amendment-history.csv"')
       .type('text/csv; charset=utf-8')
       .send(historyCsv(historyWithLive(amendmentsForPage(dataDir))));
+  });
+  app.get('/api/amendments/daily-votes', (_q, r) => {
+    const file = loadDailyVotes(dataDir);
+    r.set('Cache-Control', 'public, max-age=300').json({
+      disclaimer: NOTICE,
+      canonicalUrl: 'https://thereservewatch.com/vaults#daily-votes',
+      recordingStarted: file.recordingStarted,
+      updatedAt: file.updatedAt,
+      note: file.points.length ? 'Each row is a recorded reading. Days without a reading are omitted. Nothing is backfilled.' : 'No daily vote reading has been recorded yet.',
+      points: file.points,
+    });
+  });
+  app.get('/api/amendments/votes.csv', (_q, r) => {
+    r.set('Cache-Control', 'public, max-age=300')
+      .set('Content-Disposition', 'attachment; filename="xrpl-amendment-daily-votes.csv"')
+      .type('text/csv; charset=utf-8')
+      .send(dailyVotesCsv(loadDailyVotes(dataDir)));
+  });
+  app.get('/api/amendments/validators', (_q, r) => {
+    const reading = cachedValidators();
+    if (reading.origin !== 'live') {
+      r.status(503).set('Cache-Control', 'no-store').json({
+        disclaimer: NOTICE,
+        available: false,
+        error: 'The validator vote table is unavailable. The public XRPScan validator registry did not answer.',
+      });
+      return;
+    }
+    r.set('Cache-Control', 'public, max-age=60').json({
+      disclaimer: NOTICE,
+      available: true,
+      asOf: reading.asOf,
+      source: reading.source,
+      amendments: reading.amendments,
+      validators: reading.rows,
+      tracked: trackedVoteNames(cachedRelated(dataDir)),
+    });
   });
 }

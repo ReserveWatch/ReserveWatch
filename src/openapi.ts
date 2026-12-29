@@ -373,6 +373,29 @@ export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unkno
           responses: { '200': json({ type: 'object', additionalProperties: true }, 'History rows with ledger index, close time and EnableAmendment transaction hash.') },
         },
       },
+      '/api/amendments/daily-votes': {
+        get: {
+          operationId: 'getAmendmentDailyVotes',
+          summary: 'Daily recorded amendment vote counts (JSON)',
+          description: 'One recorded yes-vote count per UTC day per tracked amendment. Only real readings are stored. Missing days are omitted. recordingStarted is null until the first reading is written.',
+          responses: { '200': json({ type: 'object', additionalProperties: true }, 'Recorded daily vote counts.') },
+        },
+      },
+      '/api/amendments/votes.csv': {
+        get: {
+          operationId: 'getAmendmentDailyVotesCsv',
+          summary: 'Daily recorded amendment vote counts (CSV)',
+          responses: { '200': { description: 'CSV with day, amendment, yes_votes, validators_heard, votes_needed, recorded_at_utc.', content: { 'text/csv': { schema: { type: 'string' } } } } },
+        },
+      },
+      '/api/amendments/validators': {
+        get: {
+          operationId: 'getAmendmentValidatorVotes',
+          summary: 'Per-validator votes on tracked amendments',
+          description: 'Each validator returned by the public XRPScan validator registry, and whether that validator\'s published vote list includes each tracked amendment. No ranking. If the source fails, the response is 503 and available is false.',
+          responses: { '200': json({ type: 'object', additionalProperties: true }, 'Validator rows and reading time.'), '503': err('The validator vote source did not answer.') },
+        },
+      },
       '/api/amendments/history.csv': {
         get: {
           operationId: 'getAmendmentHistoryCsv',

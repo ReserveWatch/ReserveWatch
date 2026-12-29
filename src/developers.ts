@@ -93,6 +93,9 @@ ${row('GET', '/api/daily-history/{tokenId}', 'Daily supply history and deltas fo
 ${row('GET', '/api/news', 'News summaries with source links', '/api/news')}
 ${row('GET', '/api/amendments', 'XRPL lending amendments: validator yes votes against the votes needed, plus dated majority history', '/api/amendments')}
 ${row('GET', '/api/amendments/history.csv', 'Majority gained and lost history as CSV (also history.json)', '/api/amendments/history.csv')}
+${row('GET', '/api/amendments/daily-votes', 'Recorded daily yes-vote counts. Missing days are omitted. Nothing is backfilled', '/api/amendments/daily-votes')}
+${row('GET', '/api/amendments/votes.csv', 'Recorded daily yes-vote counts as CSV', '/api/amendments/votes.csv')}
+${row('GET', '/api/amendments/validators', 'Per-validator votes from the public XRPScan registry. Unavailable if that source fails', '/api/amendments/validators')}
 ${row('GET', '/snapshots/{week}.json', 'One frozen weekly commodity-token snapshot (canonical JSON)', '/snapshots')}
 ${row('GET', '/snapshots/{week}.json.sig', 'Detached Ed25519 signature of that file, when signed', null)}
 </tbody></table></div>
