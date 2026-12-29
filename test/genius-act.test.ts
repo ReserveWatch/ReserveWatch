@@ -59,6 +59,12 @@ test('v1 roster is eight U.S. issuers keyed by legal entity and contract, and cu
   assert.equal(geniusIssuerById('usat')!.report.independentFirm, 'Deloitte & Touche LLP');
   assert.equal(geniusIssuerById('rlusd')!.report.reserveDate, '2026-11-30');
   assert.equal(geniusIssuerById('usat')!.report.reserveDate, '2026-11-30');
+  assert.equal(geniusIssuerById('gusd')!.report.reserveDate, '2026-11-30');
+  assert.equal(geniusIssuerById('gusd')!.report.reportSignedDate, '2026-12-18');
+  assert.equal(geniusIssuerById('gusd')!.report.independentFirm, 'BPM LLP');
+  assert.equal(geniusIssuerById('gusd')!.report.tokensOutstanding, 33800888);
+  assert.equal(geniusIssuerById('gusd')!.report.reservesUsd, 33800888);
+  assert.equal(geniusIssuerById('gusd')!.report.sourcePdfSha256, '4b7e929c08844d588b7e18214e2336c7beb364757fc2028f310f0ebc52a8321b');
   assert.equal(geniusIssuerById('rlusd')!.table1.find(row => row.rowId === 'treasuries')!.amount, '$1,938,368,999');
   assert.equal(geniusIssuerById('usat')!.report.tokensOutstanding, 174644408);
   assert.equal(geniusIssuerById('usdc')!.report.tokensOutstanding, 68019310326);
@@ -133,6 +139,12 @@ test('GENIUS pages stay English-only, carry the federal notice, and avoid grades
       if (id === 'usdc' || id === 'rlusd' || id === 'usat') assert.match(page.html, /Deloitte &amp; Touche LLP/);
       if (id === 'rlusd') assert.match(page.html, /\$1,938,368,999/);
       if (id === 'usat') assert.match(page.html, /174,644,408/);
+      if (id === 'gusd') {
+        assert.match(page.html, /33,800,888\.00/);
+        assert.match(page.html, /2026-11-30/);
+        assert.match(page.html, /BPM LLP/);
+        assert.match(page.html, /4b7e929c08844d588b7e18214e2336c7beb364757fc2028f310f0ebc52a8321b/);
+      }
       assert.equal(BANNED.test(page.html), false, id);
       assert.equal(page.html.includes('$0'), false, id);
     }
