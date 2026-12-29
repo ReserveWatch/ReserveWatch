@@ -15,6 +15,8 @@ const ISSUERS = {
   'stellar-mintx-plat': 'GBIMVJJJOTAKJYWJIY5YEXDZ4QIWQZLRJ4BXVHKH6EXWQ3WAEYBTPLAT',
   'stellar-mintx-pall': 'GCQ5ZYECTNYW6BZ47AZN6M5BXKV7ZZ24XPNHPSYZVUDVK7CIITOMPALL',
   'stellar-mintx-zinc': 'GBUFGJH3XHG25FM3BZVFWKUAYTNF4MP7XVMQ7VL6EWWM2ZSHYW44ZINC',
+  'stellar-mintx-copr': 'GAT5LLUAOD7TB7CEDAAUW3BZTJK7YZV6CPAI6MIQFCKVMJ2OJWWHCOPR',
+  'stellar-unitedcoin-ucr': 'GBA7CPVFM2CCRMY2SZGB46AECMVXAHHBFVZVVUXE6EYRSKJ3BMBJYVC2',
   'stellar-vnxau': 'GCKIYYQVIFBIFDRN7BNDNHL3UZSFHT5NHDAISG2N3MWCZY3WNXL3LXN3',
 } as const;
 
@@ -30,6 +32,8 @@ test('new Stellar commodity tokens use the issuer account from each stellar.toml
   const vnx = chainTokenById('stellar-vnxau');
   assert.match(vnx?.notes.join(' ') ?? '', /0 on balances|returns 0/);
   assert.equal(chainTokenById('stellar-mintx-gold')?.pregenerated, true);
+  assert.equal(chainTokenById('stellar-mintx-copr')?.pregenerated, true);
+  assert.equal(chainTokenById('stellar-unitedcoin-ucr')?.pregenerated, undefined);
   assert.equal(chainTokenById('stellar-wisdomtree-gold')?.pregenerated, undefined);
   for (const token of CHAIN_TOKENS) {
     const title = chainTokenTitle(token);

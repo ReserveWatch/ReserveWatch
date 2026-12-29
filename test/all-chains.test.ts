@@ -27,9 +27,9 @@ function snap(week: string, extra: Partial<WeeklySnapshot> = {}): WeeklySnapshot
 
 test('monthly report generator lists every tracked chain, with Ethereum Not measured by default', () => {
   const { report, coverage } = buildMonthlyReport({ id: '2026-12', snapshots: [snap('2026-12-03')], now: new Date('2027-01-01T12:00:00Z') });
-  assert.equal(report.supplies.length, TOKENS.length + CHAIN_TOKENS.length + ETH_TOKENS.length);
+  assert.equal(report.supplies.length, TOKENS.length + CHAIN_TOKENS.length + ETH_TOKENS.length + 2);
   const ledgers = [...new Set(report.supplies.map(r => r.ledger))];
-  assert.deepEqual(ledgers, ['XRPL', 'Solana', 'Stellar', 'Ethereum']);
+  assert.deepEqual(ledgers, ['XRPL', 'Solana', 'Stellar', 'Ethereum', 'Kinesis']);
   for (const token of ETH_TOKENS) {
     const row = report.supplies.find(r => r.tokenId === token.id)!;
     assert.equal(row.ledger, 'Ethereum');

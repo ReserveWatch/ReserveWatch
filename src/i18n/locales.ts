@@ -76,7 +76,7 @@ export function isLocaleInnerPath(path: string): boolean {
   if (path === '/news' || path === '/news/archive') return true;
   if (/^\/news\/\d{4}-\d{2}-\d{2}$/.test(path)) return newsDayHasLocale(path.slice('/news/'.length));
   if (/^\/news\/week\/\d{4}-W\d{2}$/.test(path)) return true;
-  if (/^\/token\/[a-z0-9-]+$/.test(path)) return true;
+  if (/^\/token\/[a-z0-9-]+$/.test(path)) return !['kinesis-kau', 'kinesis-kag', 'ethereum-xagm', 'stellar-mintx-copr', 'stellar-unitedcoin-ucr'].includes(path.slice('/token/'.length));
   if (path === '/vaults' || path.startsWith('/vaults/')) return true;
   if (path === '/commodities' || path.startsWith('/commodities/')) return true;
   if (path === '/gold' || path === '/silver' || path === '/platinum' || path === '/energy' || path === '/diamonds') return true;

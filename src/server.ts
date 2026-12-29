@@ -35,6 +35,11 @@ import { ATTESTATION_CHECKED, ATTESTATION_DISCLAIMER, COVERAGE_RULE, NEXT_REPORT
 import { CORRECTIONS_PATH, correctionsNewestFirst } from './content/corrections.js';
 import { CALENDAR_API_PATH, CALENDAR_DESCRIPTION, CALENDAR_H1, CALENDAR_ICS_PATH, CALENDAR_PATH, CALENDAR_TITLE, calendarBodyHtml, calendarData, calendarIcs, registryOnlyTableHtml } from './content/attestation-calendar.js';
 import { ETH_TOKENS, ethTokenById, readEthereumLedger, ethereumEndpoints, type EthReading } from './ledgers/ethereum.js';
+import { KINESIS_TOKENS, kinesisSupplyText, kinesisTokenById, readKinesisLedger, type KinesisReading } from './ledgers/kinesis.js';
+import { feedText, readKinesisReserveFeeds, readPaxgyFeed, type ReserveFeedReading } from './ledgers/reserve-feeds.js';
+import { currentReportSlug, reportPath } from './content/issuer-report-archive.js';
+import { evidenceFor } from './content/evidence-details.js';
+import { REPORTS_ARCHIVE_PATH, reportArchiveIndexPage, reportArchiveLinksHtml, reportArchivePage } from './issuer-report-pages.js';
 import { bridgeLockAmount, bridgeLockHtml } from './bridge-lock.js';
 import { ETHEREUM_LEDGER_PATH, ethereumBoardCard, ethereumVolumeMarket, ethLedgerPage, ethTokenPage, publicEth, type PageParts } from './ethereum-pages.js';
 import { attestationBlock, attestationsOverviewHtml, cardEvidenceHtml, chainExplorers, chainFlags, citeSummary, dgldCustodianNoteHtml, evidenceRowHtml, xrplExplorers, xrplFlags } from './evidence.js';
@@ -44,7 +49,7 @@ import { handleMcpMessage, wantsEventStream, type McpContext } from './mcp.js';
 import { aiCatalogDocument, mcpDiscoveryDocument, mcpServerCard } from './mcp-discovery.js';
 import { openApiDocument } from './openapi.js';
 import { sparkSection } from './sparklines.js';
-import { classDailyTrendSection, dailyFromChain, dailyFromEth, dailyFromXrpl, dailyHistory, dailyHistoryPayload, dailyTrendSection, recordDailyLog, type ClassTrendToken, type DailyLedger } from './daily-log.js';
+import { classDailyTrendSection, dailyFromChain, dailyFromEth, dailyFromKinesis, dailyFromXrpl, dailyHistory, dailyHistoryPayload, dailyTrendSection, recordDailyLog, type ClassTrendToken, type DailyLedger } from './daily-log.js';
 import { isTestNetwork, vaultsConfig, type VaultsSnapshot } from './vaults/read.js';
 import { PLANNED_CHAINS, xrplAdapter } from './vaults/adapter.js';
 import { brokerDetailPage, brokerPath, chainTabs, homeTile, plannedChainPage, methodNote, overviewPage, parseOverviewQuery, snapshotsIndexPage, vaultsMethodPage, tokenVaultLine, vaultDetailPage, vaultPath, vaultsPlain, VAULT_FAQ, VAULTS_PATH, OVERVIEW_DESCRIPTION, OVERVIEW_H1, type Rendered, type VaultsCtx } from './vaults/pages.js';
@@ -106,21 +111,30 @@ const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 let snap: Snapshot | null = null;
 let chainReadings: ChainReading[] = [];
 let ethReadings: EthReading[] = [];
+let kinesisReadings: KinesisReading[] = [];
+let reserveFeeds: ReserveFeedReading[] = [];
 const ETH_REFRESH_MS = Math.max(60, Number(process.env.ETHEREUM_REFRESH_SEC) || 600) * 1000;
 async function refreshEthereum(): Promise<void> {
   try {
     ethReadings = await readEthereumLedger();
     recordDailyFromLive({ ethereum: ethReadings });
-  }
-  catch (e) { console.error('[ethereum] read failed', e); }
+  } catch (e) { console.error('[ethereum] read failed', e); }
+  try {
+    kinesisReadings = await readKinesisLedger();
+    recordDailyFromLive({ kinesis: kinesisReadings });
+  } catch (e) { console.error('[kinesis] read failed', e); }
+  try {
+    reserveFeeds = [...await readKinesisReserveFeeds(), await readPaxgyFeed()];
+  } catch (e) { console.error('[reserve-feed] read failed', e); }
 }
 
-function recordDailyFromLive(parts: { xrpl?: TokenReport[]; chain?: ChainReading[]; ethereum?: EthReading[] } = {}): void {
+function recordDailyFromLive(parts: { xrpl?: TokenReport[]; chain?: ChainReading[]; ethereum?: EthReading[]; kinesis?: KinesisReading[] } = {}): void {
   try {
     const readings = [
       ...(parts.xrpl ?? []).map(dailyFromXrpl),
       ...(parts.chain ?? []).map(dailyFromChain),
       ...(parts.ethereum ?? []).filter(row => row.updatedAt).map(dailyFromEth),
+      ...(parts.kinesis ?? []).filter(row => row.updatedAt).map(dailyFromKinesis),
     ];
     if (readings.length) recordDailyLog(readings, { dir: DATA_DIR });
   } catch (e) { console.error('[daily-log] record failed', e); }
@@ -139,6 +153,7 @@ function tokenLedgerOf(id: string): DailyLedger | null {
   const chain = chainTokenById(id);
   if (chain) return chain.ledger;
   if (ethTokenById(id)) return 'ethereum';
+  if (kinesisTokenById(id)) return 'kinesis';
   return null;
 }
 // Report-coverage facts compare an issuer's per-network count with the same network's live supply.
@@ -147,6 +162,8 @@ setAttestationSupplyLookup(tokenId => {
   if (eth) return { supply: eth.supply, asOf: eth.supply == null ? null : eth.updatedAt };
   const chain = chainReadings.find(row => row.id === tokenId);
   if (chain) return { supply: chain.supply, asOf: chain.supply == null ? null : chain.updatedAt };
+  const kinesis = kinesisReadings.find(row => row.id === tokenId);
+  if (kinesis) return { supply: kinesis.supply, asOf: kinesis.supply == null ? null : (kinesis.recordDate ?? kinesis.updatedAt) };
   return null;
 });
 const pageFrom = (parts: PageParts) => page({ title: parts.title, description: parts.description, path: parts.path, jsonLd: parts.jsonLd, body: parts.body });
@@ -1091,7 +1108,7 @@ function silverSpotFallback(): number | null {
 }
 function homeSummaryInput(): HomeSummaryInput {
   return {
-    snap, chainReadings, ethReadings,
+    snap, chainReadings, ethReadings, kinesisReadings,
     goldSpotUsd: goldSpotFallback().usd ?? chainReadings.find(row => row.commodity === 'XAU' && row.spotUsd != null)?.spotUsd ?? null,
     silverSpotUsd: silverSpotFallback(),
   };
@@ -2113,8 +2130,9 @@ function chainClassSection(c: ClassPage): string {
     const supplyGuide = c.slug !== 'gold' ? '' : ledger === 'stellar' ? ` · <a href="/learn/stellar-gold-supply">How to read Stellar gold supply</a>` : ` · <a href="/learn/solana-commodity-token-supply">How to read Solana token supply</a>`;
     return `<h2>${esc(label)} commodity tokens on ${ledgerName}</h2><ul>${rows.map(token => `<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a> <span class="muted">— ${esc(token.project)}${token.bridged ? ' · bridged' : ''}. Public ${ledgerName} supply and issuer controls. Not a vault check.</span></li>`).join('')}</ul><p><a href="/ledger/${ledger}">All ${ledgerName} commodity tokens</a>${supplyGuide}</p>`;
   };
-  const eth = c.slug === 'gold'
-    ? `<h2>${esc(label)} commodity tokens on Ethereum</h2><ul>${ETH_TOKENS.map(token => `<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a> <span class="muted">— ${esc(token.project)}. On-chain supply compared with the issuer's attested token count, and issuer controls. Not a vault check.</span></li>`).join('')}</ul><p><a href="${ETHEREUM_LEDGER_PATH}">All Ethereum commodity tokens</a> · <a href="/learn/ethereum-commodity-token-supply">How to read Ethereum token supply</a></p>`
+  const ethTokens = ETH_TOKENS.filter(token => token.classSlug === c.slug);
+  const eth = ethTokens.length
+    ? `<h2>${esc(label)} commodity tokens on Ethereum</h2><ul>${ethTokens.map(token => `<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a> <span class="muted">— ${esc(token.project)}. On-chain supply compared with the issuer's attested token count, and issuer controls. Not a vault check.</span></li>`).join('')}</ul><p><a href="${ETHEREUM_LEDGER_PATH}">All Ethereum commodity tokens</a> · <a href="/learn/ethereum-commodity-token-supply">How to read Ethereum token supply</a></p>`
     : '';
   return block('solana', 'Solana') + block('stellar', 'Stellar') + eth;
 }
@@ -2195,7 +2213,7 @@ ${freshNote(locale)}
 ${goldNote}
 ${c.slug === 'gold' || c.slug === 'silver' ? kinesisHubHtml(c.slug) : ''}
 ${c.slug === 'gold' ? issuerTermsTableHtml('gold') : c.slug === 'silver' ? issuerTermsTableHtml('silver') : ''}
-${chain.length || (c.slug === 'gold' && ETH_TOKENS.length) ? `<p>${[...chain.map(t => `<a href="${esc(localizedHref(locale, `/token/${t.id}`))}">${esc(t.name)}</a> (${t.ledger === 'solana' ? 'Solana' : 'Stellar'})`), ...(c.slug === 'gold' ? ETH_TOKENS.map(t => `<a href="${esc(localizedHref(locale, `/token/${t.id}`))}">${esc(t.name)}</a> (Ethereum)`) : [])].join(' · ')}</p>` : ''}
+${chain.length || ETH_TOKENS.some(token => token.classSlug === c.slug) ? `<p>${[...chain.map(t => `<a href="${esc(localizedHref(locale, `/token/${t.id}`))}">${esc(t.name)}</a> (${t.ledger === 'solana' ? 'Solana' : 'Stellar'})`), ...ETH_TOKENS.filter(token => token.classSlug === c.slug).map(t => `<a href="${esc(localizedHref(locale, `/token/${t.id}`))}">${esc(t.name)}</a> (Ethereum)`)].join(' · ')}</p>` : ''}
 ${tracked}
 ${['gold', 'silver', 'diamonds'].includes(c.slug) ? classDailyTrendSection(classTrendTokens(c), locale, DATA_DIR) : ''}
 ${hubLinks(locale, directoryRows().filter(row => row.commodity === c.slug))}
@@ -2855,12 +2873,71 @@ app.get('/ledger/:ledger', (q, r) => {
   const id = String(q.params.ledger);
   if (id === 'xrpl') return void r.redirect(301, '/');
   if (id === 'ethereum') return void r.send(pageFrom(ethLedgerPage(ethReadings, ledgerTabs('ethereum'))));
+  if (id === 'kinesis') return void r.send(kinesisLedgerPage());
   if (id !== 'solana' && id !== 'stellar' && id !== 'all') {
     return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1><p>Unknown ledger. <a href="/">Back to XRPL</a>.</p>' }));
   }
   r.send(ledgerPage(id));
 });
+function evidenceNotesHtml(): string {
+  const feeds = reserveFeeds;
+  const kau = feeds.find(row => row.id === 'kinesis-kau');
+  const kag = feeds.find(row => row.id === 'kinesis-kag');
+  const paxgy = feeds.find(row => row.id === 'paxgy');
+  return `<h2 id="evidence">Evidence details</h2>
+<p>Each registry row records the evidence type, the ledgers the report covers, and any live reserve feed. A live feed is shown beside the latest report. Units stay as the source states them. Grams and troy ounces are not mixed.</p>
+<ul>
+<li>Kinesis KAU: independent report, Kinesis ledger. Chainlink KAU Reserves, unit grams. Latest feed reading: ${esc(feedText(kau))}.</li>
+<li>Kinesis KAG: independent report, Kinesis ledger. Chainlink KAG Reserves, unit troy ounces. Latest feed reading: ${esc(feedText(kag))}.</li>
+<li>DGLD: independent report and issuer inventory. Gold Token SA publishes the Gold Mapper. ReserveWatch does not read a numeric reserve total from that page, so the live feed figure is Not measured.</li>
+<li>PAXGy: Paxos Labs says PAXGy is backed by <a href="/token/ethereum-paxg">PAXG</a>. Transparency reading, unit fine troy ounces: ${esc(feedText(paxgy))}. ${esc(paxgy?.note ?? '')}</li>
+</ul>`;
+}
+
+function kinesisTokenPage(id: 'kinesis-kau' | 'kinesis-kag'): string {
+  const token = kinesisTokenById(id)!;
+  const row = kinesisReadings.find(item => item.id === id);
+  const view = presentAttestation(id);
+  const feed = reserveFeeds.find(item => item.id === id);
+  const unit = token.unit === 'gram' ? 'grams' : 'troy ounces';
+  const title = `${token.displayCode} ${token.metal} commodity token on Kinesis · ReserveWatch`;
+  const supply = row ? kinesisSupplyText(row) : 'Not measured';
+  return page({
+    title,
+    description: `${token.displayCode} ${token.metal} commodity token on Kinesis: circulation from the endpoint Kinesis operates, beside the Bureau Veritas letter. Not a vault check.`,
+    path: `/token/${id}`,
+    jsonLd: [breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Kinesis', path: '/ledger/kinesis' }, { name: token.name, path: `/token/${id}` }])],
+    body: `<h1>${esc(token.name)}</h1>
+<p class="cite-summary">Kinesis operates ${esc(token.endpoint)}. This page uses the circulation field. It does not use total_coins, and it does not add Ethereum ${esc(token.displayCode)}. The Bureau Veritas letter is the dated comparison. Kinesis supply is not added to any other ledger.</p>
+<p>Live circulation: ${esc(supply)}. Unit: ${esc(unit)}.</p>
+<p>Latest report reserve date ${esc(view.reserveDate ?? 'Not published')}. Issuer-stated circulation on that report: ${view.networkCounts?.[0] ? esc(String(view.networkCounts[0].tokens)) : 'Not measured'} ${esc(token.displayCode)}.</p>
+<p>Live reserve feed beside the report: ${esc(feedText(feed))}. The feed unit is ${esc(unit)}.</p>
+${attestationBlock(id)}
+${dailyTrendSection(id, 'kinesis', 'en', DATA_DIR)}
+<p>JSON: <a href="/api/tokens/${esc(id)}">/api/tokens/${esc(id)}</a> · <a href="/ledger/kinesis">Kinesis readings</a></p>`,
+  });
+}
+
+function kinesisLedgerPage(): string {
+  const rows = KINESIS_TOKENS.map(token => {
+    const row = kinesisReadings.find(item => item.id === token.id);
+    return `<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a>: ${esc(row ? kinesisSupplyText(row) : 'Not measured')}</li>`;
+  }).join('');
+  return page({
+    title: 'Kinesis commodity token readings · ReserveWatch',
+    description: 'KAU and KAG circulation from the endpoints Kinesis operates. Figures stay on the Kinesis ledger and are not added to other ledgers.',
+    path: '/ledger/kinesis',
+    jsonLd: [breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Kinesis', path: '/ledger/kinesis' }])],
+    body: `<h1>Kinesis commodity tokens</h1>
+<p>Kinesis operates the public circulation endpoints. ReserveWatch reads the circulation field. The Bureau Veritas letters stay the dated comparison. These figures are not added to XRPL, Solana, Stellar, or Ethereum.</p>
+<ul>${rows}</ul>
+<p>JSON: <a href="/api/tokens?ledger=kinesis">/api/tokens?ledger=kinesis</a></p>`,
+  });
+}
+
 app.get('/token/:id', (q, r) => {
+  const kinesis = kinesisTokenById(String(q.params.id));
+  if (kinesis) return void r.send(kinesisTokenPage(kinesis.id));
   const eth = ethTokenById(String(q.params.id));
   if (eth) return void r.send(pageFrom(ethTokenPage(eth, ethReadings.find(row => row.id === eth.id), numbersDifferLive())));
   const chain = chainTokenById(String(q.params.id));
@@ -3444,6 +3521,8 @@ ${intro}
 ${table}
 ${dgldCustodianNoteHtml(locale)}
 ${locale === 'en' ? registryOnlyTableHtml(asOf) : ''}
+${locale === 'en' ? reportArchiveLinksHtml() : ''}
+${locale === 'en' ? evidenceNotesHtml() : ''}
 ${locale === 'en' ? method : `<p>${esc(ui(locale).datesComputed)}</p><p><a href="${CORRECTIONS_PATH}">${esc(ui(locale).correctionsLog)}</a></p>`}
 ${links}
 ${locale === 'en' ? faqBlockHtml(faqs, copy.shortAnswers) : ''}
@@ -3578,6 +3657,12 @@ app.get(`${GENIUS_ACT_API_PATH}/:issuerId`, (q, r) => {
   out ? r.json(out) : r.status(404).json({ error: 'not found' });
 });
 app.get('/attestations', (_q, r) => { r.send(attestationsPage('en', todayUtc())); });
+app.get(REPORTS_ARCHIVE_PATH, (_q, r) => { r.send(page(reportArchiveIndexPage())); });
+app.get(`${REPORTS_ARCHIVE_PATH}/:slug`, (q, r) => {
+  const out = reportArchivePage(String(q.params.slug), reserveFeeds);
+  if (!out) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: `<h1>Not found</h1><p>Unknown report. <a href="${REPORTS_ARCHIVE_PATH}">See the report archive</a>.</p>` }));
+  r.send(page(out));
+});
 app.get(CALENDAR_PATH, (_q, r) => {
   const asOf = todayUtc();
   r.send(page({
@@ -4031,7 +4116,7 @@ app.get('/api/escrow-readiness', async (_q, r) => {
 });
 app.get('/api/tokens', (q, r) => {
   const which = String(q.query.ledger || 'xrpl');
-  if (q.query.ledger != null && which !== 'xrpl' && which !== 'solana' && which !== 'stellar' && which !== 'ethereum' && which !== 'all') {
+  if (q.query.ledger != null && which !== 'xrpl' && which !== 'solana' && which !== 'stellar' && which !== 'ethereum' && which !== 'kinesis' && which !== 'all') {
     return void r.status(400).json({ error: 'unknown ledger' });
   }
   if (which === 'ethereum') {
@@ -4039,15 +4124,20 @@ app.get('/api/tokens', (q, r) => {
     r.json({ ledger: 'ethereum', updatedAt: tokens.map(t => t.updatedAt).filter(Boolean).sort().at(-1) ?? null, tokens });
     return;
   }
+  if (which === 'kinesis') {
+    r.json({ ledger: 'kinesis', note: 'Kinesis operates these endpoints. Circulation is not added to any other ledger.', tokens: kinesisReadings });
+    return;
+  }
   if (which === 'solana' || which === 'stellar' || which === 'all') {
     const extra = chainReadings.filter(row => which === 'all' || row.ledger === which).map(row => publicChain(row));
     const xrpl = which === 'all' && snap ? publicSnap(snap).tokens : [];
     const eth = which === 'all' ? ETH_TOKENS.map(token => publicEth(token, ethReadings.find(row => row.id === token.id))) : [];
+    const kinesis = which === 'all' ? kinesisReadings : [];
     const parts = separateLedgers([ledgerMarket('xrpl'), ledgerMarket('solana'), ledgerMarket('stellar')]);
     const marketActivity = which === 'all'
       ? { ...Object.fromEntries(parts.map(row => [row.ledger, row])), ethereum: ethereumVolumeMarket() }
       : ledgerMarket(which);
-    r.json({ ledger: which, updatedAt: extra[0]?.updatedAt ?? snap?.updatedAt ?? null, marketActivity, tokens: [...xrpl, ...extra, ...eth] });
+    r.json({ ledger: which, updatedAt: extra[0]?.updatedAt ?? snap?.updatedAt ?? null, marketActivity, tokens: [...xrpl, ...extra, ...eth, ...kinesis] });
     return;
   }
   snap ? r.json(publicSnap(snap)) : r.status(503).json({ error: lastError ?? 'warming up' });
@@ -4065,6 +4155,8 @@ app.get('/api/daily-history/:tokenId', (q, r) => {
   });
 });
 app.get('/api/tokens/:id', (q, r) => {
+  const kinesis = kinesisReadings.find(row => row.id === q.params.id);
+  if (kinesis) return void r.json(kinesis);
   const eth = ethTokenById(String(q.params.id));
   if (eth) return void r.json(publicEth(eth, ethReadings.find(row => row.id === eth.id)));
   const chain = chainReadings.find(row => row.id === q.params.id);

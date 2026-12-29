@@ -60,10 +60,11 @@ test('coverage is per network, measured only with a per-network count and a live
 });
 
 test('Ethereum contracts come from issuer docs and hex helpers parse exactly', () => {
-  assert.deepEqual(ETH_TOKENS.map(t => t.id), ['ethereum-paxg', 'ethereum-xaut']);
+  assert.deepEqual(ETH_TOKENS.map(t => t.id), ['ethereum-paxg', 'ethereum-xaut', 'ethereum-xagm']);
   assert.equal(ethTokenById('ethereum-paxg')!.address, '0x45804880De22913dAFE09f4980848ECE6EcbAf78');
   assert.equal(ethTokenById('ethereum-xaut')!.address, '0x68749665FF8D2d112Fa859AA293F07A622782F38');
-  for (const t of ETH_TOKENS) assert.match(t.sourceUrl, /^https:\/\/(docs\.paxos\.com|tether\.to)\//);
+  assert.equal(ethTokenById('ethereum-xagm')!.address, '0x123ffe0a3C62878dcbee2742227dc8990058d9E1');
+  for (const t of ETH_TOKENS) assert.match(t.sourceUrl, /^https:\/\/(docs\.paxos\.com|tether\.to|www\.matrixdock\.com)\//);
   assert.equal(hexToBigInt('0x'), 0n);
   assert.equal(hexToBigInt('0x0de0b6b3a7640000'), 10n ** 18n);
   assert.equal(hexToAddress('0x0000000000000000000000006d8bf5a2fd6ab4ad7a9f9b2a3c1b4f6e0c1f3acc'), '0x6d8bf5a2fd6ab4ad7a9f9b2a3c1b4f6e0c1f3acc');
@@ -203,7 +204,7 @@ test('HTTP: registry, corrections, Ethereum pages and APIs', async () => {
       assert.match(html, /commodity/i);
     }
     const eth = await (await fetch(`${base}/api/tokens?ledger=ethereum`)).json() as { tokens: { id: string }[] };
-    assert.deepEqual(eth.tokens.map(t => t.id), ['ethereum-paxg', 'ethereum-xaut']);
+    assert.deepEqual(eth.tokens.map(t => t.id), ['ethereum-paxg', 'ethereum-xaut', 'ethereum-xagm']);
     const one = await fetch(`${base}/api/tokens/ethereum-xaut`);
     assert.equal(one.status, 200);
     const home = await (await fetch(`${base}/`)).text();

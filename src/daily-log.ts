@@ -9,7 +9,7 @@ import { localizedHref, type Locale } from './i18n/locales.js';
 import { troyOz } from './ledgers/parse.js';
 import { sparklineSvg, type SeriesPoint } from './sparklines.js';
 
-export type DailyLedger = 'xrpl' | 'solana' | 'stellar' | 'ethereum';
+export type DailyLedger = 'xrpl' | 'solana' | 'stellar' | 'ethereum' | 'kinesis';
 
 export interface DailyAttestationMeta {
   reserveDate: string | null;
@@ -144,6 +144,7 @@ const LEDGER_LABEL: Record<DailyLedger, string> = {
   solana: 'Solana',
   stellar: 'Stellar',
   ethereum: 'Ethereum',
+  kinesis: 'Kinesis',
 };
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -431,6 +432,16 @@ export function dailyFromChain(row: {
     supply, supplyOz: supply != null && row.gramsPerToken > 0 ? troyOz(supply, row.gramsPerToken) : null,
     holders: finiteOrNull(row.holders), liquidityUsd: finiteOrNull(row.liquidityUsd),
     flags, attestation: attestationMeta(row.id),
+  };
+}
+
+export function dailyFromKinesis(row: { id: string; updatedAt: string; supply: number | null }): DailyReading {
+  return {
+    day: utcDay(row.updatedAt), at: row.updatedAt, ledger: 'kinesis', tokenId: row.id,
+    supply: finiteOrNull(row.supply), supplyOz: null,
+    holders: null, liquidityUsd: null,
+    flags: {},
+    attestation: attestationMeta(row.id),
   };
 }
 

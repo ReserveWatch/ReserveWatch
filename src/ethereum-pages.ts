@@ -87,7 +87,7 @@ function controlRows(token: EthToken, row: EthReading): string {
 export function ethTokenFaqs(token: EthToken, asOf?: string): FaqItem[] {
   const view = presentAttestation(token.id);
   return [
-    { q: `Is ${token.displayCode} on Ethereum backed?`, a: `${token.name} on Ethereum is a public ledger reading. ReserveWatch shows on-chain supply compared with the issuer's attested token count, and the issuer controls the contract exposes. It cannot show that gold is in a vault, and ReserveWatch has not checked any vault or audit. This is not a buy or sell rating.` },
+    { q: `Is ${token.displayCode} on Ethereum backed?`, a: `${token.name} on Ethereum is a public ledger reading. ReserveWatch shows on-chain supply compared with the issuer's attested token count, and the issuer controls the contract exposes. It cannot show that the commodity is in a vault, and ReserveWatch has not checked any vault or audit. This is not a buy or sell rating.` },
     { q: `When was ${token.displayCode} last attested?`, a: view.reserveDate ? `The latest issuer report on file has a reserve date of ${view.reserveDate}${view.reportSignedDate ? `, signed ${view.reportSignedDate}` : ''}, by ${endSentence(view.independentFirm ?? 'a firm not named')} Engagement, as the report states it: ${view.engagementType ?? 'not stated'}. Registry checked ${view.registryCheckedDate}.` : 'No dated issuer report is on file.' },
     { q: `Does ${token.displayCode} have a live proof-of-reserves feed?`, a: view.livePorFeed ? `Yes. ${view.livePorName ?? 'The issuer'} publishes one.` : `No live proof-of-reserves feed from the issuer was on file when the registry was checked on ${view.registryCheckedDate}. The issuer publishes a bar or allocation lookup at ${token.barLookupUrl}.` },
     ...(token.displayCode === 'PAXG' || token.displayCode === 'XAUT' ? [numbersDifferFaq(asOf)] : []),
@@ -99,18 +99,21 @@ export function ethTokenPage(token: EthToken, live?: EthReading, differ?: Number
   const row = live ?? emptyEthReading(token);
   const day = row.updatedAt ? row.updatedAt.slice(0, 10) : '';
   const faqs = ethTokenFaqs(token, differ?.asOf || day || undefined);
-  const description = `${token.displayCode} gold commodity token on Ethereum: on-chain supply compared with the issuer's attested token count, and issuer controls. Not a vault check.`;
+  const metalWord = token.classSlug === 'silver' ? 'silver' : 'gold';
+  const description = `${token.displayCode} ${metalWord} commodity token on Ethereum: on-chain supply compared with the issuer's attested token count, and issuer controls. Not a vault check.`;
   const path = `/token/${token.id}`;
   const siblings = ETH_TOKENS.filter(item => item.id !== token.id).map(item => `<a href="/token/${esc(item.id)}">${esc(item.displayCode)} on Ethereum</a>`).join(', ');
   const twin = token.displayCode === 'PAXG'
     ? '<a href="/token/solana-paxg">PAXG on Solana</a>, <a href="/token/axelar-paxg">PAXG on XRPL</a>'
-    : '<a href="/token/solana-xaut0">XAUt0 on Solana</a>';
+    : token.displayCode === 'XAUT'
+      ? '<a href="/token/solana-xaut0">XAUt0 on Solana</a>'
+      : '';
   return {
-    title: `${token.displayCode} gold commodity token on Ethereum · ReserveWatch`,
+    title: `${token.displayCode} ${metalWord} commodity token on Ethereum · ReserveWatch`,
     description,
     path,
     jsonLd: [
-      breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Ethereum', path: ETHEREUM_LEDGER_PATH }, { name: 'Gold', path: '/gold' }, { name: token.name, path }]),
+      breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Ethereum', path: ETHEREUM_LEDGER_PATH }, { name: token.classSlug === 'silver' ? 'Silver' : 'Gold', path: token.classSlug === 'silver' ? '/silver' : '/gold' }, { name: token.name, path }]),
       faqPageLd(faqs),
       tokenThingLd({
         id: token.id, name: `${token.name} on Ethereum`, description,
@@ -123,9 +126,9 @@ export function ethTokenPage(token: EthToken, live?: EthReading, differ?: Number
     ],
     body: `<h1>${esc(token.name)} on Ethereum</h1>
 ${row.updatedAt ? `<p class="asof">Reading as of <time datetime="${esc(row.updatedAt)}">${esc(formatReadingEt(row.updatedAt))}</time> · <a href="">Refresh</a></p>` : '<p class="asof">Reading as of Not measured · <a href="">Refresh</a></p>'}
-${readingFactHtml({ locale: 'en', name: token.name, code: token.displayCode, ledger: 'Ethereum', metal: 'XAU', supply: row.supply, holders: null, asOf: day || null, ...historyCue(token.id, process.env.DATA_DIR), volume: 'not-measured' })}
+${readingFactHtml({ locale: 'en', name: token.name, code: token.displayCode, ledger: 'Ethereum', metal: token.classSlug === 'silver' ? 'XAG' : 'XAU', supply: row.supply, holders: null, asOf: day || null, ...historyCue(token.id, process.env.DATA_DIR), volume: 'not-measured' })}
 ${citeSummary([
-      `${day ? `As of ${day}, ` : ''}${token.name} is a gold commodity token on Ethereum. This page shows on-chain supply compared with the issuer's attested token count.`,
+      `${day ? `As of ${day}, ` : ''}${token.name} is a ${token.classSlug === 'silver' ? 'silver' : 'gold'} commodity token on Ethereum. This page shows on-chain supply compared with the issuer's attested token count.`,
       'ReserveWatch has not verified any vault, reserve, or audit, and the reading is not a buy or sell rating.',
     ])}
 <p class="answer">${esc(supplyVsReport(token, row))}</p>

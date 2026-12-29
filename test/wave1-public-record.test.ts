@@ -41,7 +41,7 @@ test('freshness follows the issuer-stated cadence plus the published grace, and 
 
 test('the registry covers every tracked token, keeps report fields separate, and does not invent a report date', () => {
   const rows = allAttestations();
-  const ids = [...TOKENS.map(token => token.id), ...CHAIN_TOKENS.map(token => token.id), ...ETH_TOKENS.map(token => token.id)];
+  const ids = [...TOKENS.map(token => token.id), ...CHAIN_TOKENS.map(token => token.id), ...ETH_TOKENS.map(token => token.id), 'kinesis-kau', 'kinesis-kag'];
   assert.deepEqual(rows.map(row => row.tokenId), ids);
   assert.equal(new Set(rows.map(row => row.tokenId)).size, rows.length);
   for (const id of ['solana-paxg', 'ethereum-paxg', 'solana-xaut0', 'ethereum-xaut', 'solana-xaum', 'stellar-xaum', 'solana-dgld', 'solana-vnxau', 'stellar-vnxau']) {

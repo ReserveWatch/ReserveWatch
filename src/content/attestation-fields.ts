@@ -125,6 +125,8 @@ export function tokenMeta(tokenId: string): { name: string; displayCode: string;
   }
   const eth = ETH_TOKENS.find(token => token.id === tokenId);
   if (eth) return { name: eth.name, displayCode: eth.displayCode, ledger: 'Ethereum' };
+  if (tokenId === 'kinesis-kau') return { name: 'Kinesis Gold (KAU)', displayCode: 'KAU', ledger: 'Kinesis' };
+  if (tokenId === 'kinesis-kag') return { name: 'Kinesis Silver (KAG)', displayCode: 'KAG', ledger: 'Kinesis' };
   return { name: tokenId, displayCode: tokenCode(tokenId) ?? tokenId, ledger: labelLedger(tokenId.split('-')[0] ?? '') };
 }
 

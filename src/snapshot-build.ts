@@ -4,6 +4,7 @@
 import { QUOTE_ASSETS } from './config/tokens.js';
 import type { Locale } from './i18n/locales.js';
 import type { EthReading } from './ledgers/ethereum.js';
+import type { KinesisReading } from './ledgers/kinesis.js';
 import type { ChainReading } from './ledgers/read.js';
 import type { Snapshot, TokenReport } from './monitor.js';
 import type { SnapChainSection, SnapChainToken, SnapToken, WeeklyLedgers, WeeklySnapshot } from './content/snapshots.js';
@@ -15,7 +16,7 @@ export interface SnapEthToken {
   id: string;
   name: string;
   displayCode: string;
-  metal: 'gold';
+  metal: 'gold' | 'silver';
   /** ERC-20 totalSupply. null means Not measured. 0 is a measured zero. */
   supply: number | null;
   address: string;
@@ -33,7 +34,23 @@ export interface SnapEthSection {
   tokens: SnapEthToken[];
 }
 
-export type WeeklyLedgersWithEth = WeeklyLedgers & { ethereum?: SnapEthSection };
+export interface SnapKinesisToken {
+  id: string;
+  name: string;
+  displayCode: string;
+  unit: 'gram' | 'troy ounce';
+  supply: number | null;
+  recordDate: string | null;
+  endpoint: string;
+}
+
+export interface SnapKinesisSection {
+  ledger: 'kinesis';
+  capturedAt: string;
+  tokens: SnapKinesisToken[];
+}
+
+export type WeeklyLedgersWithEth = WeeklyLedgers & { ethereum?: SnapEthSection; kinesis?: SnapKinesisSection };
 export type WeeklySnapshotWithEth = Omit<WeeklySnapshot, 'ledgers'> & { ledgers?: WeeklyLedgersWithEth };
 
 /** Read an Ethereum section from a snapshot whose declared type may omit ethereum. */
@@ -124,7 +141,7 @@ export function snapEthTokenFromReading(row: EthReading): SnapEthToken {
     id: row.id,
     name: row.name,
     displayCode: row.displayCode,
-    metal: 'gold',
+    metal: row.id === 'ethereum-xagm' ? 'silver' : 'gold',
     supply: numOrNull(row.supply),
     address: row.address,
     blockNumber: numOrNull(row.blockNumber),
@@ -196,6 +213,8 @@ export interface WeeklyBuildInput {
   stellarLedger: number | null;
   /** Ethereum readings from the same pass as /ledger/ethereum. Omitted only in older tests. */
   ethereum?: EthReading[];
+  /** Kinesis circulation readings. Omitted only in older tests. */
+  kinesis?: KinesisReading[];
   /** Extra factual notes. The measurement note is always included. */
   notes?: string[];
   /** Validated ledger index, when a direct ledger call returned one. Otherwise the token readings' index is used. */
@@ -213,6 +232,7 @@ export function buildWeeklySnapshot(input: WeeklyBuildInput): WeeklySnapshotWith
   const solanaRows = input.chain.filter(row => row.ledger === 'solana');
   const stellarRows = input.chain.filter(row => row.ledger === 'stellar');
   const ethereumRows = input.ethereum ?? [];
+  const kinesisRows = input.kinesis ?? [];
   const solanaTokens = solanaRows.map(snapChainTokenFromReading);
   const stellarTokens = stellarRows.map(snapChainTokenFromReading);
   const ethereumTokens = ethereumRows.map(snapEthTokenFromReading);
@@ -258,6 +278,21 @@ export function buildWeeklySnapshot(input: WeeklyBuildInput): WeeklySnapshotWith
           cursorKind: 'blockNumber' as const,
           tokens: ethereumTokens,
         } satisfies SnapEthSection,
+      } : {}),
+      ...(kinesisRows.length ? {
+        kinesis: {
+          ledger: 'kinesis' as const,
+          capturedAt: kinesisRows.map(row => row.updatedAt).filter(Boolean).sort().at(-1) || capturedAt,
+          tokens: kinesisRows.map(row => ({
+            id: row.id,
+            name: row.name,
+            displayCode: row.displayCode,
+            unit: row.unit,
+            supply: numOrNull(row.supply),
+            recordDate: row.recordDate,
+            endpoint: row.endpoint,
+          })),
+        } satisfies SnapKinesisSection,
       } : {}),
     },
   };

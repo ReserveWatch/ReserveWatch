@@ -5,7 +5,7 @@
 export interface EthToken {
   id: string;
   ledger: 'ethereum';
-  classSlug: 'gold';
+  classSlug: 'gold' | 'silver';
   name: string;
   project: string;
   displayCode: string;
@@ -103,6 +103,33 @@ export const ETH_TOKENS: EthToken[] = [
     notes: [
       'Tether Gold\'s reserves report says there is one fine troy ounce of gold in the Gold Reserves for each XAU₮ token.',
       'XAUt0 on Solana and other networks is the LayerZero OFT form. Tether\'s XAUt0 docs name the Ethereum OFT Adapter. XAUT held by that adapter is shown on its own line and is not added to any other network.',
+      'ReserveWatch has not checked any vault.',
+    ],
+  },
+  {
+    id: 'ethereum-xagm',
+    ledger: 'ethereum',
+    classSlug: 'silver',
+    name: 'Matrixdock Silver (XAGm)',
+    project: 'Matrixdock',
+    displayCode: 'XAGm',
+    gramsPerToken: 31.1034768,
+    address: '0x123ffe0a3C62878dcbee2742227dc8990058d9E1',
+    website: 'https://www.matrixdock.com/xagm',
+    sourceUrl: 'https://www.matrixdock.com/transparency/underlying-assets?type=xagm',
+    sourceQuote: 'Matrixdock underlying-assets page for XAGm: "View token contract". The Ethereum icon on that page links to https://etherscan.io/token/0x123ffe0a3C62878dcbee2742227dc8990058d9E1.',
+    explorerUrl: 'https://etherscan.io/token/0x123ffe0a3C62878dcbee2742227dc8990058d9E1',
+    barLookupUrl: 'https://www.matrixdock.com/transparency/underlying-assets?type=xagm',
+    controls: {
+      paused: false,
+      owner: true,
+      supplyControl: false,
+      proxy: 'eip1967',
+      restriction: null,
+    },
+    notes: [
+      'This page reads Ethereum totalSupply only. Matrixdock also links a Sui contract from the same page. ReserveWatch does not read Sui, and the Ethereum supply is not added to any other network.',
+      'Matrixdock says one XAGm initially represents one fine troy ounce of silver, and that ozPerToken can change. This page shows the token count. It does not convert that count into ounces.',
       'ReserveWatch has not checked any vault.',
     ],
   },

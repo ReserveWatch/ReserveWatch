@@ -183,6 +183,17 @@ export function buildMonthlyReport(input: BuildReportInput): { report: MonthlyRe
     });
   }
 
+  for (const token of [
+    { id: 'kinesis-kau', name: 'Kinesis Gold (KAU)', displayCode: 'KAU', commodity: 'Gold' },
+    { id: 'kinesis-kag', name: 'Kinesis Silver (KAG)', displayCode: 'KAG', commodity: 'Silver' },
+  ]) {
+    supplies.push({
+      tokenId: token.id, name: token.name, displayCode: token.displayCode, ledger: 'Kinesis', commodity: token.commodity,
+      circulating: null, asOf: null,
+      source: 'Not measured — no weekly snapshot in this period includes a Kinesis section for this token.',
+    });
+  }
+
   const chainNote = (name: string, weeks: number) => weeks === 0
     ? `${name} circulating supply is Not measured in this issue because no weekly snapshot in the period includes a ${name} section.`
     : `${name} circulating supply is taken from the ${name} section of the last weekly snapshot in the period that includes that token. It is not added to any other ledger. A null supply in that section stays Not measured. A recorded 0 stays a measured zero.`;

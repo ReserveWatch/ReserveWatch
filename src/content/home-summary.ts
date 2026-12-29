@@ -2,12 +2,13 @@
 // figures are never added across ledgers. A missing metric is "Not measured", never $0.
 
 import { TOKENS } from '../config/tokens.js';
-import { presentAttestation, REGISTRY_ONLY_TOKENS } from './attestations.js';
+import { presentAttestation } from './attestations.js';
 import { CHAIN_TOKENS } from '../ledgers/registry.js';
 import { ETH_TOKENS } from '../ledgers/ethereum.js';
 import type { Snapshot } from '../monitor.js';
 import type { ChainReading } from '../ledgers/read.js';
 import type { EthReading } from '../ledgers/ethereum.js';
+import { kinesisSupplyText, type KinesisReading } from '../ledgers/kinesis.js';
 
 const GRAMS_PER_TROY_OZ = 31.1034768;
 const NOT_MEASURED = 'Not measured';
@@ -18,6 +19,7 @@ export interface HomeSummaryInput {
   snap: Snapshot | null;
   chainReadings: ChainReading[];
   ethReadings: EthReading[];
+  kinesisReadings?: KinesisReading[];
   goldSpotUsd: number | null;
   silverSpotUsd: number | null;
 }
@@ -67,22 +69,23 @@ const FLAGSHIP_IDS = [
   'stellar-xaum',
 ] as const;
 
-function kinesisRow(tokenId: 'kinesis-kau' | 'kinesis-kag'): HomeSummaryRow {
-  const meta = REGISTRY_ONLY_TOKENS.find(row => row.tokenId === tokenId)!;
+function kinesisRow(tokenId: 'kinesis-kau' | 'kinesis-kag', live?: KinesisReading): HomeSummaryRow {
   const view = presentAttestation(tokenId);
   const count = view.networkCounts?.[0];
   const code = tokenId === 'kinesis-kau' ? 'KAU' : 'KAG';
+  const name = tokenId === 'kinesis-kau' ? 'Kinesis Gold (KAU)' : 'Kinesis Silver (KAG)';
   const stated = count
     ? `Issuer-stated ${fmtSupply(count.tokens, code)} as of ${view.reserveDate ?? 'the report date'}`
     : NOT_MEASURED;
+  const circulation = live ? kinesisSupplyText(live) : NOT_MEASURED;
   return {
     key: tokenId,
-    token: meta.name,
+    token: name,
     ledger: 'Kinesis',
-    href: '/attestations',
-    supply: `${stated}. Live supply: ${NOT_MEASURED}`,
+    href: `/token/${tokenId}`,
+    supply: `${stated}. Live circulation: ${circulation}`,
     marketCap: NOT_MEASURED,
-    note: 'Issuer-stated Bureau Veritas attestation figures. ReserveWatch does not read the Kinesis ledger.',
+    note: 'Kinesis operates the circulation endpoint. The Bureau Veritas letter is the dated comparison. This Kinesis figure is not added to any other ledger.',
   };
 }
 
@@ -97,7 +100,7 @@ export function homeSummaryRows(input: HomeSummaryInput): HomeSummaryRow[] {
 
   for (const id of FLAGSHIP_IDS) {
     if (id === 'kinesis-kau' || id === 'kinesis-kag') {
-      push(kinesisRow(id));
+      push(kinesisRow(id, input.kinesisReadings?.find(row => row.id === id)));
       continue;
     }
     const eth = ETH_TOKENS.find(token => token.id === id);
@@ -185,7 +188,7 @@ export function homeSummaryHtml(input: HomeSummaryInput, heading = 'Cross-ledger
   }).join('');
   return `<section class="home-summary" aria-label="${esc(heading)}">
 <h2>${esc(heading)}</h2>
-<p>One row per token and ledger. Supplies and market-cap figures are never added across ledgers. A missing reading is <b>Not measured</b>. Kinesis KAU and KAG figures are issuer-stated Bureau Veritas attestation figures; ReserveWatch does not read that ledger. XRPL token cards, including the Ctrl Alt diamond collections, are below.</p>
+<p>One row per token and ledger. Supplies and market-cap figures are never added across ledgers. A missing reading is <b>Not measured</b>. Kinesis KAU and KAG show the issuer-stated Bureau Veritas figures beside the circulation figure from the endpoint Kinesis operates. XRPL token cards, including the Ctrl Alt diamond collections, are below.</p>
 <div class="table-wrap"><table>
 <tr><th>Token</th><th>Ledger</th><th>Supply</th><th>Market cap</th></tr>
 ${body}
@@ -203,7 +206,7 @@ export function kinesisHubHtml(metal: 'gold' | 'silver'): string {
     ? `Issuer-stated circulation: ${fmtSupply(count.tokens, code)} as of ${esc(view.reserveDate ?? 'the report date')}.`
     : `Issuer-stated circulation: ${NOT_MEASURED}.`;
   return `<h2 id="kinesis-${code.toLowerCase()}">Kinesis ${esc(code)}</h2>
-<p>Kinesis ${esc(code)} is listed here from the issuer's published Bureau Veritas attestation. ReserveWatch does not read the Kinesis ledger, so live supply and market cap are <b>Not measured</b>. These figures are issuer-stated. They are not a live on-chain read and not a vault check by ReserveWatch.</p>
+<p>Kinesis ${esc(code)} is listed here from the issuer's published Bureau Veritas attestation. Live circulation is read from the endpoint Kinesis operates. The Bureau Veritas letter stays the dated comparison. Market cap is <b>Not measured</b>. These figures are not a vault check by ReserveWatch, and the Kinesis figure is not added to any other ledger.</p>
 <p>${circulation} ${metalLine}</p>
-<p>Reserve date ${esc(view.reserveDate ?? 'Not published')}. Report signed ${esc(view.reportSignedDate ?? 'Not published')}. Firm named on the report: ${esc(view.independentFirm ?? 'Not published')}. Source: <a href="${esc(view.sourcePdfUrl ?? view.reportPageUrl ?? '/attestations')}" target="_blank" rel="noopener">issuer report</a> · <a href="/attestations">attestations registry</a>.</p>`;
+<p>Reserve date ${esc(view.reserveDate ?? 'Not published')}. Report signed ${esc(view.reportSignedDate ?? 'Not published')}. Firm named on the report: ${esc(view.independentFirm ?? 'Not published')}. Source: <a href="${esc(view.sourcePdfUrl ?? view.reportPageUrl ?? '/attestations')}" target="_blank" rel="noopener">issuer report</a> · <a href="/token/${esc(tokenId)}">Kinesis ${esc(code)} reading</a> · <a href="/attestations">attestations registry</a>.</p>`;
 }
