@@ -23,6 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readEthereumLedger } from '../src/ledgers/ethereum.ts';
+import { readKinesisLedger } from '../src/ledgers/kinesis.ts';
 import { readChainLedgers } from '../src/ledgers/read.ts';
 import { runSnapshot } from '../src/monitor.ts';
 import { buildWeeklySnapshot, ethereumSnapshotSection, insertSnapshotEntry } from '../src/snapshot-build.ts';
@@ -83,18 +84,20 @@ async function main() {
   const day = new Date(`${week}T12:00:00Z`);
   if (day.getUTCDay() !== 4) console.warn(`Warning: ${week} is not a Thursday. The weekly snapshot is published on Thursday.`);
 
-  const [xrpl, chain, ethereum, solanaSlot, stellarLedger] = await Promise.all([
+  const [xrpl, chain, ethereum, kinesis, solanaSlot, stellarLedger] = await Promise.all([
     runSnapshot(),
     readChainLedgers(),
     readEthereumLedger(),
+    readKinesisLedger(),
     readSolanaSlot(process.env),
     readStellarLedger(process.env),
   ]);
-  const entry = buildWeeklySnapshot({ week, xrpl, chain, ethereum, solanaSlot, stellarLedger, notes: notes() });
+  const entry = buildWeeklySnapshot({ week, xrpl, chain, ethereum, kinesis, solanaSlot, stellarLedger, notes: notes() });
   const solana = entry.ledgers?.solana;
   const stellar = entry.ledgers?.stellar;
   const ethSection = ethereumSnapshotSection(entry);
-  const summary = `${entry.week} (${entry.isoWeek}): XRPL ${entry.tokens.length} tokens, ledger ${entry.ledgerIndex}; Solana ${solana?.tokens.length ?? 0} tokens, slot ${solana?.cursor ?? 'Not measured'}; Stellar ${stellar?.tokens.length ?? 0} tokens, ledger ${stellar?.cursor ?? 'Not measured'}; Ethereum ${ethSection?.tokens.length ?? 0} tokens, block ${ethSection?.cursor ?? 'Not measured'}.`;
+  const kinesisSection = entry.ledgers?.kinesis;
+  const summary = `${entry.week} (${entry.isoWeek}): XRPL ${entry.tokens.length} tokens, ledger ${entry.ledgerIndex}; Solana ${solana?.tokens.length ?? 0} tokens, slot ${solana?.cursor ?? 'Not measured'}; Stellar ${stellar?.tokens.length ?? 0} tokens, ledger ${stellar?.cursor ?? 'Not measured'}; Ethereum ${ethSection?.tokens.length ?? 0} tokens, block ${ethSection?.cursor ?? 'Not measured'}; Kinesis ${kinesisSection?.tokens.length ?? 0} tokens.`;
 
   if (!outPath) {
     process.stdout.write(JSON.stringify(entry, null, 1) + '\n');

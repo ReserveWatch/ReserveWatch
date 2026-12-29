@@ -4,6 +4,7 @@
 import { QUOTE_ASSETS } from './config/tokens.js';
 import type { Locale } from './i18n/locales.js';
 import type { EthReading } from './ledgers/ethereum.js';
+import type { KinesisReading } from './ledgers/kinesis.js';
 import type { ChainReading } from './ledgers/read.js';
 import type { Snapshot, TokenReport } from './monitor.js';
 import type { SnapChainSection, SnapChainToken, SnapToken, WeeklyLedgers, WeeklySnapshot } from './content/snapshots.js';
@@ -15,7 +16,7 @@ export interface SnapEthToken {
   id: string;
   name: string;
   displayCode: string;
-  metal: 'gold';
+  metal: 'gold' | 'silver';
   /** ERC-20 totalSupply. null means Not measured. 0 is a measured zero. */
   supply: number | null;
   address: string;
@@ -33,10 +34,33 @@ export interface SnapEthSection {
   tokens: SnapEthToken[];
 }
 
-export type WeeklyLedgersWithEth = WeeklyLedgers & { ethereum?: SnapEthSection };
+export interface SnapKinesisToken {
+  id: string;
+  name: string;
+  displayCode: string;
+  unit: 'gram' | 'troy ounce';
+  supply: number | null;
+  recordDate: string | null;
+  endpoint: string;
+}
+
+export interface SnapKinesisSection {
+  ledger: 'kinesis';
+  capturedAt: string;
+  tokens: SnapKinesisToken[];
+}
+
+export type WeeklyLedgersWithEth = WeeklyLedgers & { ethereum?: SnapEthSection; kinesis?: SnapKinesisSection };
 export type WeeklySnapshotWithEth = Omit<WeeklySnapshot, 'ledgers'> & { ledgers?: WeeklyLedgersWithEth };
 
 /** Read an Ethereum section from a snapshot whose declared type may omit ethereum. */
+export function kinesisSnapshotSection(snap: WeeklySnapshot): SnapKinesisSection | null {
+  const section = (snap.ledgers as WeeklyLedgersWithEth | undefined)?.kinesis;
+  if (!section || !Array.isArray(section.tokens)) return null;
+  if (section.ledger && section.ledger !== 'kinesis') return null;
+  return section;
+}
+
 export function ethereumSnapshotSection(snap: WeeklySnapshot): SnapEthSection | null {
   const section = (snap.ledgers as WeeklyLedgersWithEth | undefined)?.ethereum;
   if (!section || !Array.isArray(section.tokens)) return null;
@@ -48,11 +72,12 @@ export const NOT_IN_SNAPSHOT = {
   solana: 'Solana was not part of this week\'s snapshot.',
   stellar: 'Stellar was not part of this week\'s snapshot.',
   ethereum: 'Ethereum was not part of this week\'s snapshot.',
+  kinesis: 'Kinesis was not part of this week\'s snapshot.',
 } as const;
 
 export const LEDGER_SEPARATION = 'Supplies and dollar figures are listed per ledger and are not added together.';
 
-const DEFAULT_NOTE = 'Solana, Stellar, and Ethereum sections use the same public readings as those ledger pages. The XRPL section repeats the top-level token list and is the same reading, not a second supply. Supplies and dollar figures are listed per ledger and are not added together. A missing figure is Not measured, not zero. A Stellar supply of 0 stays 0 issued on Stellar.';
+const DEFAULT_NOTE = 'Solana, Stellar, Ethereum, and Kinesis sections use the same public readings as those ledger pages. The XRPL section repeats the top-level token list and is the same reading, not a second supply. Supplies and dollar figures are listed per ledger and are not added together. A missing figure is Not measured, not zero. A Stellar supply of 0 stays 0 issued on Stellar. Kinesis circulation comes from the endpoint Kinesis operates.';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -124,7 +149,7 @@ export function snapEthTokenFromReading(row: EthReading): SnapEthToken {
     id: row.id,
     name: row.name,
     displayCode: row.displayCode,
-    metal: 'gold',
+    metal: row.id === 'ethereum-xagm' ? 'silver' : 'gold',
     supply: numOrNull(row.supply),
     address: row.address,
     blockNumber: numOrNull(row.blockNumber),
@@ -196,6 +221,8 @@ export interface WeeklyBuildInput {
   stellarLedger: number | null;
   /** Ethereum readings from the same pass as /ledger/ethereum. Omitted only in older tests. */
   ethereum?: EthReading[];
+  /** Kinesis circulation readings. Omitted only in older tests. */
+  kinesis?: KinesisReading[];
   /** Extra factual notes. The measurement note is always included. */
   notes?: string[];
   /** Validated ledger index, when a direct ledger call returned one. Otherwise the token readings' index is used. */
@@ -213,6 +240,7 @@ export function buildWeeklySnapshot(input: WeeklyBuildInput): WeeklySnapshotWith
   const solanaRows = input.chain.filter(row => row.ledger === 'solana');
   const stellarRows = input.chain.filter(row => row.ledger === 'stellar');
   const ethereumRows = input.ethereum ?? [];
+  const kinesisRows = input.kinesis ?? [];
   const solanaTokens = solanaRows.map(snapChainTokenFromReading);
   const stellarTokens = stellarRows.map(snapChainTokenFromReading);
   const ethereumTokens = ethereumRows.map(snapEthTokenFromReading);
@@ -259,6 +287,21 @@ export function buildWeeklySnapshot(input: WeeklyBuildInput): WeeklySnapshotWith
           tokens: ethereumTokens,
         } satisfies SnapEthSection,
       } : {}),
+      ...(kinesisRows.length ? {
+        kinesis: {
+          ledger: 'kinesis' as const,
+          capturedAt: kinesisRows.map(row => row.updatedAt).filter(Boolean).sort().at(-1) || capturedAt,
+          tokens: kinesisRows.map(row => ({
+            id: row.id,
+            name: row.name,
+            displayCode: row.displayCode,
+            unit: row.unit,
+            supply: numOrNull(row.supply),
+            recordDate: row.recordDate,
+            endpoint: row.endpoint,
+          })),
+        } satisfies SnapKinesisSection,
+      } : {}),
     },
   };
   const problems = builtSnapshotProblems(snapshot);
@@ -299,7 +342,9 @@ export function snapshotIndexClause(s: WeeklySnapshot, counts: { critical: numbe
   const stellar = s.ledgers?.stellar ? `Stellar: ${s.ledgers.stellar.tokens.length} tokens` : NOT_IN_SNAPSHOT.stellar.replace(/\.$/, '');
   const ethSection = ethereumSnapshotSection(s);
   const ethereum = ethSection ? `Ethereum: ${ethSection.tokens.length} tokens` : NOT_IN_SNAPSHOT.ethereum.replace(/\.$/, '');
-  return `${xrpl}. ${solana}. ${stellar}. ${ethereum}. ${LEDGER_SEPARATION}`;
+  const kinesisSection = kinesisSnapshotSection(s);
+  const kinesis = kinesisSection ? `Kinesis: ${kinesisSection.tokens.length} tokens` : NOT_IN_SNAPSHOT.kinesis.replace(/\.$/, '');
+  return `${xrpl}. ${solana}. ${stellar}. ${ethereum}. ${kinesis}. ${LEDGER_SEPARATION}`;
 }
 
 export function snapshotArchiveClause(s: WeeklySnapshot): string {
@@ -307,7 +352,9 @@ export function snapshotArchiveClause(s: WeeklySnapshot): string {
   const stellar = s.ledgers?.stellar ? `Stellar: ${s.ledgers.stellar.tokens.length} tokens` : NOT_IN_SNAPSHOT.stellar.replace(/\.$/, '');
   const ethSection = ethereumSnapshotSection(s);
   const ethereum = ethSection ? `Ethereum: ${ethSection.tokens.length} tokens` : NOT_IN_SNAPSHOT.ethereum.replace(/\.$/, '');
-  return `XRPL: ${s.tokens.length} tokens. ${solana}. ${stellar}. ${ethereum}. ${LEDGER_SEPARATION}`;
+  const kinesisSection = kinesisSnapshotSection(s);
+  const kinesis = kinesisSection ? `Kinesis: ${kinesisSection.tokens.length} tokens` : NOT_IN_SNAPSHOT.kinesis.replace(/\.$/, '');
+  return `XRPL: ${s.tokens.length} tokens. ${solana}. ${stellar}. ${ethereum}. ${kinesis}. ${LEDGER_SEPARATION}`;
 }
 
 const READING: Record<Locale, { captured: string; xrpl: string; solana: string; stellar: string; ethereum: string; notMeasured: string }> = {
@@ -455,13 +502,115 @@ export function chainBlocksHtml(current: WeeklySnapshot, previous?: WeeklySnapsh
   const ethereum = currentEth
     ? ethereumSectionHtml(currentEth, previous ? ethereumSnapshotSection(previous) : null, locale)
     : `<h2>Ethereum</h2><p>${esc(NOT_IN_SNAPSHOT.ethereum)}</p>`;
-  return [...blocks, ethereum].join('');
+  const currentKinesis = kinesisSnapshotSection(current);
+  const kinesis = currentKinesis
+    ? kinesisSectionHtml(currentKinesis, previous ? kinesisSnapshotSection(previous) : null)
+    : `<h2>Kinesis</h2><p>${esc(NOT_IN_SNAPSHOT.kinesis)}</p>`;
+  return [...blocks, ethereum, kinesis].join('');
+}
+
+function kinesisSupplyText(token: SnapKinesisToken): string {
+  if (token.supply == null) return 'Not measured';
+  const unit = token.unit === 'gram' ? 'grams' : 'troy ounces';
+  const when = token.recordDate ? `, record date ${token.recordDate.slice(0, 10)}` : '';
+  return `${token.supply.toLocaleString('en-US', { maximumFractionDigits: 7 })} ${token.displayCode} (${unit})${when}`;
+}
+
+function kinesisSectionHtml(section: SnapKinesisSection, previous: SnapKinesisSection | null): string {
+  const rows = section.tokens.map(token => `<tr>
+<td><a href="/token/${esc(token.id)}">${esc(token.name)}</a></td>
+<td>${esc(kinesisSupplyText(token))}</td>
+<td><div class="muted">${esc(token.endpoint)}</div></td>
+</tr>`).join('');
+  let changes = '<p>No earlier snapshot in this archive includes Kinesis, so this section is not compared with an earlier Kinesis section.</p>';
+  if (previous) {
+    const lines: string[] = [];
+    for (const token of section.tokens) {
+      const prior = previous.tokens.find(item => item.id === token.id);
+      if (!prior) {
+        lines.push(`<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a> is new in this Kinesis section. Supply ${esc(kinesisSupplyText(token))}.</li>`);
+        continue;
+      }
+      if (prior.supply !== token.supply) lines.push(`<li><a href="/token/${esc(token.id)}">${esc(token.name)}</a>: supply ${esc(kinesisSupplyText(prior))} → ${esc(kinesisSupplyText(token))}.</li>`);
+    }
+    changes = lines.length ? `<ul>${lines.join('')}</ul>` : '<p>No supply change on Kinesis since the previous Kinesis section.</p>';
+  }
+  return `<h2>Kinesis</h2>
+<p class="muted">readings captured ${esc(section.capturedAt)}</p>
+<p>Kinesis circulation from the endpoint Kinesis operates, the same reading as <a href="/ledger/kinesis">/ledger/kinesis</a>. The figure is the circulation field. These figures are not added to any other ledger. A missing supply is Not measured. It is not zero.</p>
+<table><tr><th>Token</th><th>Circulation</th><th>Endpoint</th></tr>${rows}</table>
+${changes}`;
 }
 
 const MARK = 'export const SNAPSHOTS: WeeklySnapshot[] = [';
 
+const SNAPSHOT_LEDGER_TYPES = `/** Ethereum and Kinesis sections written by the weekly snapshot builder.
+ *  Kept optional so older weeks without those sections still type-check. */
+export interface SnapEthToken {
+  id: string;
+  name: string;
+  displayCode: string;
+  metal: 'gold' | 'silver';
+  supply: number | null;
+  address: string;
+  blockNumber: number | null;
+  paused: boolean | null;
+  notes: string[];
+}
+
+export interface SnapEthSection {
+  ledger: 'ethereum';
+  capturedAt: string;
+  cursor: number | null;
+  cursorKind: 'blockNumber';
+  tokens: SnapEthToken[];
+}
+
+export interface SnapKinesisToken {
+  id: string;
+  name: string;
+  displayCode: string;
+  unit: 'gram' | 'troy ounce';
+  supply: number | null;
+  recordDate: string | null;
+  endpoint: string;
+}
+
+export interface SnapKinesisSection {
+  ledger: 'kinesis';
+  capturedAt: string;
+  tokens: SnapKinesisToken[];
+}
+
+`;
+
+/** Add optional Ethereum and Kinesis fields to a snapshots file header when they are missing. */
+export function ensureSnapshotFileTypes(source: string): string {
+  let out = source;
+  if (!out.includes('export interface WeeklyLedgers {')) return out;
+  if (!out.includes('export interface SnapEthSection')) {
+    const at = out.indexOf('export interface WeeklyLedgers {');
+    out = out.slice(0, at) + SNAPSHOT_LEDGER_TYPES + out.slice(at);
+  } else if (!out.includes('export interface SnapKinesisSection')) {
+    const at = out.indexOf('export interface WeeklyLedgers {');
+    if (at < 0) throw new Error('snapshots file has no WeeklyLedgers interface');
+    const kinesisTypes = SNAPSHOT_LEDGER_TYPES.slice(SNAPSHOT_LEDGER_TYPES.indexOf('export interface SnapKinesisToken'));
+    out = out.slice(0, at) + kinesisTypes + out.slice(at);
+  }
+  if (!/ethereum\?: SnapEthSection/.test(out) || !/kinesis\?: SnapKinesisSection/.test(out)) {
+    const block = /export interface WeeklyLedgers \{[\s\S]*?\n\}/.exec(out);
+    if (!block) throw new Error('snapshots file has no WeeklyLedgers block');
+    let next = block[0];
+    if (!/ethereum\?: SnapEthSection/.test(next)) next = next.replace(/\n\}$/, '\n  ethereum?: SnapEthSection;\n}');
+    if (!/kinesis\?: SnapKinesisSection/.test(next)) next = next.replace(/\n\}$/, '\n  kinesis?: SnapKinesisSection;\n}');
+    out = out.replace(block[0], next);
+  }
+  return out;
+}
+
 /** Insert a new week at the top of a snapshots.ts source file. Refuses to rewrite a week that is already there. */
 export function insertSnapshotEntry(source: string, entry: WeeklySnapshotWithEth): string {
+  source = ensureSnapshotFileTypes(source);
   const at = source.indexOf(MARK);
   if (at < 0) throw new Error('snapshots file has no SNAPSHOTS array');
   const weekRe = new RegExp(`"week": "${entry.week}"`);

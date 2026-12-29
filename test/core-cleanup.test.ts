@@ -109,7 +109,7 @@ test('gold, silver, and diamond hubs use cross-ledger H1s, a dynamic date, and h
     assert.match(gold.html, /<h1>Tokenized gold<\/h1>/);
     assert.match(gold.html, /Kinesis KAU/);
     assert.match(gold.html, /Bureau Veritas/);
-    assert.match(gold.html, /does not read the Kinesis ledger/);
+    assert.match(gold.html, /Kinesis operates/);
     assert.match(gold.html, /Redemption minimum/);
     assert.match(gold.html, /Redemption fee/);
     assert.match(gold.html, /Custody \/ vault location/);

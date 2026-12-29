@@ -62,7 +62,6 @@ test('registry-only rows stay out of the tracked-token list, have no token page 
     assert.equal(cov.supplyToday, null);
   }
   const html = calendarBodyHtml(calendarData('2026-12-08'));
-  assert.equal(html.includes('/token/kinesis-kau'), false);
   assert.equal(html.includes('/token/matrixdock-xagm'), false);
   assert.ok(html.includes('/token/ethereum-paxg'));
 });
@@ -89,7 +88,7 @@ test('XAGm uses the issuer silver report; Kinesis is read from the issuer Octobe
   assert.equal(attestationFor('kinesis-kau').networkCounts![0].tokens, 2_738_630.092);
   assert.equal(attestationFor('kinesis-kag').networkCounts![0].tokens, 3_672_140.447);
   assert.ok(ISSUER_REPORTS.some(r => r.issuer === 'Kinesis Money (KAU)'));
-  assert.equal(presentRegistryOnly('2026-12-08', () => null).length, 3);
+  assert.equal(presentRegistryOnly('2026-12-08', () => null).length, 1);
 });
 
 test('calendar page, ICS, and sitemap are public, plain, and free of grades or claims', () => {
@@ -139,8 +138,8 @@ test('HTTP: calendar page, ics, API, and the link from /attestations', async () 
     assert.match(att, /id="registry-only"/);
     assert.match(att, /Kinesis Gold \(KAU\)/);
     const apiAtt = await (await fetch(`${base}/api/attestations`)).json() as { entries: { tokenId: string }[]; registryOnlyEntries: { tokenId: string }[] };
-    assert.equal(apiAtt.registryOnlyEntries.length, 3);
-    assert.equal(apiAtt.entries.some(r => r.tokenId === 'kinesis-kau'), false);
+    assert.equal(apiAtt.registryOnlyEntries.length, 1);
+    assert.equal(apiAtt.entries.some(r => r.tokenId === 'kinesis-kau'), true);
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }

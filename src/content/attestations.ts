@@ -404,6 +404,7 @@ const TOKEN_REPORTS: Record<string, { report: IssuerReport; network: string }> =
   'solana-vnxau': { report: VNX_REPORT, network: 'Solana' },
   'stellar-vnxau': { report: VNX_REPORT, network: 'Stellar' },
   'matrixdock-xagm': { report: MATRIXDOCK_XAGM_REPORT, network: 'Not read by ReserveWatch' },
+  'ethereum-xagm': { report: MATRIXDOCK_XAGM_REPORT, network: 'Ethereum' },
   'kinesis-kau': { report: KINESIS_KAU_REPORT, network: 'Kinesis' },
   'kinesis-kag': { report: KINESIS_KAG_REPORT, network: 'Kinesis' },
 };
@@ -413,9 +414,7 @@ const TOKEN_REPORTS: Record<string, { report: IssuerReport; network: string }> =
  * no supply reading, and are not in the tracked-token list. Their rows say so.
  */
 export const REGISTRY_ONLY_TOKENS: { tokenId: string; name: string; metal: string; ledger: string }[] = [
-  { tokenId: 'matrixdock-xagm', name: 'Matrixdock Silver (XAGm)', metal: 'Silver', ledger: 'Not read by ReserveWatch' },
-  { tokenId: 'kinesis-kau', name: 'Kinesis Gold (KAU)', metal: 'Gold', ledger: 'Kinesis (not read by ReserveWatch)' },
-  { tokenId: 'kinesis-kag', name: 'Kinesis Silver (KAG)', metal: 'Silver', ledger: 'Kinesis (not read by ReserveWatch)' },
+  { tokenId: 'matrixdock-xagm', name: 'Matrixdock Silver (XAGm)', metal: 'Silver', ledger: 'Sui is not read. Ethereum XAGm is read on its own page.' },
 ];
 
 /** Every distinct issuer report on file. The daily checker reads this list. */
@@ -430,6 +429,7 @@ function ledgerOf(tokenId: string): string {
   const chain = CHAIN_TOKENS.find(token => token.id === tokenId);
   if (chain) return chain.ledger === 'solana' ? 'Solana' : 'Stellar';
   if (ETH_TOKENS.some(token => token.id === tokenId)) return 'Ethereum';
+  if (tokenId === 'kinesis-kau' || tokenId === 'kinesis-kag') return 'Kinesis';
   return '';
 }
 
@@ -519,7 +519,7 @@ export function attestationFor(tokenId: string): AttestationEntry {
 }
 
 export function trackedTokenIds(): string[] {
-  return [...TOKENS.map(token => token.id), ...CHAIN_TOKENS.map(token => token.id), ...ETH_TOKENS.map(token => token.id)];
+  return [...TOKENS.map(token => token.id), ...CHAIN_TOKENS.map(token => token.id), ...ETH_TOKENS.map(token => token.id), 'kinesis-kau', 'kinesis-kag'];
 }
 
 /** Issuer reports for tokens ReserveWatch does not read on-chain. Kept apart from allAttestations(). */

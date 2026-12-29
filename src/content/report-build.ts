@@ -10,7 +10,7 @@ import { CHAIN_TOKENS } from '../ledgers/registry.js';
 import { ETH_TOKENS } from '../ledgers/ethereum.js';
 import type { MonthlyReport, ReportSupplyRow } from './reports.js';
 import type { WeeklySnapshot } from './snapshots.js';
-import { ethereumSnapshotSection } from '../snapshot-build.js';
+import { ethereumSnapshotSection, kinesisSnapshotSection } from '../snapshot-build.js';
 
 /** A frozen Ethereum supply reading. Supplied by a weekly snapshot section or by a read taken when the report is generated. */
 export interface EthereumReadingInput {
@@ -89,6 +89,14 @@ function bestEthereumRow(snaps: WeeklySnapshot[], tokenId: string) {
   return null;
 }
 
+function bestKinesisRow(snaps: WeeklySnapshot[], tokenId: string) {
+  for (const snap of snaps) {
+    const token = kinesisSnapshotSection(snap)?.tokens.find(t => t.id === tokenId);
+    if (token) return { token, snap };
+  }
+  return null;
+}
+
 export interface TrackedChainCoverage { ledger: string; weeks: number; }
 
 export function buildMonthlyReport(input: BuildReportInput): { report: MonthlyReport; xrplWeek: string | null; coverage: TrackedChainCoverage[] } {
@@ -99,6 +107,7 @@ export function buildMonthlyReport(input: BuildReportInput): { report: MonthlyRe
   const solanaWeeks = weeksWith('solana');
   const stellarWeeks = weeksWith('stellar');
   const ethereumSnapWeeks = snaps.filter(s => ethereumSection(s)).length;
+  const kinesisSnapWeeks = snaps.filter(s => kinesisSnapshotSection(s)).length;
 
   const supplies: ReportSupplyRow[] = [];
 
@@ -183,6 +192,31 @@ export function buildMonthlyReport(input: BuildReportInput): { report: MonthlyRe
     });
   }
 
+  for (const token of [
+    { id: 'kinesis-kau', name: 'Kinesis Gold (KAU)', displayCode: 'KAU', commodity: 'Gold' },
+    { id: 'kinesis-kag', name: 'Kinesis Silver (KAG)', displayCode: 'KAG', commodity: 'Silver' },
+  ]) {
+    const hit = bestKinesisRow(snaps, token.id);
+    if (!hit) {
+      supplies.push({
+        tokenId: token.id, name: token.name, displayCode: token.displayCode, ledger: 'Kinesis', commodity: token.commodity,
+        circulating: null, asOf: null,
+        source: 'Not measured — no weekly snapshot in this period includes a Kinesis section for this token.',
+      });
+      continue;
+    }
+    const supply = hit.token.supply;
+    supplies.push({
+      tokenId: token.id, name: token.name, displayCode: token.displayCode, ledger: 'Kinesis', commodity: token.commodity,
+      circulating: supply,
+      circulatingIsMeasuredZero: supply === 0 || undefined,
+      asOf: supply == null ? null : hit.snap.week,
+      source: supply == null
+        ? `Not measured — the Kinesis section of weekly snapshot ${hit.snap.week} has no supply figure for this token.`
+        : `Weekly Kinesis snapshot ${hit.snap.week} (captured ${hit.snap.capturedAt.slice(0, 10)}). Circulation from the endpoint Kinesis operates.${supply === 0 ? ' 0 is a measured zero.' : ''}`,
+    });
+  }
+
   const chainNote = (name: string, weeks: number) => weeks === 0
     ? `${name} circulating supply is Not measured in this issue because no weekly snapshot in the period includes a ${name} section.`
     : `${name} circulating supply is taken from the ${name} section of the last weekly snapshot in the period that includes that token. It is not added to any other ledger. A null supply in that section stays Not measured. A recorded 0 stays a measured zero.`;
@@ -193,6 +227,10 @@ export function buildMonthlyReport(input: BuildReportInput): { report: MonthlyRe
       ? 'Ethereum circulating supply is the ERC-20 totalSupply read from public Ethereum JSON-RPC when this report was generated, because no weekly snapshot in the period has an Ethereum section. Each row states its read date and block, which can fall after the period end. It is not added to any other ledger. A token without a read stays Not measured.'
       : 'Ethereum circulating supply is Not measured in this issue because no weekly snapshot in the period includes an Ethereum section and no Ethereum read was taken when the report was generated.';
 
+  const kinesisNote = kinesisSnapWeeks > 0
+    ? 'Kinesis circulating supply is the circulation figure taken from the Kinesis section of the last weekly snapshot in the period that includes that token. It is not added to any other ledger. A null supply stays Not measured. A recorded 0 stays a measured zero.'
+    : 'Kinesis circulating supply is Not measured in this issue because no weekly snapshot in the period includes a Kinesis section.';
+
   const notes = [
     latestXrpl
       ? `XRPL circulating supply is taken from the last weekly snapshot in the period (${latestXrpl.week}, captured ${latestXrpl.capturedAt.slice(0, 10)}). Earlier snapshots in the same month were not used for the supply column.`
@@ -200,7 +238,8 @@ export function buildMonthlyReport(input: BuildReportInput): { report: MonthlyRe
     chainNote('Solana', solanaWeeks),
     chainNote('Stellar', stellarWeeks),
     ethereumNote,
-    'This issue lists each tracked chain in its own table: XRPL, Solana, Stellar, and Ethereum. A token that exists on more than one chain, such as PAXG or XAUT, is one row per chain. The rows are separate readings of separate ledgers and are not added together.',
+    kinesisNote,
+    'This issue lists each tracked chain in its own table: XRPL, Solana, Stellar, Ethereum, and Kinesis. A token that exists on more than one chain, such as PAXG or XAUT, is one row per chain. The rows are separate readings of separate ledgers and are not added together.',
     'Supply figures are never added across ledgers or unlike assets. A blank or missing reading is stored as null and shown as Not measured, not as 0, unless the snapshot itself recorded a measured zero.',
     'Report freshness and coverage are not frozen in this file. The report page computes them from the live attestation registry using the period-end date, so later registry corrections appear.',
   ];
@@ -224,6 +263,7 @@ export function buildMonthlyReport(input: BuildReportInput): { report: MonthlyRe
       { ledger: 'Solana', weeks: solanaWeeks },
       { ledger: 'Stellar', weeks: stellarWeeks },
       { ledger: 'Ethereum', weeks: ethereumSnapWeeks },
+      { ledger: 'Kinesis', weeks: kinesisSnapWeeks },
     ],
   };
 }

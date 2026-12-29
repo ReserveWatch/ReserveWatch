@@ -20,5 +20,7 @@ Price vs spot is not available when no quote returns, or when no public spot fee
 | PLAT (MINTX) | Classic asset | `PLAT` issued by `GBIMVJJJOTAKJYWJIY5YEXDZ4QIWQZLRJ4BXVHKH6EXWQ3WAEYBTPLAT` | https://mintx.co/.well-known/stellar.toml |
 | PALL (MINTX) | Classic asset | `PALL` issued by `GCQ5ZYECTNYW6BZ47AZN6M5BXKV7ZZ24XPNHPSYZVUDVK7CIITOMPALL` | https://mintx.co/.well-known/stellar.toml |
 | ZINC (MINTX) | Classic asset | `ZINC` issued by `GBUFGJH3XHG25FM3BZVFWKUAYTNF4MP7XVMQ7VL6EWWM2ZSHYW44ZINC` | https://mintx.co/.well-known/stellar.toml |
+| COPR (MINTX) | Classic asset | `COPR` issued by `GAT5LLUAOD7TB7CEDAAUW3BZTJK7YZV6CPAI6MIQFCKVMJ2OJWWHCOPR` | https://mintx.co/.well-known/stellar.toml |
+| UCR (United Coin) | Classic asset | `UCR` issued by `GBA7CPVFM2CCRMY2SZGB46AECMVXAHHBFVZVVUXE6EYRSKJ3BMBJYVC2` | https://unitedcoin.cc/.well-known/stellar.toml |
 
 ReserveWatch has not checked any vault.

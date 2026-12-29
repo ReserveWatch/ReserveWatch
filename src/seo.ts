@@ -6,6 +6,8 @@ import { SOLANA_VOLUME_METHOD } from './ledgers/markets.js';
 import { CHAIN_TOKENS, nameWithCode } from './ledgers/registry.js';
 import { ETH_TOKENS } from './ledgers/ethereum.js';
 import { ATTESTATION_CHECKED, NEXT_REPORT_RULE, presentAttestation } from './content/attestations.js';
+import { archivedIssuerReports, reportPath } from './content/issuer-report-archive.js';
+import { KINESIS_TOKENS } from './ledgers/kinesis.js';
 import { GENIUS_ACT_CHECKED } from './content/genius-act.js';
 import { CORRECTIONS, CORRECTIONS_PATH } from './content/corrections.js';
 import { loadNews, newsDays, type NewsFile } from './content/news.js';
@@ -242,7 +244,7 @@ ${liveFacts ? liveFacts + '\n\n' : ''}Cite a reading as: ReserveWatch, YYYY-MM-D
 - Stellar commodity tokens: ${CHAIN_TOKENS.filter(t => t.ledger === 'stellar').map(t => `${nameWithCode(t.name, t.displayCode)} (${abs('/token/' + t.id)})`).join('; ')}.
 - Ethereum gold commodity tokens (${abs('/ledger/ethereum')}): ${ETH_TOKENS.map(t => `${t.name}, contract ${t.address} (${abs('/token/' + t.id)})`).join('; ')}. Each page shows on-chain supply compared with the issuer's attested token count, the issuer's latest report dates, live PoR feed yes or no, the issuer's bar lookup, and the issuer controls readable from the contract. Ethereum JSON: ${abs('/api/tokens?ledger=ethereum')}. Ethereum supply is not added to any other network.
 - XRPL bridged PAX Gold (PAXG): ${abs('/token/axelar-paxg')}. The issuer is the Axelar gateway account listed in axelar.foundation's xrp-ledger.toml. The Ethereum lock balance, when read, is a separate figure and is not added to the XRPL supply.
-- No silver commodity token is tracked on Solana. Stellar silver, platinum, palladium, and zinc are on their class pages and on ${abs('/ledger/stellar')}. ${abs('/gold')} links the gold tokens on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together.
+- No silver commodity token is tracked on Solana. Ethereum XAGm is read on its own page and is not added to Sui. Stellar silver, platinum, palladium, zinc, copper, and United Coin crude oil are on their token pages and on ${abs('/ledger/stellar')}. ${abs('/gold')} links the gold tokens on XRPL, Solana, Stellar, and Ethereum. Supplies are listed per ledger and never added together.
 - Badges: ${abs('/badge/{id}.svg')} for every tracked id, including Solana and Stellar. The image is a supply line, not a rating and not a vault check.
 - Embed a public reading: ${abs('/embed')} and ${abs('/embed/{id}')}. The card shows the latest supply figure and a credit link back to the token page. It does not label the token.
 - Alerts RSS: ${abs('/alerts/feed.xml')} plus ${abs('/alerts/feed.xml?ledger=xrpl')}, ${abs('/alerts/feed.xml?ledger=solana')}, and ${abs('/alerts/feed.xml?ledger=stellar')}.
@@ -266,6 +268,8 @@ ${vaults ? `- [Vault reserves](${vaults.url}): on-chain reserve health for XRPL 
 - Vault reserves method and neutrality policy: ${abs('/vaults/method')}. Daily hashed snapshots: ${abs('/vaults/snapshots')}. Each file: ${abs('/vaults/snapshots/{YYYY-MM-DD}.json')}, never rewritten; its SHA-256 is in the index.
 - Vault reserves MCP tools at ${abs('/mcp')}: list_vaults, get_vault, get_broker, list_loans, get_payment_calendar, list_vault_snapshots, get_vault_snapshot. Read only.\n` : vaultsPrelaunch ? `- [Vault reserves](${abs('/vaults')}): pre-launch status of the XRPL SingleAssetVault, LendingProtocol and LendingProtocolV1_1 amendments, with earliest activation times if the majority holds. Readings, the API, MCP tools and daily snapshots start when the amendments are enabled on mainnet. XRPL lending loans carry no on-ledger collateral: ${abs('/learn/xrpl-lending-loans-collateral')}. Validator votes against the 29 needed, with majority history: ${abs('/vaults')}#votes, JSON ${abs('/api/amendments')}, CSV ${abs('/api/amendments/history.csv')}, MCP tool get_amendment_status.\n` : ''}- [GENIUS Act baseline](${abs('/genius-act')}): English-only baseline readiness matrix for eight U.S. stablecoin issuers, keyed by legal entity and contract. Figures come from issuer PDFs. Not a grade and not investment advice. JSON: ${abs('/api/genius-act')}.
 - [Attestations](${abs('/attestations')}): issuer report registry for tracked commodity tokens, checked ${ATTESTATION_CHECKED}. Separate fields for reserve date (as of), report signed date, engagement type as the report states it, independent firm, source PDF URL and its SHA-256, next report expected by, and report coverage of today's supply per network. ReserveWatch has not audited any vault.
+- [Issuer report archive](${abs('/attestations/reports')}): one stable page per commodity issuer report. Older reports stay listed when a newer one arrives. Each page shows the issuer figures, firm, engagement type, PDF URL, SHA-256, and the date ReserveWatch first found the report, or says that date is not recorded.
+- Kinesis: ${abs('/ledger/kinesis')}. KAU ${abs('/token/kinesis-kau')} and KAG ${abs('/token/kinesis-kag')}. Circulation comes from endpoints Kinesis operates. The circulation field is used. Ethereum KAU or KAG is not added. The Bureau Veritas letter is the dated comparison. Kinesis is its own ledger.
 - Latest PAXG report on file: ${(() => { const v = presentAttestation('ethereum-paxg'); return `reserve date ${v.reserveDate}, signed ${v.reportSignedDate}, ${v.independentFirm}, ${v.sourcePdfUrl}`; })()}.
 - Next report rule: ${NEXT_REPORT_RULE}
 - Attestation JSON: ${abs('/api/attestations')}. MCP tool: get_attestation_freshness.
@@ -305,6 +309,10 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs('/state'), lastmod: liveDate, changefreq: 'daily', priority: '0.9' },
     ...CLASS_PAGES.map(c => ({ loc: abs(classPublicPath(c.slug)), lastmod: TOKENS.some(t => c.codes.includes(t.metal)) ? liveDate : legalDate, changefreq: 'weekly', priority: TOKENS.some(t => c.codes.includes(t.metal)) ? '0.8' : '0.5' })),
     { loc: abs('/attestations'), lastmod: ATTESTATION_CHECKED, changefreq: 'daily', priority: '0.7' },
+    { loc: abs('/attestations/reports'), lastmod: ATTESTATION_CHECKED, changefreq: 'weekly', priority: '0.6' },
+    ...archivedIssuerReports().map(row => ({ loc: abs(reportPath(row.slug)), lastmod: row.report.reserveDate, changefreq: 'yearly', priority: '0.5' })),
+    { loc: abs('/ledger/kinesis'), lastmod: liveDate, changefreq: 'hourly', priority: '0.7' },
+    ...KINESIS_TOKENS.map(token => ({ loc: abs(`/token/${token.id}`), lastmod: liveDate, changefreq: 'hourly', priority: '0.8' })),
     { loc: abs('/genius-act'), lastmod: GENIUS_ACT_CHECKED, changefreq: 'weekly', priority: '0.6' },
     ...['usdc', 'rlusd', 'pyusd', 'usd1', 'sofid', 'usat', 'gusd', 'usdp'].map(id => ({ loc: abs(`/genius-act/${id}`), lastmod: GENIUS_ACT_CHECKED, changefreq: 'weekly', priority: '0.5' })),
     { loc: abs('/attestations/calendar'), lastmod: ATTESTATION_CHECKED, changefreq: 'daily', priority: '0.7' },

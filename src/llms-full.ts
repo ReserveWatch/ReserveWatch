@@ -268,7 +268,7 @@ function attestationSection(asOf: string): string {
 
 These notes point at issuer-published reports. ${PUBLIC_RECORD_DISCLAIMER} A status label is not a grade, a score, or a statement that ReserveWatch verified a vault or an audit.
 
-Registry checked ${ATTESTATION_CHECKED}. Computed on ${asOf}. Page: ${abs('/attestations')}. JSON: ${abs('/api/attestations')}.
+Registry checked ${ATTESTATION_CHECKED}. Computed on ${asOf}. Page: ${abs('/attestations')}. JSON: ${abs('/api/attestations')}. Report archive: ${abs('/attestations/reports')}. Each archived report has its own page under ${abs('/attestations/reports')}/{slug}.
 
 ${NEXT_REPORT_RULE}
 

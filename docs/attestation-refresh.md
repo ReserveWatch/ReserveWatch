@@ -18,6 +18,7 @@ registry report is unchanged and none is flagged or unreachable. A person review
 ## What still needs a person
 
 - Reading any new PDF and entering its dates, engagement type, firm, counts, and SHA-256. The script never edits a report row.
+- Adding the new report to the archive in `src/content/issuer-report-archive.ts` and leaving the previous report page in place. Steps: `docs/issuer-report-pages.md`.
 - **Kinesis (KAU, KAG).** kinesis.money HTML pages often return HTTP 403 (a bot check) to scripts. The October 2026 PDF at
   https://kinesis.money/wp-content/uploads/2026/12/KM-Audit-Oct-2026.pdf is fetchable, so the checker hashes that file when the
   HTML stays blocked. On 2026-12-25 the audits archive listed October 2026 as the newest entry. The rows store the audit page

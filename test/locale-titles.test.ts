@@ -168,7 +168,7 @@ test('es, ja, and ko token titles differ from each other and from English', asyn
   const rows = [
     ...TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: 'XRPL' as const, metal: 'gold' })),
     ...CHAIN_TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: t.ledger === 'solana' ? 'Solana' as const : 'Stellar' as const, metal: t.titleMetal ?? commodityMeta(t.metal).name })),
-    ...ETH_TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: 'Ethereum' as const, metal: 'gold' })),
+    ...ETH_TOKENS.map(t => ({ id: t.id, code: t.displayCode, ledger: 'Ethereum' as const, metal: t.classSlug === 'silver' ? 'silver' : 'gold' })),
   ];
   assert.ok(rows.length >= 26);
   assert.deepEqual([...new Set(rows.map(r => r.ledger))].sort(), ['Ethereum', 'Solana', 'Stellar', 'XRPL']);
@@ -219,8 +219,12 @@ test('es, ja, and ko token titles differ from each other and from English', asyn
       for (const locale of LOCALES) {
         const chain = CHAIN_TOKENS.find(token => token.id === row.id);
         const expected = chain ? localeChainTitle(locale, chain) : fill(ui(locale).tokenTitle, row);
-        const page = await get(localizedHref(locale, `/token/${row.id}`));
-        assert.ok(page.status === 200 || page.status === 503, `/${locale}/token/${row.id} ${page.status}`);
+      const page = await get(localizedHref(locale, `/token/${row.id}`));
+      if (row.id === 'ethereum-xagm' || row.id === 'stellar-mintx-copr' || row.id === 'stellar-unitedcoin-ucr') {
+        assert.equal(localizedHref(locale, `/token/${row.id}`), `/token/${row.id}`);
+        continue;
+      }
+      assert.ok(page.status === 200 || page.status === 503, `/${locale}/token/${row.id} ${page.status}`);
         const head = headTitles(page.text);
         assert.equal(head.title, expected, `/${locale}/token/${row.id}`);
         assert.equal(head.og, expected, `/${locale}/token/${row.id} og:title`);

@@ -8,6 +8,8 @@ import { TOKENS } from './config/tokens.js';
 import type { ChainReading } from './ledgers/read.js';
 import { CHAIN_TOKENS, type ChainToken } from './ledgers/registry.js';
 import { ETH_TOKENS } from './ledgers/ethereum.js';
+import { currentReportSlug, reportPath } from './content/issuer-report-archive.js';
+import { evidenceFor } from './content/evidence-details.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -130,10 +132,20 @@ export function dgldCustodianNoteHtml(locale: Locale = 'en'): string {
 <p>MKS PAMP SA inventory list, document date ${esc(doc.documentDate)}. ${link}. ${esc(doc.stated)} ${esc(doc.limit)}</p>`;
 }
 
+function reportLinkHtml(tokenId: string): string {
+  const slug = currentReportSlug(tokenId);
+  const detail = evidenceFor(tokenId);
+  const report = slug ? `<p>Permanent report page: <a href="${esc(reportPath(slug))}">${esc(reportPath(slug))}</a>.</p>` : '';
+  if (!detail) return report;
+  const backing = detail.backedBy.map(link => `<a href="${esc(link.href)}">${esc(link.name)}</a>`).join(', ');
+  return `${report}<p>Evidence type: ${esc(detail.evidenceTypes.join(', '))}. Ledgers the report covers: ${esc(detail.coveredLedgers.join(', '))}. ${esc(detail.note)}${backing ? ` Backed by: ${backing}.` : ''}</p>`;
+}
+
 export function attestationBlock(tokenId: string, asOf?: string): string {
   const view = presentAttestation(tokenId, asOf);
   return `<section aria-label="Issuer report"><p class="flag-row"><span class="pill">${esc(view.label)}</span>${view.reserveDate ? ` Reserve date ${esc(view.reserveDate)}` : ''}${view.independentFirm ? ` · <span class="muted">Independent firm: ${esc(view.independentFirm)}</span>` : ''}</p>
 ${attestationFactsHtml(view)}
+${reportLinkHtml(tokenId)}
 <p class="meter-cap">${esc(ATTESTATION_DISCLAIMER)} <a href="/attestations#method">How these dates are computed</a></p></section>`;
 }
 
@@ -227,6 +239,8 @@ function tokenLabel(id: string): { name: string; ledger: string } {
   if (chain) return { name: chain.name, ledger: chain.ledger === 'solana' ? 'Solana' : 'Stellar' };
   const eth = ETH_TOKENS.find(token => token.id === id);
   if (eth) return { name: eth.name, ledger: 'Ethereum' };
+  if (id === 'kinesis-kau') return { name: 'Kinesis Gold (KAU)', ledger: 'Kinesis' };
+  if (id === 'kinesis-kag') return { name: 'Kinesis Silver (KAG)', ledger: 'Kinesis' };
   return { name: id, ledger: '' };
 }
 
