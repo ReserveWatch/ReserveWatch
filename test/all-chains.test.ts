@@ -72,7 +72,7 @@ test('Ethereum rows use a snapshot section or a dated read, never a sum, and kee
 test('report tables keep one table per chain and never add across chains', () => {
   const { report } = buildMonthlyReport({ id: '2026-12', snapshots: [snap('2026-12-03')] });
   const html = supplyTablesHtml(report);
-  for (const ledger of ['XRPL', 'Solana', 'Stellar', 'Ethereum']) assert.match(html, new RegExp(`<h3>${ledger}</h3>`));
+  for (const ledger of ['XRPL', 'Solana', 'Stellar', 'Ethereum', 'Kinesis']) assert.match(html, new RegExp(`<h3>${ledger}</h3>`));
   assert.match(html, /They are not added to other ledgers/);
 });
 

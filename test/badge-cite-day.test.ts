@@ -12,6 +12,7 @@ import type { DailyPoint } from '../src/history.ts';
 import { TOKENS, commodityMeta } from '../src/config/tokens.ts';
 import { ETH_TOKENS } from '../src/ledgers/ethereum.ts';
 import { CHAIN_TOKENS, chainTokenById, nameWithCode } from '../src/ledgers/registry.ts';
+import { hasLocaleRoute } from '../src/i18n/locales.ts';
 import { llmsFullTxt } from '../src/llms-full.ts';
 import { llmsTxt } from '../src/seo.ts';
 
@@ -224,7 +225,8 @@ test('/badge and every token page show each code once in the name', async () => 
       assert.equal(cell, esc(label), token.id);
       assert.deepEqual(doubled(badge.html, token.code), [], `${token.id} on /badge`);
       let english = '';
-      for (const path of [`/token/${token.id}`, `/es/token/${token.id}`, `/ja/token/${token.id}`, `/ko/token/${token.id}`]) {
+      const paths = [`/token/${token.id}`, ...(['es', 'ja', 'ko'] as const).filter(() => hasLocaleRoute(`/token/${token.id}`)).map(lang => `/${lang}/token/${token.id}`)];
+      for (const path of paths) {
         const page = await get(path);
         assert.ok(page.status === 200 || page.status === 503, `${path} ${page.status}`);
         assert.deepEqual(doubled(page.html, token.code), [], path);

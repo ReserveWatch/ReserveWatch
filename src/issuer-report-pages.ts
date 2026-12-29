@@ -10,10 +10,22 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&a
 
 export const REPORTS_ARCHIVE_PATH = '/attestations/reports';
 
+const REPORT_TITLE_NAME: Record<string, string> = {
+  'paxos-paxg': 'PAXG',
+  'tether-xaut': 'XAUT',
+  'matrixdock-xaum': 'XAUm',
+  'gold-token-sa-dgld': 'DGLD',
+  'vnx-vnxau': 'VNXAU',
+  'matrixdock-xagm': 'XAGm',
+  'kinesis-kau': 'KAU',
+  'kinesis-kag': 'KAG',
+};
+
 function titleFor(row: ArchivedIssuerReport): string {
-  const code = row.slug.split('-').slice(1, -2).join(' ').toUpperCase() || row.report.issuer;
-  const title = `${code} ${row.reportMonth} commodity report · ReserveWatch`;
-  return title.length <= 60 ? title : `${row.reportMonth} commodity report · ReserveWatch`;
+  const key = row.slug.replace(/-\d{4}-\d{2}$/, '');
+  const name = REPORT_TITLE_NAME[key] ?? row.report.issuer;
+  const title = `${name} ${row.reportMonth} commodity report · ReserveWatch`;
+  return title.length <= 60 ? title : `${name} commodity report · ReserveWatch`;
 }
 
 function firstSeen(row: ArchivedIssuerReport): string {

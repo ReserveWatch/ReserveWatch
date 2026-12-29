@@ -3795,7 +3795,7 @@ function sendLocaleToken(id: string, locale: Locale, r: express.Response): void 
   const chain = chainTokenById(id);
   const known = TOKENS.find(x => x.id === id);
   const t = snap?.tokens.find(x => x.id === id);
-  if (!eth && !chain && !known) {
+  if (!hasLocaleRoute(`/token/${id}`) || (!eth && !chain && !known)) {
     r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: localizedHref(locale, `/token/${id}`), noindex: true, body: '<h1>Not found</h1>' }));
     return;
   }
@@ -3803,7 +3803,11 @@ function sendLocaleToken(id: string, locale: Locale, r: express.Response): void 
   const ledger = t || known ? 'XRPL' : eth ? 'Ethereum' : chain?.ledger === 'solana' ? 'Solana' : 'Stellar';
   const chainTitle = chain && !t && !known && !eth ? localeChainTitle(locale, chain) : '';
   const ledgerPath = ledger === 'XRPL' ? '/' : ledger === 'Ethereum' ? '/ledger/ethereum' : ledger === 'Solana' ? '/ledger/solana' : '/ledger/stellar';
-  const metal = t?.metal || known?.metal || 'XAU';
+  const metal = t?.metal || known?.metal || chain?.metal || (eth?.classSlug === 'silver' ? 'XAG' : eth ? 'XAU' : '');
+  if (!metal) {
+    r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: localizedHref(locale, `/token/${id}`), noindex: true, body: '<h1>Not found</h1>' }));
+    return;
+  }
   const name = t?.name || eth?.name || chain?.name || known?.name || id;
   const u = ui(locale);
   const path = `/token/${id}`;

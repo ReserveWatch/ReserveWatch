@@ -96,7 +96,8 @@ async function main() {
   const solana = entry.ledgers?.solana;
   const stellar = entry.ledgers?.stellar;
   const ethSection = ethereumSnapshotSection(entry);
-  const summary = `${entry.week} (${entry.isoWeek}): XRPL ${entry.tokens.length} tokens, ledger ${entry.ledgerIndex}; Solana ${solana?.tokens.length ?? 0} tokens, slot ${solana?.cursor ?? 'Not measured'}; Stellar ${stellar?.tokens.length ?? 0} tokens, ledger ${stellar?.cursor ?? 'Not measured'}; Ethereum ${ethSection?.tokens.length ?? 0} tokens, block ${ethSection?.cursor ?? 'Not measured'}.`;
+  const kinesisSection = entry.ledgers?.kinesis;
+  const summary = `${entry.week} (${entry.isoWeek}): XRPL ${entry.tokens.length} tokens, ledger ${entry.ledgerIndex}; Solana ${solana?.tokens.length ?? 0} tokens, slot ${solana?.cursor ?? 'Not measured'}; Stellar ${stellar?.tokens.length ?? 0} tokens, ledger ${stellar?.cursor ?? 'Not measured'}; Ethereum ${ethSection?.tokens.length ?? 0} tokens, block ${ethSection?.cursor ?? 'Not measured'}; Kinesis ${kinesisSection?.tokens.length ?? 0} tokens.`;
 
   if (!outPath) {
     process.stdout.write(JSON.stringify(entry, null, 1) + '\n');
