@@ -13,8 +13,9 @@ import { llmsFullTxt, type LlmsFullInput } from '../src/llms-full.ts';
 import type { Snapshot, TokenReport } from '../src/monitor.ts';
 import {
   buildWeeklySnapshot, builtSnapshotProblems, chainBlocksHtml, countText,
-  insertSnapshotEntry, moneyText, supplyText,
+  ethereumSnapshotSection, insertSnapshotEntry, moneyText, supplyText,
 } from '../src/snapshot-build.ts';
+import type { EthReading } from '../src/ledgers/ethereum.ts';
 import { snapshotsDatasetLd } from '../src/seo.ts';
 import { app } from '../src/server.ts';
 import { weeklySnapshotText } from '../src/weekly-snapshots.ts';
@@ -129,7 +130,7 @@ test('missing dollars render as Not measured and a Stellar zero stays measured',
   assert.match(ko, /Solana 슬롯: 측정되지 않음/);
   assert.match(ko, /Stellar 원장 시퀀스 ~55001234/);
   assert.equal(html.includes('111,211'), false);
-  assert.equal(/Verified|safe to buy/i.test(html), false);
+  assert.equal(/Verified|safe to buy|Peak Academic|OnchainAccord/i.test(html), false);
   const priced = buildWeeklySnapshot({
     week: '2026-12-10',
     xrpl: xrplSnap(),
@@ -233,6 +234,40 @@ test('insertSnapshotEntry prepends a week and refuses to rewrite one', () => {
   assert.ok(next.indexOf('"week": "2026-12-10"') < next.indexOf('"week": "2026-11-05"'));
   assert.match(next, /"keep": "untouched"/);
   assert.throws(() => insertSnapshotEntry(next, entry), /refusing to rewrite/);
+});
+
+test('a new snapshot writes an Ethereum section into a live file whose type header omits ethereum', () => {
+  const ethereum: EthReading[] = [{
+    id: 'eth-paxg', ledger: 'ethereum', name: 'PAX Gold (PAXG)', displayCode: 'PAXG',
+    address: '0x45804880De22913dAFE09f4980848ECE6EcbAf78', decimals: 18, supply: 120.5,
+    blockNumber: 23456789, controls: { paused: false, owner: null, supplyControl: null, proxyAdmin: null, implementation: null, restrictionReadable: null, lockBalance: null },
+    rpcHost: 'example.test', updatedAt: '2026-12-10T15:05:00.000Z',
+  }];
+  const entry = buildWeeklySnapshot({
+    week: '2026-12-10',
+    xrpl: xrplSnap(),
+    chain: [
+      chain({ updatedAt: '2026-12-10T15:02:00.000Z' }),
+      chain({
+        id: 'stellar-vnxau', ledger: 'stellar', name: 'VNX Gold (VNXAU)', project: 'VNX', displayCode: 'VNXAU',
+        kind: 'classic', address: 'VNXAU', issuer: 'GCKIYYQVIFBIFDRN7BNDNHL3UZSFHT5NHDAISG2N3MWCZY3WNXL3LXN3',
+        supply: 0, countInTotal: false, pegNote: 'Price vs spot is not available.',
+        updatedAt: '2026-12-10T15:04:00.000Z',
+      }),
+    ],
+    ethereum,
+    solanaSlot: null,
+    stellarLedger: 55001234,
+  });
+  const section = ethereumSnapshotSection(entry);
+  assert.equal(section?.tokens[0]?.supply, 120.5);
+  assert.equal(section?.cursor, 23456789);
+  const source = `export interface WeeklyLedgers {\n  xrpl: SnapXrplSection;\n  solana?: SnapChainSection;\n  stellar?: SnapChainSection;\n}\nexport const SNAPSHOTS: WeeklySnapshot[] = [\n{ "week": "2026-11-05" },\n];\n`;
+  const next = insertSnapshotEntry(source, entry);
+  assert.match(next, /"ethereum":/);
+  assert.match(next, /"id": "eth-paxg"/);
+  assert.equal(source.includes('ethereum'), false);
+  assert.equal(ethereumSnapshotSection(JSON.parse(JSON.stringify(entry)) as WeeklySnapshot)?.tokens[0]?.id, 'eth-paxg');
 });
 
 test('old snapshot pages and JSON keep the XRPL copy and say Solana and Stellar were not included', async () => {

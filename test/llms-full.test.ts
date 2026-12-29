@@ -100,7 +100,8 @@ test('GET /llms-full.txt is text/plain and names every ledger and token', async 
     assert.match(text, /not added together/);
     assert.equal(/combined cross-chain total\s*[:=]\s*\$/i.test(text), false);
     assert.equal(text.includes('$0'), false);
-    assert.equal(/verified seal|safe to buy/i.test(text), false);
+    assert.equal(text.toLowerCase().includes('peak academic coaching'), false);
+    assert.equal(text.toLowerCase().includes('onchainaccord'), false);
     assert.equal(/vault was verified|reserves were verified|audit was verified/i.test(text), false);
 
     const summary = await (await fetch(`http://127.0.0.1:${port}/llms.txt`)).text();

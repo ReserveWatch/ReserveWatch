@@ -14,7 +14,7 @@ import { llmsFullTxt } from '../src/llms-full.ts';
 import { llmsTxt, sitemapXml } from '../src/seo.ts';
 import { app } from '../src/server.ts';
 
-const FORBIDDEN = [/\bgrade [a-f]\b/i, /\bscore\b/i, /\bseal\b/i, /\bsafe\b/i, /\bunsafe\b/i, /reservewatch (has )?verifie[sd]/i, /we verif/i];
+const FORBIDDEN = [/\bgrade [a-f]\b/i, /\bscore\b/i, /\bseal\b/i, /\bsafe\b/i, /\bunsafe\b/i, /reservewatch (has )?verifie[sd]/i, /we verif/i, /onchainaccord/i, /peak academic/i];
 
 function clean(raw: string, where: string) {
   // Negated disclaimers are allowed; labels and claims are not.

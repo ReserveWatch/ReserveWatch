@@ -28,8 +28,10 @@ const outArg = process.argv.indexOf('--out');
 const OUT = path.resolve(outArg > -1 ? process.argv[outArg + 1] : 'issuer-report-checks');
 const MONTHS: Record<string, string> = {
   january: '01', february: '02', march: '03', april: '04', may: '05', june: '06', july: '07', august: '08', september: '09', october: '10', november: '11', december: '12',
-  jan: '01', feb: '02', mar: '03', apr: '04', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+  jan: '01', feb: '02', mar: '03', apr: '04', jun: '06', jul: '07', aug: '08', sep: '09', sept: '09', oct: '10', nov: '11', dec: '12',
 };
+
+const MONTH_NAME = 'January|February|March|April|May|June|July|August|September|October|November|December|Sept|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec';
 
 type Level = 'NEW_REPORT' | 'PDF_CHANGED' | 'NEW_PDF_LINK' | 'SHA_MISSING' | 'STALE_REGISTRY' | 'UNREACHABLE' | 'BLOCKED' | 'OK' | 'INFO';
 interface Finding { issuer: string; level: Level; message: string; url?: string; newestSeen?: string | null }
@@ -193,9 +195,69 @@ function blockedFinding(issuer: string, url: string, status: number): Finding {
   return { issuer, level: 'BLOCKED', message: `fetch_blocked: HTTP ${status || 'no response'}. A blocked fetch is not marked unchanged. A person checks the issuer page.`, url };
 }
 
+function decodeIssuerHtml(html: string): string {
+  return html.replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/%20/gi, ' ');
+}
+
+function monthYear(month: string, year: string): string | null {
+  const mm = MONTHS[month.toLowerCase()];
+  if (!mm) return null;
+  const yyyy = year.length === 2 ? `20${year}` : year;
+  return /^\d{4}$/.test(yyyy) ? `${yyyy}-${mm}` : null;
+}
+
+function newestMonth(dates: Array<string | null>): string | null {
+  return dates.filter((x): x is string => !!x && /^\d{4}-\d{2}(-\d{2})?$/.test(x)).sort().at(-1) ?? null;
+}
+
+/** Circle lists USDC examination PDFs whose file names carry the month, such as "November 26". */
+export function newestUsdcReportDate(html: string): string | null {
+  const text = decodeIssuerHtml(html).replace(/[_-]+/g, ' ');
+  return newestMonth([...text.matchAll(new RegExp(`USDC\\s+Examination\\s+Report\\s+(${MONTH_NAME})\\s+(\\d{2}|20\\d{2})\\b`, 'gi'))]
+    .map(m => monthYear(m[1], m[2])));
+}
+
+/** BitGo lists USD1 attestation PDFs named USD1_Reserve_Attestation_Report_November_2026.pdf. */
+export function newestUsd1ReportDate(html: string): string | null {
+  const text = decodeIssuerHtml(html).replace(/[_-]+/g, ' ');
+  return newestMonth([...text.matchAll(new RegExp(`USD1\\s+Reserve\\s+Attestation\\s+Report\\s+(${MONTH_NAME})\\s+(20\\d{2})\\b`, 'gi'))]
+    .map(m => monthYear(m[1], m[2])));
+}
+
+/** GUSD report file names, when the static HTML actually includes them. Unrelated "September 2026" copy is ignored. */
+export function newestGusdReportDateFromHtml(html: string): string | null {
+  const text = decodeIssuerHtml(html).replace(/[_-]+/g, ' ');
+  return newestMonth([
+    ...[...text.matchAll(new RegExp(`GUSD(?:\\s+RR|\\s+Reserves?\\s+Report)\\s+(${MONTH_NAME})\\s+(20\\d{2})\\b`, 'gi'))].map(m => monthYear(m[1], m[2])),
+    ...[...text.matchAll(new RegExp(`(?:Gemini(?:\\s+Trust\\s+Company)?|GUSD).{0,40}Reserves?\\s+Report.{0,20}(${MONTH_NAME})\\s+(20\\d{2})\\b`, 'gi'))].map(m => monthYear(m[1], m[2])),
+  ]);
+}
+
+export function geminiContentfulConfig(js: string): { spaces: string[]; tokens: string[] } | null {
+  const spaces = [...new Set([...js.matchAll(/"([a-z0-9]{12})"/g)].map(m => m[1]))];
+  const tokens = [...new Set([...js.matchAll(/accessToken:"([^"]+)"/g)].map(m => m[1]))];
+  return spaces.length && tokens.length ? { spaces, tokens } : null;
+}
+
+export function newestGusdReportFromContentful(payload: unknown): { date: string; url: string | null } | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const doc = payload as { items?: Array<{ fields?: { reportDate?: string; label?: string; assetUrl?: { sys?: { id?: string } } } }>; includes?: { Asset?: Array<{ sys?: { id?: string }; fields?: { file?: { url?: string } } }> } };
+  const assets = new Map((doc.includes?.Asset ?? []).map(asset => [asset.sys?.id ?? '', asset.fields?.file?.url ?? '']));
+  const rows = (doc.items ?? []).map(item => {
+    const raw = item.fields?.reportDate ?? '';
+    const date = raw.slice(0, 10);
+    const id = item.fields?.assetUrl?.sys?.id ?? '';
+    const file = assets.get(id) ?? '';
+    const url = file ? (file.startsWith('//') ? `https:${file}` : file) : null;
+    return { date, url };
+  }).filter(row => /^\d{4}-\d{2}-\d{2}$/.test(row.date));
+  const newest = rows.sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+  return newest ?? null;
+}
+
 /** Newest dated report listed on a GENIUS issuer page. */
 export function newestGeniusReportDate(ticker: string, html: string): string | null {
-  const text = html.replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
+  const text = decodeIssuerHtml(html);
   if (ticker === 'USAT') {
     const dates = [...text.matchAll(/(\d{2})\.(\d{2})\.(\d{2})_USAT/gi)].map(m => `20${m[3]}-${m[1]}-${m[2]}`);
     return dates.sort().at(-1) ?? null;
@@ -209,7 +271,10 @@ export function newestGeniusReportDate(ticker: string, html: string): string | n
       .map(m => `${m[2]}-${MONTHS[m[1].toLowerCase()]}`);
     return [...keyed, ...files, ...named].filter(x => /^\d{4}-\d{2}$/.test(x) && !x.endsWith('-00')).sort().at(-1) ?? null;
   }
-  if (ticker === 'PYUSD' || ticker === 'USDP' || ticker === 'USDC') {
+  if (ticker === 'USDC') return newestUsdcReportDate(html);
+  if (ticker === 'USD1') return newestUsd1ReportDate(html);
+  if (ticker === 'GUSD') return newestGusdReportDateFromHtml(html);
+  if (ticker === 'PYUSD' || ticker === 'USDP') {
     const labels = [...text.matchAll(/aria-label="Open ([A-Za-z]+) (\d{4}) report"/g)]
       .map(m => `${m[2]}-${MONTHS[m[1].toLowerCase()] ?? '00'}`)
       .filter(x => !x.endsWith('-00'));
@@ -222,20 +287,61 @@ export function newestGeniusReportDate(ticker: string, html: string): string | n
   return [...iso, ...named].sort().at(-1) ?? null;
 }
 
+async function gusdNewestFromPublicFeed(pageHtml: string): Promise<{ date: string; url: string | null } | null> {
+  const scripts = [...pageHtml.matchAll(/src="([^"]*dollar\/page-[^"]+\.js[^"]*)"/g)].map(m => new URL(m[1], 'https://www.gemini.com/dollar').href);
+  for (const src of scripts) {
+    const js = await get(src);
+    if (!js.ok) continue;
+    const config = geminiContentfulConfig(js.text);
+    if (!config) continue;
+    for (const space of config.spaces) {
+      for (const token of config.tokens) {
+        const url = `https://cdn.contentful.com/spaces/${space}/environments/master/entries?content_type=gusdAttestation&order=-fields.reportDate&limit=20&include=1`;
+        try {
+          const res = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' }, signal: AbortSignal.timeout(30_000) });
+          if (!res.ok) continue;
+          const newest = newestGusdReportFromContentful(await res.json());
+          if (newest) return newest;
+        } catch {
+          continue;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function geniusPageFinding(label: string, reserveDate: string, newest: string, pageUrl: string, pdfUrl?: string | null): Finding {
+  const stored = reserveDate.slice(0, 7);
+  const newestMonth = newest.length === 7 ? newest : newest.slice(0, 7);
+  if (newestMonth > stored || newest > reserveDate) {
+    return { issuer: label, level: 'NEW_REPORT', message: `Issuer page lists a report for ${newest}; registry has ${reserveDate}. Read the new PDF and update src/content/genius-act.ts.`, url: pdfUrl || pageUrl, newestSeen: newest };
+  }
+  return { issuer: label, level: 'OK', message: `Newest listed ${newest}; registry has ${reserveDate}.`, url: pageUrl, newestSeen: newest };
+}
+
 async function geniusActPages(): Promise<Finding[]> {
   return Promise.all(GENIUS_ISSUERS.map(async issuer => {
     const label = `GENIUS ${issuer.ticker}`;
     const page = await get(issuer.report.reportPageUrl);
     if (page.status === 403 || page.status === 0) return blockedFinding(label, issuer.report.reportPageUrl, page.status);
-    if (!page.ok) return { issuer: label, level: 'UNREACHABLE' as Level, message: `Issuer page returned HTTP ${page.status || 'no response'}.`, url: issuer.report.reportPageUrl };
-    const newest = newestGeniusReportDate(issuer.ticker, page.text);
-    if (!newest) return { issuer: label, level: 'UNREACHABLE' as Level, message: 'Report list could not be parsed. Check the page by hand.', url: issuer.report.reportPageUrl, newestSeen: null };
-    const stored = issuer.report.reserveDate.slice(0, 7);
-    const newestMonth = newest.length === 7 ? newest : newest.slice(0, 7);
-    if (newestMonth > stored || newest > issuer.report.reserveDate) {
-      return { issuer: label, level: 'NEW_REPORT' as Level, message: `Issuer page lists a report for ${newest}; registry has ${issuer.report.reserveDate}. Read the new PDF and update src/content/genius-act.ts.`, url: issuer.report.reportPageUrl, newestSeen: newest };
+    if (!page.ok) return { issuer: label, level: 'UNREACHABLE' as Level, message: `Issuer page returned HTTP ${page.status || 'no response'}. The stored PDF hash is still checked.`, url: issuer.report.reportPageUrl };
+    let newest = newestGeniusReportDate(issuer.ticker, page.text);
+    let pdfUrl: string | null = null;
+    if (!newest && issuer.ticker === 'GUSD') {
+      const feed = await gusdNewestFromPublicFeed(page.text);
+      if (feed) {
+        newest = feed.date;
+        pdfUrl = feed.url;
+      }
     }
-    return { issuer: label, level: 'OK' as Level, message: `Newest listed ${newest}; registry has ${issuer.report.reserveDate}.`, url: issuer.report.reportPageUrl, newestSeen: newest };
+    if (!newest) {
+      const limitation = issuer.ticker === 'GUSD'
+        ? 'gemini.com/dollar does not list GUSD reports in static HTML, and the public report feed could not be read. The stored PDF hash is still checked. A person should open the issuer page.'
+        : 'Report list could not be parsed. The stored PDF hash is still checked. Check the page by hand.';
+      return { issuer: label, level: 'UNREACHABLE' as Level, message: limitation, url: issuer.report.reportPageUrl, newestSeen: null };
+    }
+    return geniusPageFinding(label, issuer.report.reserveDate, newest, issuer.report.reportPageUrl, pdfUrl);
   }));
 }
 

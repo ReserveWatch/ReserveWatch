@@ -6,8 +6,43 @@ import type { Locale } from './i18n/locales.js';
 import type { EthReading } from './ledgers/ethereum.js';
 import type { ChainReading } from './ledgers/read.js';
 import type { Snapshot, TokenReport } from './monitor.js';
-import type { SnapChainSection, SnapChainToken, SnapEthSection, SnapEthToken, SnapToken, WeeklySnapshot } from './content/snapshots.js';
+import type { SnapChainSection, SnapChainToken, SnapToken, WeeklyLedgers, WeeklySnapshot } from './content/snapshots.js';
 import { isoWeek } from './volume.js';
+
+/** One Ethereum commodity token, frozen from the same ERC-20 reading the Ethereum token page shows.
+ *  These types stay here so src/content/snapshots.ts can be swapped for the live file at deploy. */
+export interface SnapEthToken {
+  id: string;
+  name: string;
+  displayCode: string;
+  metal: 'gold';
+  /** ERC-20 totalSupply. null means Not measured. 0 is a measured zero. */
+  supply: number | null;
+  address: string;
+  blockNumber: number | null;
+  paused: boolean | null;
+  notes: string[];
+}
+
+export interface SnapEthSection {
+  ledger: 'ethereum';
+  capturedAt: string;
+  /** Ethereum block number. null when the RPC did not return one. */
+  cursor: number | null;
+  cursorKind: 'blockNumber';
+  tokens: SnapEthToken[];
+}
+
+export type WeeklyLedgersWithEth = WeeklyLedgers & { ethereum?: SnapEthSection };
+export type WeeklySnapshotWithEth = Omit<WeeklySnapshot, 'ledgers'> & { ledgers?: WeeklyLedgersWithEth };
+
+/** Read an Ethereum section from a snapshot whose declared type may omit ethereum. */
+export function ethereumSnapshotSection(snap: WeeklySnapshot): SnapEthSection | null {
+  const section = (snap.ledgers as WeeklyLedgersWithEth | undefined)?.ethereum;
+  if (!section || !Array.isArray(section.tokens)) return null;
+  if (section.ledger && section.ledger !== 'ethereum') return null;
+  return section;
+}
 
 export const NOT_IN_SNAPSHOT = {
   solana: 'Solana was not part of this week\'s snapshot.',
@@ -167,7 +202,7 @@ export interface WeeklyBuildInput {
   ledgerIndex?: number;
 }
 
-export function buildWeeklySnapshot(input: WeeklyBuildInput): WeeklySnapshot {
+export function buildWeeklySnapshot(input: WeeklyBuildInput): WeeklySnapshotWithEth {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.week)) throw new Error(`Week must be YYYY-MM-DD, got ${input.week}`);
   const tokens = input.xrpl.tokens.map(snapTokenFromReport);
   const ledgerIndex = input.ledgerIndex != null && Number.isFinite(input.ledgerIndex)
@@ -184,7 +219,7 @@ export function buildWeeklySnapshot(input: WeeklyBuildInput): WeeklySnapshot {
   const solanaSpot = sectionSpot(solanaTokens);
   const stellarSpot = sectionSpot(stellarTokens);
   const notes = [DEFAULT_NOTE, ...(input.notes ?? []).filter(note => note && note !== DEFAULT_NOTE)];
-  const snapshot: WeeklySnapshot = {
+  const snapshot: WeeklySnapshotWithEth = {
     week: input.week,
     isoWeek: isoWeek(new Date(`${input.week}T12:00:00Z`)),
     capturedAt,
@@ -239,7 +274,8 @@ export function builtSnapshotProblems(s: WeeklySnapshot): string[] {
   }
   if (!s.ledgers?.solana) problems.push('missing solana section');
   if (!s.ledgers?.stellar) problems.push('missing stellar section');
-  if (s.ledgers?.ethereum && !s.ledgers.ethereum.tokens.length) problems.push('empty ethereum section');
+  const ethereum = ethereumSnapshotSection(s);
+  if (ethereum && !ethereum.tokens.length) problems.push('empty ethereum section');
   if (s.ledgers && s.ledgers.xrpl.tokens.length !== s.tokens.length) problems.push('xrpl section length');
   if (s.ledgers && s.ledgers.xrpl.tokens.some((token, i) => token.id !== s.tokens[i]?.id)) problems.push('xrpl section does not match top-level tokens');
   for (const section of [s.ledgers?.solana, s.ledgers?.stellar]) {
@@ -261,14 +297,16 @@ export function snapshotIndexClause(s: WeeklySnapshot, counts: { critical: numbe
   const xrpl = `XRPL: ${s.tokens.length} tokens (${counts.critical} CRITICAL, ${counts.warn} WARN, ${counts.ok} OK)`;
   const solana = s.ledgers?.solana ? `Solana: ${s.ledgers.solana.tokens.length} tokens` : NOT_IN_SNAPSHOT.solana.replace(/\.$/, '');
   const stellar = s.ledgers?.stellar ? `Stellar: ${s.ledgers.stellar.tokens.length} tokens` : NOT_IN_SNAPSHOT.stellar.replace(/\.$/, '');
-  const ethereum = s.ledgers?.ethereum ? `Ethereum: ${s.ledgers.ethereum.tokens.length} tokens` : NOT_IN_SNAPSHOT.ethereum.replace(/\.$/, '');
+  const ethSection = ethereumSnapshotSection(s);
+  const ethereum = ethSection ? `Ethereum: ${ethSection.tokens.length} tokens` : NOT_IN_SNAPSHOT.ethereum.replace(/\.$/, '');
   return `${xrpl}. ${solana}. ${stellar}. ${ethereum}. ${LEDGER_SEPARATION}`;
 }
 
 export function snapshotArchiveClause(s: WeeklySnapshot): string {
   const solana = s.ledgers?.solana ? `Solana: ${s.ledgers.solana.tokens.length} tokens` : NOT_IN_SNAPSHOT.solana.replace(/\.$/, '');
   const stellar = s.ledgers?.stellar ? `Stellar: ${s.ledgers.stellar.tokens.length} tokens` : NOT_IN_SNAPSHOT.stellar.replace(/\.$/, '');
-  const ethereum = s.ledgers?.ethereum ? `Ethereum: ${s.ledgers.ethereum.tokens.length} tokens` : NOT_IN_SNAPSHOT.ethereum.replace(/\.$/, '');
+  const ethSection = ethereumSnapshotSection(s);
+  const ethereum = ethSection ? `Ethereum: ${ethSection.tokens.length} tokens` : NOT_IN_SNAPSHOT.ethereum.replace(/\.$/, '');
   return `XRPL: ${s.tokens.length} tokens. ${solana}. ${stellar}. ${ethereum}. ${LEDGER_SEPARATION}`;
 }
 
@@ -413,8 +451,9 @@ export function chainBlocksHtml(current: WeeklySnapshot, previous?: WeeklySnapsh
     if (!section) return `<h2>${ledger === 'solana' ? 'Solana' : 'Stellar'}</h2><p>${esc(NOT_IN_SNAPSHOT[ledger])}</p>`;
     return chainSectionHtml(section, previous?.ledgers?.[ledger] ?? null, locale);
   });
-  const ethereum = current.ledgers?.ethereum
-    ? ethereumSectionHtml(current.ledgers.ethereum, previous?.ledgers?.ethereum ?? null, locale)
+  const currentEth = ethereumSnapshotSection(current);
+  const ethereum = currentEth
+    ? ethereumSectionHtml(currentEth, previous ? ethereumSnapshotSection(previous) : null, locale)
     : `<h2>Ethereum</h2><p>${esc(NOT_IN_SNAPSHOT.ethereum)}</p>`;
   return [...blocks, ethereum].join('');
 }
@@ -422,7 +461,7 @@ export function chainBlocksHtml(current: WeeklySnapshot, previous?: WeeklySnapsh
 const MARK = 'export const SNAPSHOTS: WeeklySnapshot[] = [';
 
 /** Insert a new week at the top of a snapshots.ts source file. Refuses to rewrite a week that is already there. */
-export function insertSnapshotEntry(source: string, entry: WeeklySnapshot): string {
+export function insertSnapshotEntry(source: string, entry: WeeklySnapshotWithEth): string {
   const at = source.indexOf(MARK);
   if (at < 0) throw new Error('snapshots file has no SNAPSHOTS array');
   const weekRe = new RegExp(`"week": "${entry.week}"`);

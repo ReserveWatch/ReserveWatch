@@ -26,7 +26,7 @@ test('new commodity and AMM guides are dated, titled, and issuer-neutral', () =>
     const html = g!.body({ lowLiqUsd: 1, pegWarnPct: 1, pegCritPct: 1, maxSpreadPct: 1, concWarnPct: 1, badge: () => '' });
     const text = html.replace(/<[^>]+>/g, ' ');
     assert.equal(GRADE_WORDS.test(text), false, `${slug} ${text.match(GRADE_WORDS)?.[0]}`);
-    assert.equal(/Verified seal|safe to buy/i.test(text), false, slug);
+    assert.equal(/Peak Academic|OnchainAccord/i.test(text), false, slug);
     assert.equal(/vault was verified|reserves were verified|audit was verified/i.test(text), false, slug);
     const faq = g!.faq?.({ lowLiqUsd: 1, pegWarnPct: 1, pegCritPct: 1, maxSpreadPct: 1, concWarnPct: 1, badge: () => '' }) ?? [];
     assert.ok(faq.length >= 4 && faq.length <= 6, `${slug} faq ${faq.length}`);

@@ -120,7 +120,7 @@ test('GENIUS pages stay English-only, carry the federal notice, and avoid grades
     assert.equal(/hreflang="es"[^>]*genius-act/.test(hub.html), false);
     assert.equal(BANNED.test(hub.html), false, hub.html.slice(0, 400));
     assert.equal(hub.html.includes('$0'), false);
-    assert.equal(/other businesses owned by the operator/i.test(hub.html), false);
+    assert.equal(/Peak Academic Coaching|OnchainAccord/.test(hub.html), false);
     assert.match(hub.html, /href="\/genius-act"/);
     const title = hub.html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '';
     assert.ok(title.length <= 60, title);

@@ -114,7 +114,7 @@ test('/vaults status page shows votes, the rule, history, sources and downloads,
   assert.match(page.body, /pull\/8852/);
   assert.match(text, /not affiliated with Ripple/);
   assert.equal(GRADE_WORDS.test(text), false);
-  assert.equal(/Verified|safe to deposit|collateralized/i.test(text), false);
+  assert.equal(/Peak Academic|OnchainAccord|Verified|safe to deposit|collateralized/i.test(text), false);
   for (const f of STATUS_FAQ) assert.equal(/collateralized/i.test(f.a) && !/not collateralized/i.test(f.a), false);
   // not measured, never zero
   const empty = vaultsStatusPage(cachedAmendments(null), '2026-12-08T16:31:00.000Z', noReading());

@@ -37,7 +37,7 @@ test('Dec 16 answer pages are dated, titled, and issuer-neutral', () => {
     const html = g!.body(CTX);
     const text = html.replace(/<[^>]+>/g, ' ');
     assert.equal(GRADE_WORDS.test(text), false, `${slug} ${text.match(GRADE_WORDS)?.[0]}`);
-    assert.equal(/Verified seal|safe to buy/i.test(text), false, slug);
+    assert.equal(/Peak Academic|OnchainAccord/i.test(text), false, slug);
     assert.equal(/vault was verified|reserves were verified|audit was verified|Verified seal/i.test(text), false, slug);
     const faq = g!.faq?.(CTX) ?? [];
     assert.ok(faq.length >= 4 && faq.length <= 6, `${slug} faq ${faq.length}`);

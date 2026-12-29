@@ -25,7 +25,7 @@ import path from 'node:path';
 import { readEthereumLedger } from '../src/ledgers/ethereum.ts';
 import { readChainLedgers } from '../src/ledgers/read.ts';
 import { runSnapshot } from '../src/monitor.ts';
-import { buildWeeklySnapshot, insertSnapshotEntry } from '../src/snapshot-build.ts';
+import { buildWeeklySnapshot, ethereumSnapshotSection, insertSnapshotEntry } from '../src/snapshot-build.ts';
 import { closeClient } from '../src/xrplClient.ts';
 
 function arg(flag: string): string | undefined {
@@ -93,7 +93,7 @@ async function main() {
   const entry = buildWeeklySnapshot({ week, xrpl, chain, ethereum, solanaSlot, stellarLedger, notes: notes() });
   const solana = entry.ledgers?.solana;
   const stellar = entry.ledgers?.stellar;
-  const ethSection = entry.ledgers?.ethereum;
+  const ethSection = ethereumSnapshotSection(entry);
   const summary = `${entry.week} (${entry.isoWeek}): XRPL ${entry.tokens.length} tokens, ledger ${entry.ledgerIndex}; Solana ${solana?.tokens.length ?? 0} tokens, slot ${solana?.cursor ?? 'Not measured'}; Stellar ${stellar?.tokens.length ?? 0} tokens, ledger ${stellar?.cursor ?? 'Not measured'}; Ethereum ${ethSection?.tokens.length ?? 0} tokens, block ${ethSection?.cursor ?? 'Not measured'}.`;
 
   if (!outPath) {
