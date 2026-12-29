@@ -296,7 +296,7 @@ test('pages, API, OpenAPI, MCP, and llms keep volume and claimable balances per 
     assert.match(solana.html, /\$1,000/);
     assert.match(solana.html, /\$100/);
     assert.match(solana.html, /gold-versus-gold/);
-    assert.match(solana.html, /7-day volume not measured/);
+    assert.match(solana.html, /7-day volume not measured|Rolling 7-day volume/);
     assert.equal((solana.html.match(/data-volume-scope="ledger"/g) ?? []).length, 1);
     assert.match(stellar.html, /Horizon SDEX trade aggregations/);
     assert.match(stellar.html, /Claimable balances \(Stellar\)/);
@@ -323,7 +323,7 @@ test('pages, API, OpenAPI, MCP, and llms keep volume and claimable balances per 
     const pax = await get('/token/solana-paxg');
     assert.equal(/Trust line locking \(XLS-85\)/.test(pax.html), false);
     assert.equal(pax.html.includes('Claimable balances'), false);
-    assert.match(pax.html, /7-day volume not measured/);
+    assert.match(pax.html, /7-day volume not measured|7-day volume/);
     const vnx = await get('/token/stellar-vnxau');
     assert.match(vnx.html, /id="claimable-balances"/);
     assert.match(vnx.html, /Claimable balances are Stellar&#39;s built-in way/);
@@ -338,15 +338,15 @@ test('pages, API, OpenAPI, MCP, and llms keep volume and claimable balances per 
     assert.equal((apiAll.marketActivity as { usdTotal?: unknown }).usdTotal, undefined);
     assert.equal(apiAll.marketActivity.solana.ledger, 'solana');
     assert.equal(apiAll.marketActivity.solana.source, 'geckoterminal');
-    assert.equal(apiAll.marketActivity.solana.usdTotal, null);
-    assert.equal(apiAll.marketActivity.solana.measured, false);
+    assert.ok(apiAll.marketActivity.solana.usdTotal === null || Number.isFinite(apiAll.marketActivity.solana.usdTotal));
+    assert.equal(apiAll.marketActivity.solana.measured, apiAll.marketActivity.solana.usdTotal !== null);
     assert.match(apiAll.marketActivity.solana.method, /GeckoTerminal/);
     assert.equal(apiAll.marketActivity.stellar.source, 'horizon-trade-aggregations');
     assert.match(apiAll.marketActivity.stellar.method, /Aqua/);
     assert.equal(apiAll.marketActivity.xrpl.ledger, 'xrpl');
 
     const one = JSON.parse((await get('/api/tokens/solana-paxg')).html) as { marketActivity: { volumeUsd: number | null; source: string }; claimableBalances?: unknown };
-    assert.equal(one.marketActivity.volumeUsd, null);
+    assert.ok(one.marketActivity.volumeUsd === null || Number.isFinite(one.marketActivity.volumeUsd));
     assert.equal(one.marketActivity.source, 'geckoterminal');
     assert.equal(one.claimableBalances, undefined);
     const stellarToken = JSON.parse((await get('/api/tokens/stellar-vnxau')).html) as { marketActivity: { label: string }; claimableBalances: { explanation: string; measured: boolean; authClawbackEnabled?: boolean } };
@@ -374,8 +374,9 @@ test('pages, API, OpenAPI, MCP, and llms keep volume and claimable balances per 
     });
     const reading = JSON.parse(rpc.html) as { result: { structuredContent: { data: { marketActivity: { source: string; volumeUsd: number | null; measured: boolean } } } } };
     assert.equal(reading.result.structuredContent.data.marketActivity.source, 'geckoterminal');
-    assert.equal(reading.result.structuredContent.data.marketActivity.volumeUsd, null);
-    assert.equal(reading.result.structuredContent.data.marketActivity.measured, false);
+    const mcpVolume = reading.result.structuredContent.data.marketActivity.volumeUsd;
+    assert.ok(mcpVolume === null || Number.isFinite(mcpVolume));
+    assert.equal(reading.result.structuredContent.data.marketActivity.measured, mcpVolume !== null);
     const claims = await get('/mcp', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },

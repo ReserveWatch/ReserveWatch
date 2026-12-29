@@ -66,6 +66,10 @@ import { mountPaidRoutes, paidTermsBlock } from './paid/routes.js';
 import { developersPage, DEVELOPERS_PATH } from './developers.js';
 import { amendmentsForPage, refreshAmendments, cachedAmendments } from './vaults/amendments.js';
 import { cachedVotes, refreshVotes } from './vaults/votes.js';
+import { cachedRelated, refreshRelated } from './vaults/related.js';
+import { loadDailyVotes, recordDailyVotes } from './vaults/daily-votes.js';
+import { cachedValidators, refreshValidators } from './vaults/validators.js';
+import { cachedMajorityScan, refreshMajorityScan, useMajorityScanDir } from './vaults/majority-scan.js';
 import { registerVoteRoutes } from './vaults/votes-routes.js';
 import { statusHomeTile, vaultsStatusPage, STATUS_FAQ, LEARN_LOANS_PATH } from './vaults/status.js';
 import { SNAPSHOT_KEY_PATH, snapshotPublicKeyDocument, signingKeyFromEnv } from './signing.js';
@@ -94,6 +98,7 @@ import { geniusActCsv, geniusActHubPage, geniusActIssuerPage, geniusActIssuerPay
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
 const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
+useMajorityScanDir(DATA_DIR);
 useAnalyticsDir(DATA_DIR);
 // Last Solana volume reading. Loaded for page renders. Fetches happen on the poll schedule, not on a page request.
 configureSolanaVolumeDir(DATA_DIR);
@@ -183,6 +188,25 @@ let vaultsBusy = false;
 let vaultsSha: string | null = vaultsSnap ? readingHash(vaultsSnap) : null;
 /** Mainnet only: nav item, homepage tile, sitemap, llms, token-page links, and indexing. */
 const vaultsPublic = () => VAULTS.network === 'mainnet';
+function vaultsStatusExtras() {
+  cachedMajorityScan(DATA_DIR);
+  return {
+    related: cachedRelated(DATA_DIR),
+    daily: loadDailyVotes(DATA_DIR),
+    validators: cachedValidators(),
+    scan: cachedMajorityScan(DATA_DIR),
+  };
+}
+async function refreshVoteSurfaces() {
+  const votes = await refreshVotes(DATA_DIR);
+  const related = await refreshRelated(DATA_DIR);
+  const counts = [
+    ...(votes.origin === 'live' ? votes.counts : []),
+    ...(related.origin === 'live' ? related.amendments.filter(a => !a.development).map(a => a.votes) : []),
+  ];
+  if (counts.length) recordDailyVotes(counts, { dir: DATA_DIR });
+  await refreshValidators(related);
+}
 /** Nav and homepage tile also show in a local test-network demo with VAULTS_PREVIEW_CHROME=1. */
 const vaultsChrome = () => vaultsPublic() || (!!VAULTS.network && VAULTS.previewChrome);
 /** Nav and footer: the pre-launch status page is public while the section is off; test networks stay hidden. */
@@ -3026,7 +3050,7 @@ function vaultsNotFound(q: express.Request, r: express.Response, what: string) {
 }
 app.get(VAULTS_PATH, (q, r, next) => {
   if (!VAULTS.network) {
-    const out = vaultsStatusPage(amendmentsForPage(DATA_DIR), undefined, cachedVotes(DATA_DIR));
+    const out = vaultsStatusPage(amendmentsForPage(DATA_DIR), undefined, cachedVotes(DATA_DIR), vaultsStatusExtras());
     const pageName = out.title.endsWith(' · ReserveWatch') ? out.title.slice(0, -' · ReserveWatch'.length) : out.title;
     sendVaults(r, {
       ...out,
@@ -3753,12 +3777,12 @@ function localeTokenFact(id: string, locale: Locale, code: string, name: string,
   }
   if (eth) {
     const row = ethReadings.find(item => item.id === id);
-    return readingParagraph(id, { locale, name, code, ledger: 'Ethereum', metal: 'XAU', supply: row?.supply ?? null, holders: null, asOf: dated(row?.updatedAt), volume: 'not-measured' });
+    return readingParagraph(id, { locale, name, code, ledger: 'Ethereum', metal: eth.classSlug === 'silver' ? 'XAG' : 'XAU', supply: row?.supply ?? null, holders: null, asOf: dated(row?.updatedAt), volume: 'not-measured' });
   }
   if (chain) {
     const row = chainReadings.find(item => item.id === id);
     const activity = tokenActivity(chain.id, chain.ledger);
-    return readingParagraph(id, { locale, name, code, ledger: chain.ledger === 'solana' ? 'Solana' : 'Stellar', metal: 'XAU', supply: row?.supply ?? null, holders: row?.holders ?? null, asOf: dated(row?.updatedAt), volume: usdVolumeKind(activity.measured, activity.volumeUsd) });
+    return readingParagraph(id, { locale, name, code, ledger: chain.ledger === 'solana' ? 'Solana' : 'Stellar', metal: chain.metal, supply: row?.supply ?? null, holders: row?.holders ?? null, asOf: dated(row?.updatedAt), volume: usdVolumeKind(activity.measured, activity.volumeUsd) });
   }
   const known = TOKENS.find(item => item.id === id);
   if (!known) return '';
@@ -3771,6 +3795,11 @@ function classCrumbName(metal: string, locale: Locale): string {
   if (meta.slug === 'silver') return labels.metalSilver;
   if (meta.slug === 'platinum') return labels.metalPlatinum;
   if (meta.slug === 'palladium') return labels.metalPalladium;
+  if (meta.slug === 'other') {
+    if (locale === 'es') return 'Otras materias primas';
+    if (locale === 'ja') return 'その他のコモディティ';
+    if (locale === 'ko') return '기타 원자재';
+  }
   return meta.title;
 }
 function tokenCrumbs(locale: Locale, ledgerName: string, ledgerPath: string, metal: string, tokenName: string, tokenPath: string): Crumb[] {
@@ -3993,7 +4022,7 @@ async function sendLocaleVault(locale: Locale, path: string, r: express.Response
   let body = '';
   let noindex = false;
   if (path === VAULTS_PATH && !VAULTS.network) {
-    body = vaultsStatusPage(cachedAmendments(DATA_DIR), undefined, cachedVotes(DATA_DIR)).body;
+    body = vaultsStatusPage(cachedAmendments(DATA_DIR), undefined, cachedVotes(DATA_DIR), vaultsStatusExtras()).body;
     noindex = false;
   } else if (!VAULTS.network) {
     r.status(404).set('X-Robots-Tag', 'noindex').send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path, noindex: true, body: '<h1>Not found</h1>' }));
@@ -4267,8 +4296,10 @@ if (entry === fileURLToPath(import.meta.url)) {
     setInterval(() => void refreshEthereum(), ETH_REFRESH_MS);
     // VAULTS_REFRESH_SEC=0 serves the cached reading only (previews, demos); nothing is read.
     void refreshAmendments(DATA_DIR);
-    void refreshVotes(DATA_DIR);
-    setInterval(() => { void refreshAmendments(DATA_DIR); void refreshVotes(DATA_DIR); }, 5 * 60 * 1000);
+    void refreshVoteSurfaces();
+    void refreshMajorityScan(DATA_DIR);
+    setInterval(() => { void refreshAmendments(DATA_DIR); void refreshVoteSurfaces(); }, 5 * 60 * 1000);
+    setInterval(() => { void refreshMajorityScan(DATA_DIR); }, 60 * 60 * 1000);
     if (VAULTS.network) {
       try { signMissingDaily(DATA_DIR, VAULTS.network); } catch (e) { console.warn('[vaults] snapshot signatures', (e as Error).message); }
     }
@@ -4408,9 +4439,9 @@ function localeLearnExtra(slug: string, locale: ProseLocale): string | null {
       ko: '<p>동결, Clawback, 에스크로는 XRP Ledger의 서로 다른 설정입니다. TokenEscrow 개정(XLS-85)은 2026-02-12에 메인넷에서 켜졌습니다. 트러스트라인 토큰을 에스크로에 두려면 발행자가 Allow Trust Line Locking을 켜야 합니다. 이 플래그는 나중에 끌 수 있습니다. Clawback은 한 번 켜면 끌 수 없습니다. 어떤 설정도 금속이 금고에 있는지를 보여 주지 않습니다. 자문이 아닙니다.</p>',
     },
     'xrpl-lending-vault-glossary': {
-      es: '<p>SingleAssetVault (XLS-65) es una bóveda de un solo activo. LendingProtocol (XLS-66) añade un LoanBroker y préstamos a plazo fijo. Esos préstamos no tienen garantía en el libro: la entrada Loan no tiene un activo de garantía. La cobertura de primera pérdida es capital opcional del broker, no colateral del préstamo. No es asesoramiento ni una auditoría. <a href="/learn/xrpl-lending-loans-collateral">La guía de préstamos</a>.</p>',
-      ja: '<p>SingleAssetVault（XLS-65）は単一資産のボールトです。LendingProtocol（XLS-66）はLoanBrokerと固定期間のローンを足します。そのローンに台帳上の担保はありません。Loanエントリに担保資産の欄はありません。ファーストロスのカバーはブローカーの任意の資本であり、ローンの担保ではありません。助言でも監査でもありません。</p>',
-      ko: '<p>SingleAssetVault(XLS-65)는 단일 자산 볼트입니다. LendingProtocol(XLS-66)은 LoanBroker와 고정 기간 대출을 더합니다. 그 대출에는 원장 위 담보가 없습니다. Loan 항목에 담보 자산 칸이 없습니다. 선순위 손실 커버는 브로커의 선택적 자본이며 대출의 담보가 아닙니다. 자문도 감사도 아닙니다.</p>',
+      es: '<p>SingleAssetVault (XLS-65) es una bóveda de un solo activo. LendingProtocol (XLS-66) añade un LoanBroker y préstamos a plazo fijo. Esos préstamos no tienen garantía en el libro: la entrada Loan no tiene un activo de garantía. La cobertura de primera pérdida es capital opcional del broker, no colateral del préstamo. La utilización usa AssetsTotal y AssetsAvailable. Un préstamo impaired tiene la marca lsfLoanImpaired. La fecha de pago es NextPaymentDueDate. El interés de caja se aplica cuando LEVersion es 1. No es asesoramiento ni una auditoría. <a href="/learn/xrpl-lending-loans-collateral">La guía de préstamos</a>.</p>',
+      ja: '<p>SingleAssetVault（XLS-65）は単一資産のボールトです。LendingProtocol（XLS-66）はLoanBrokerと固定期間のローンを足します。そのローンに台帳上の担保はありません。Loanエントリに担保資産の欄はありません。ファーストロスのカバーはブローカーの任意の資本であり、ローンの担保ではありません。利用率はAssetsTotalとAssetsAvailableから読みます。impairedのローンはlsfLoanImpairedが立っています。支払期日はNextPaymentDueDateです。現金主義の利息はLEVersionが1のときに使います。助言でも監査でもありません。</p>',
+      ko: '<p>SingleAssetVault(XLS-65)는 단일 자산 볼트입니다. LendingProtocol(XLS-66)은 LoanBroker와 고정 기간 대출을 더합니다. 그 대출에는 원장 위 담보가 없습니다. Loan 항목에 담보 자산 칸이 없습니다. 선순위 손실 커버는 브로커의 선택적 자본이며 대출의 담보가 아닙니다. 이용률은 AssetsTotal과 AssetsAvailable에서 읽습니다. impaired 대출은 lsfLoanImpaired가 켜져 있습니다. 지급 기일은 NextPaymentDueDate입니다. 현금주의 이자는 LEVersion이 1일 때 씁니다. 자문도 감사도 아닙니다.</p>',
     },
     'what-are-commodity-tokens': {
       es: '<p>Un token commodity es un registro en un libro público. Representa un reclamo sobre una materia física guardada fuera de la cadena, o una exposición a su precio. El token no es el metal. Un token que el emisor dice respaldado no es lo mismo que uno que solo sigue un precio. El libro puede mostrar el suministro y las marcas del emisor. No muestra que haya barras en una bóveda. ReserveWatch no ha revisado ninguna bóveda. No es asesoramiento. <a href="/learn/what-are-commodity-tokens">La guía en inglés</a> se revisó el 2026-12-09.</p>',

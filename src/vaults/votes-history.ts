@@ -1,12 +1,15 @@
 // Dated history of the XRPL lending amendments gaining and losing a majority.
 // Every row below was read from the EnableAmendment pseudo-transaction in the named mainnet
-// ledger (flags tfGotMajority 0x10000 and tfLostMajority 0x20000), on Dec 8, 2026.
-// The pseudo-transaction is recorded in the ledger after the flag ledger, so ledgerIndex - 1
-// is the flag ledger whose validations were counted. Add a row only after reading it from a ledger.
+// ledger (flags tfGotMajority 0x10000 and tfLostMajority 0x20000). The window was read again
+// on Dec 29, 2026, through ledger 109,325,568. No later majority change was found.
+// The pseudo-transaction is recorded in the flag ledger whose validations were counted
+// (ledger index modulo 256 equals 1). Add a row only after reading it from a ledger.
 
-export const HISTORY_VERIFIED_ON = '2026-12-08';
-/** Every flag ledger from this ledger (Sep 15, 2026) to Dec 8, 2026 was read. Earlier ledgers were not. */
+export const HISTORY_VERIFIED_ON = '2026-12-29';
+/** Every flag ledger from this ledger (Sep 15, 2026) through HISTORY_SCANNED_THROUGH was read. Earlier ledgers were not. */
 export const HISTORY_SCANNED_FROM = { ledgerIndex: 107003649, date: '2026-09-15' } as const;
+/** Last validated ledger included in the Dec 29, 2026 flag-ledger scan. */
+export const HISTORY_SCANNED_THROUGH = 109325568;
 
 export type VoteEventKind = 'gained_majority' | 'lost_majority';
 

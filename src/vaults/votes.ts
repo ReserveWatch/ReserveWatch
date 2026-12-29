@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { LENDING_AMENDMENTS } from './read.js';
 import { VOTE_HISTORY, type VoteEvent } from './votes-history.js';
+import { historyEvents } from './majority-scan.js';
 import type { AmendmentReading } from './amendments.js';
 
 export const VOTES_API_URL = 'https://api.xrpscan.com/api/v1/amendments';
@@ -61,12 +62,14 @@ export function noReading(): VotesReading {
   return { asOf: new Date(0).toISOString(), origin: 'none', source: null, counts: notMeasured() };
 }
 
-/** Parse the XRPScan amendments list into counts for the three lending amendments. */
-export function parseVotes(list: unknown): VoteCount[] {
+const emptyCount = (name: string): VoteCount => ({ name, yes: null, validators: null, needed: null, xrpscanThresholdField: null, short: null, hasMajority: null, enabled: null });
+
+/** Parse the XRPScan amendments list into counts for the named amendments. A missing row stays Not measured. */
+export function parseVotesFor(list: unknown, names: readonly string[]): VoteCount[] {
   const rows = Array.isArray(list) ? list : [];
-  return LENDING_AMENDMENTS.map(name => {
+  return names.map(name => {
     const a: any = rows.find((r: any) => r && r.name === name);
-    if (!a) return notMeasured().find(c => c.name === name)!;
+    if (!a) return emptyCount(name);
     const enabled = typeof a.enabled === 'boolean' ? a.enabled : null;
     const yes = isCount(a.count) ? a.count : null;
     const validators = isCount(a.validations) && a.validations > 0 ? a.validations : null;
@@ -83,6 +86,11 @@ export function parseVotes(list: unknown): VoteCount[] {
       enabled,
     };
   });
+}
+
+/** Parse the XRPScan amendments list into counts for the three lending amendments. */
+export function parseVotes(list: unknown): VoteCount[] {
+  return parseVotesFor(list, LENDING_AMENDMENTS);
 }
 
 function readDisk(dir: string | null): VotesReading | null {
@@ -162,10 +170,11 @@ export interface HistoryRow extends VoteEvent {
  * one clearly labeled row with no ledger number. Never invents a ledger, hash or time.
  */
 export function historyWithLive(reading: AmendmentReading | null): HistoryRow[] {
-  const rows: HistoryRow[] = VOTE_HISTORY.map(e => ({ ...e, unrecorded: false }));
+  const recorded = historyEvents();
+  const rows: HistoryRow[] = recorded.map(e => ({ ...e, unrecorded: false }));
   if (!reading || reading.origin !== 'live') return rows;
   for (const a of reading.amendments) {
-    const last = [...VOTE_HISTORY].filter(e => e.amendment === a.name).sort((x, y) => x.ledgerIndex - y.ledgerIndex).at(-1);
+    const last = [...recorded].filter(e => e.amendment === a.name).sort((x, y) => x.ledgerIndex - y.ledgerIndex).at(-1);
     const state = last?.event ?? null;
     if (a.enabled === false && a.majorityAt && state !== 'gained_majority') {
       rows.push({ amendment: a.name, event: 'gained_majority', ledgerIndex: 0, closeTimeUtc: a.majorityAt, txHash: null, note: 'Read from the live feature method. Ledger number not recorded yet.', unrecorded: true });
@@ -195,7 +204,29 @@ export function historyCsv(rows: HistoryRow[]): string {
 
 // ---------- shared payload (HTTP JSON and MCP) ----------
 
-export const VOTES_DISCLAIMER = 'Public ledger and validator-vote readings, not investment advice, not a forecast, and not an audit. The amendments are not enabled and no activation date exists. XRPL lending loans carry no on-ledger collateral.';
+export const VOTES_DISCLAIMER = 'Public ledger and validator-vote readings, not investment advice, not a forecast, and not an audit. XRPL lending loans carry no on-ledger collateral.';
+
+/** Disclaimer that follows the live enabled and majority state of the three lending amendments. */
+export function amendmentStateDisclaimer(amendments: AmendmentReading | null): string {
+  const rows = amendments?.amendments ?? [];
+  const measured = rows.length === 3 && rows.every(a => a.enabled !== null);
+  if (!measured) {
+    return `${VOTES_DISCLAIMER} Whether SingleAssetVault, LendingProtocol, and LendingProtocolV1_1 are enabled was not measured.`;
+  }
+  const enabled = rows.filter(a => a.enabled === true).map(a => a.name);
+  const majority = rows.filter(a => a.enabled === false && a.majorityAt).map(a => a.name);
+  if (enabled.length === rows.length) {
+    return `${VOTES_DISCLAIMER} SingleAssetVault, LendingProtocol, and LendingProtocolV1_1 are enabled on mainnet.`;
+  }
+  if (enabled.length) {
+    const rest = rows.filter(a => a.enabled !== true).map(a => a.name);
+    return `${VOTES_DISCLAIMER} Enabled on mainnet: ${enabled.join(', ')}. Not enabled: ${rest.join(', ')}.`;
+  }
+  if (majority.length) {
+    return `${VOTES_DISCLAIMER} A majority is held for ${majority.join(', ')}. Those amendments are not enabled. An amendment activates no earlier than 14 days after it reaches majority, and only if that majority holds.`;
+  }
+  return `${VOTES_DISCLAIMER} The XRPL lending amendments are not enabled and no activation date exists.`;
+}
 
 export const SOURCE_LINKS = {
   xrplOperationsPost: { label: 'XRP Ledger Operations on X, Dec 1, 2026, 11:57 AM ET', url: 'https://x.com/XRPLOperations/status/2127809412936925343' },
@@ -237,6 +268,6 @@ export function amendmentStatusPayload(votes: VotesReading, amendments: Amendmen
     status,
     history: historyWithLive(amendments).map(h => ({ amendment: h.amendment, event: h.event, ledgerIndex: h.ledgerIndex > 0 ? h.ledgerIndex : null, closeTimeUtc: h.closeTimeUtc, enableAmendmentTxHash: h.txHash, ledgerUrl: ledgerUrl(h.ledgerIndex) || null, recordedFromLiveFeature: h.unrecorded, note: h.note ?? null })),
     sources: SOURCE_LINKS,
-    disclaimer: VOTES_DISCLAIMER,
+    disclaimer: amendmentStateDisclaimer(amendments),
   };
 }
