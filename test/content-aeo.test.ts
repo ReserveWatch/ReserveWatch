@@ -209,11 +209,12 @@ test('"Why the numbers differ" is on the PAXG and XAUT token pages and the compa
       assert.equal((page.html.match(/id="why-the-numbers-differ"/g) ?? []).length, 1, path);
       assert.match(page.html, /<h2>Why the numbers differ<\/h2>/, path);
       assert.match(page.html, /never added together/, path);
-      assert.match(page.html, /448,141 on-chain, 4 networks, 8 Dec 2026/, path);
-      assert.match(page.html, /764,372 XAUt troy ounces/, path);
+      assert.match(page.html, /434,512 on-chain, 4 networks, 29 Dec 2026/, path);
+      assert.match(page.html, /764\.8K XAUt troy ounces/, path);
       assert.match(page.html, /827,417\.63 on-chain, less 77,994\.065468 held by the issuer/, path);
       assert.match(page.html, /29 Jan 2027/, path);
-      assert.match(page.html, /lists no Proof of Reserve feed for PAXG and none for XAUT/, path);
+      assert.match(page.html, /do not list a Proof of Reserve feed for PAXG or XAUT/, path);
+      assert.match(page.html, /2026-12-29/, path);
       assert.equal(page.html.includes('442,364'), false, path);
       const faq = jsonLdBlocks(page.html).filter(block => (block as { '@type'?: string })['@type'] === 'FAQPage') as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] }[];
       assert.equal(faq.length, 1, path);

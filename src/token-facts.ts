@@ -2,6 +2,7 @@
 // A missing figure stays "Not measured". A measured zero is not written as $0.
 // No grade, score, safe/unsafe label, investment advice, or reserve claim.
 import { commodityMeta } from './config/tokens.js';
+import { dailyHistory } from './daily-log.js';
 import { tokenHistory } from './history.js';
 import { nameWithCode } from './ledgers/registry.js';
 import type { Locale } from './i18n/locales.js';
@@ -133,6 +134,19 @@ export function readingFactText(fact: ReadingFact): string {
 }
 
 export function historyCue(tokenId: string, dir?: string): { changedOn: string | null; historyDays: number } {
+  // The token page table is the daily-history series. Use that series first so the lead sentence
+  // cannot say "no earlier daily reading" while the table shows a 24h change.
+  const daily = dailyHistory(tokenId, undefined, dir);
+  if (daily?.days.length) {
+    let changedOn: string | null = null;
+    for (let i = daily.days.length - 1; i > 0; i--) {
+      if (daily.days[i].supply !== daily.days[i - 1].supply) {
+        changedOn = daily.days[i].day;
+        break;
+      }
+    }
+    return { changedOn, historyDays: daily.days.length };
+  }
   const history = tokenHistory(tokenId, dir);
   const changedOn = history.lastChange && /^\d{4}-\d{2}-\d{2}$/.test(history.lastChange) ? history.lastChange : null;
   return { changedOn, historyDays: history.days.length };

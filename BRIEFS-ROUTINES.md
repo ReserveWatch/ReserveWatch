@@ -2,10 +2,12 @@
 
 Content sink: `src/content/briefs.ts` (`BRIEFS` array, newest first). Routes: `/briefs`, `/briefs/{slug}`. Sitemap + nav/footer already include them.
 
+New briefs must be committed to the repo in `src/content/briefs.ts`. A brief that is only written on a deploy host and never committed will disappear on the next clean checkout. The 24 December 2026 measurement brief was deployed and later missing from the repo for that reason; it is restored here.
+
 ## Monday issuer-scan
 1. Diff live `/api/tokens` (and any new issuer research) against `TOKENS` / prior week snapshot.
 2. If a **new commodity issuer** is added to the registry, or a material soft-label appears, prepend a Brief (`kind: 'new-issuer' | 'soft-label'`) with ledger facts only — no invented addresses, no buy/sell language.
-3. Redeploy from `/workspace/xrpl-health-monitor` (`fly deploy -a reservewatch --depot=false --buildkit`). Do not rotate Fly secrets.
+3. Commit the new brief in `src/content/briefs.ts`. A brief that is only deployed and never committed is lost on the next clean checkout. Then redeploy. Do not rotate Fly secrets.
 
 ## CRITICAL / peg-break / flag-change (on event)
 1. When alert log or live status hits CRITICAL (or peg flips to reliable CRITICAL / Global Freeze / unverified), prepend a Brief (`kind: 'critical' | 'flag-change' | 'measurement'`).
@@ -13,7 +15,7 @@ Content sink: `src/content/briefs.ts` (`BRIEFS` array, newest first). Routes: `/
 3. Redeploy. Request GSC URL inspection for `/briefs/{slug}` after first publish if indexing is slow.
 
 ## Thursday cadence
-Build that Thursday's commodity snapshot from the live readings (XRPL, Solana, and Stellar stay in separate sections). Do not commit the live `src/content/snapshots.ts`. From the repo root:
+Build that Thursday's commodity snapshot from the live readings (XRPL, Solana, Stellar, and Ethereum stay in separate sections). Do not commit the live `src/content/snapshots.ts`. From the repo root:
 
 `npx tsx scripts/build-weekly-snapshot.ts --date YYYY-MM-DD --out src/content/snapshots.ts`
 

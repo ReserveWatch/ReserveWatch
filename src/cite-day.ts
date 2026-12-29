@@ -7,6 +7,7 @@ import { nameWithCode } from './ledgers/registry.js';
 import { canonicalJson } from './vaults/snapshots.js';
 import { signBytes, signingKeyFromEnv } from './signing.js';
 import type { DailyPoint } from './history.js';
+import type { DailyReading } from './daily-log.js';
 
 export const TOKEN_DAY_SCHEMA = 'reservewatch.token-day/1';
 export const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -40,6 +41,26 @@ export function validDay(day: string): boolean {
 /** The saved point for one day, or undefined. Only days in the saved daily series have a page. */
 export function pointForDay(days: DailyPoint[], day: string): DailyPoint | undefined {
   return days.find(point => point.day === day);
+}
+
+/** Convert a recorded daily-history row into the cite-this-day point. Missing figures stay null. */
+export function pointFromDailyReading(row: DailyReading): DailyPoint {
+  const flags: Record<string, boolean> = {};
+  for (const [key, value] of Object.entries(row.flags ?? {})) {
+    if (typeof value === 'boolean') flags[key] = value;
+  }
+  return {
+    day: row.day,
+    at: row.at,
+    supply: row.supply,
+    supplyOz: row.supplyOz,
+    holders: row.holders,
+    trustlines: null,
+    flags,
+    pegPct: null,
+    liquidityUsd: row.liquidityUsd,
+    pegGrade: 'na',
+  };
 }
 
 export function neighbourDays(days: DailyPoint[], day: string): { prev: string | null; next: string | null; latest: string | null } {
@@ -126,6 +147,8 @@ export interface DayPageInput {
   openDay: boolean;
   prev: string | null;
   next: string | null;
+  /** When set, the page says this reading came from the daily-history log, not a weekly snapshot. */
+  dailyHistory?: boolean;
 }
 
 /** Page body. The caller wraps it in the site chrome with noindex and a self canonical. */
@@ -155,6 +178,7 @@ export function dayBodyHtml(i: DayPageInput): string {
 <p>This host has no signature for this day right now. The hash still identifies the file: <a href="${dayPath(r.tokenId, r.day)}.json">${esc(dayPath(r.tokenId, r.day))}.json</a>.</p>`;
   return `<div class="legal legal-wide"><h1>${label} on ${esc(ledger)}: reading for ${esc(r.day)}</h1>
 <p class="answer">On ${esc(r.day)} the last saved ${esc(ledger)} reading shows circulating supply of ${r.circulatingSupply == null ? 'Not measured' : esc(num(r.circulatingSupply, 2)) + ' ' + esc(r.displayCode)}. It was read at ${esc(r.readAt)}. This ledger is not added to any other.</p>
+${i.dailyHistory ? '<p class="notice">This page is a recorded daily-history reading for this UTC day. It is not a weekly snapshot, and it is not a reconstructed or backfilled figure.</p>' : ''}
 ${i.openDay ? '<p class="muted">This UTC day is still open. The reading can change until 00:00 UTC. Cite it after the day ends.</p>' : ''}
 <div class="table-wrap"><table>
 <tr><th>Fact</th><th>Reading</th></tr>

@@ -28,10 +28,12 @@ const outArg = process.argv.indexOf('--out');
 const OUT = path.resolve(outArg > -1 ? process.argv[outArg + 1] : 'issuer-report-checks');
 const MONTHS: Record<string, string> = {
   january: '01', february: '02', march: '03', april: '04', may: '05', june: '06', july: '07', august: '08', september: '09', october: '10', november: '11', december: '12',
-  jan: '01', feb: '02', mar: '03', apr: '04', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+  jan: '01', feb: '02', mar: '03', apr: '04', jun: '06', jul: '07', aug: '08', sep: '09', sept: '09', oct: '10', nov: '11', dec: '12',
 };
 
-type Level = 'NEW_REPORT' | 'PDF_CHANGED' | 'NEW_PDF_LINK' | 'SHA_MISSING' | 'STALE_REGISTRY' | 'UNREACHABLE' | 'OK' | 'INFO';
+const MONTH_NAME = 'January|February|March|April|May|June|July|August|September|October|November|December|Sept|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec';
+
+type Level = 'NEW_REPORT' | 'PDF_CHANGED' | 'NEW_PDF_LINK' | 'SHA_MISSING' | 'STALE_REGISTRY' | 'UNREACHABLE' | 'BLOCKED' | 'OK' | 'INFO';
 interface Finding { issuer: string; level: Level; message: string; url?: string; newestSeen?: string | null }
 interface State { seen: Record<string, string[]> }
 
@@ -82,6 +84,7 @@ function compareNewest(issuer: string, report: IssuerReport, newest: string | nu
 async function paxos(): Promise<{ finding: Finding; links: string[] }> {
   const r = reportFor('Paxos');
   const page = await get(r.reportPageUrl);
+  if (page.status === 403 || page.status === 0) return { finding: blockedFinding(r.issuer, r.reportPageUrl, page.status), links: [] };
   if (!page.ok) return { finding: { issuer: r.issuer, level: 'UNREACHABLE', message: `HTTP ${page.status}`, url: r.reportPageUrl }, links: [] };
   const rows = [...page.text.matchAll(/href="(https:\/\/framerusercontent\.com\/assets\/[A-Za-z0-9]+\.pdf)"[^>]*aria-label="Open ([A-Za-z]+) (\d{4}) report"/g)]
     .map(m => ({ url: m[1], month: `${m[3]}-${MONTHS[m[2].toLowerCase()] ?? '00'}` }));
@@ -128,6 +131,7 @@ async function matrixdock(issuer = 'Matrixdock', mdUrl = 'https://docs.matrixdoc
 async function vnx(): Promise<{ finding: Finding; links: string[] }> {
   const r = reportFor('VNX Commodities AG');
   const page = await get(r.reportPageUrl);
+  if (page.status === 403 || page.status === 0) return { finding: blockedFinding(r.issuer, r.reportPageUrl, page.status), links: [] };
   if (!page.ok) return { finding: { issuer: r.issuer, level: 'UNREACHABLE', message: `HTTP ${page.status}`, url: r.reportPageUrl }, links: [] };
   const links = [...new Set([...page.text.matchAll(/href="([^"]+\.pdf)"/gi)].map(m => new URL(m[1], r.reportPageUrl).href))];
   const dates = [...page.text.matchAll(/\b(\d{2})\.(\d{2})\.(\d{4})\b/g)].map(m => `${m[3]}-${m[2]}-${m[1]}`);
@@ -138,6 +142,7 @@ async function vnx(): Promise<{ finding: Finding; links: string[] }> {
 async function dgld(): Promise<{ finding: Finding; links: string[] }> {
   const r = reportFor('Gold Token SA');
   const page = await get(r.reportPageUrl);
+  if (page.status === 403 || page.status === 0) return { finding: blockedFinding(r.issuer, r.reportPageUrl, page.status), links: [] };
   if (!page.ok) return { finding: { issuer: r.issuer, level: 'UNREACHABLE', message: `HTTP ${page.status}`, url: r.reportPageUrl }, links: [] };
   const links = [...new Set([...page.text.matchAll(/https:\/\/files\.dgld\.ch\/reports\/[^"'\s<>]+\.pdf/g)].map(m => m[0]))];
   const independent = links.filter(u => /grant_thornton|audit|assurance|procedures/i.test(u));
@@ -162,17 +167,8 @@ async function kinesis(): Promise<{ finding: Finding; links: string[] }> {
     const finding = compareNewest('Kinesis Money (KAU / KAG)', r, months.sort().at(-1) ?? null, archive, 'month');
     return { finding, links: r.sourcePdfUrl ? [...new Set([...links, r.sourcePdfUrl])] : links };
   }
-  if (r.sourcePdfUrl) {
-    const pdf = await get(r.sourcePdfUrl);
-    if (pdf.ok) {
-      const hash = sha256(pdf.bytes);
-      if (r.sourcePdfSha256 && hash !== r.sourcePdfSha256) {
-        return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: 'PDF_CHANGED', message: `Registry PDF SHA-256 is now ${hash}; stored ${r.sourcePdfSha256}. The file at that URL changed.`, url: r.sourcePdfUrl }, links: [r.sourcePdfUrl] };
-      }
-      return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: 'OK', message: `HTML pages returned HTTP ${page.status || html.status || 'no response'}; registry PDF bytes match the stored SHA-256. Newest archive month still needs a person if the HTML stays blocked.`, url: r.sourcePdfUrl }, links: [r.sourcePdfUrl] };
-    }
-  }
-  return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: 'UNREACHABLE', message: `HTTP ${page.status || html.status || 'no response'}. Needs a person with a browser: open https://kinesis.money/audits/ and compare the newest archive entry with the registry reserve date ${r.reserveDate}.`, url: r.reportPageUrl }, links: [] };
+  const blocked = page.status === 403 || html.status === 403;
+  return { finding: { issuer: 'Kinesis Money (KAU / KAG)', level: blocked ? 'BLOCKED' : 'UNREACHABLE', message: blocked ? `fetch_blocked: HTTP 403 on the audits HTML. A matching registry PDF hash is not treated as unchanged. Needs a person with a browser: open https://kinesis.money/audits/ and compare the newest archive entry with the registry reserve date ${r.reserveDate}.` : `HTTP ${page.status || html.status || 'no response'}. Needs a person with a browser: open https://kinesis.money/audits/ and compare the newest archive entry with the registry reserve date ${r.reserveDate}.`, url: r.reportPageUrl }, links: r.sourcePdfUrl ? [r.sourcePdfUrl] : [] };
 }
 
 /** XRPL issuers with no dated report on file: list PDF links and report-like words so a new one is noticed. */
@@ -187,6 +183,7 @@ const XRPL_PAGES: { issuer: string; url: string }[] = [
 
 async function xrplPage(issuer: string, url: string): Promise<{ finding: Finding; links: string[] }> {
   const page = await get(url);
+  if (page.status === 403 || page.status === 0) return { finding: blockedFinding(issuer, url, page.status), links: [] };
   if (!page.ok) return { finding: { issuer, level: 'UNREACHABLE', message: `HTTP ${page.status || 'no response'}`, url }, links: [] };
   const links = [...new Set([...page.text.matchAll(/href="([^"]+\.pdf)"/gi)].map(m => { try { return new URL(m[1], url).href; } catch { return m[1]; } }))];
   const words = [...new Set([...page.text.matchAll(/\b(attestation|audit(?:ed)? report|reserve report|proof of reserves?|assurance report|quarterly)\b/gi)].map(m => m[1].toLowerCase()))];
@@ -194,13 +191,167 @@ async function xrplPage(issuer: string, url: string): Promise<{ finding: Finding
 }
 
 /** Re-download every registry PDF and compare its SHA-256 with the stored value. */
+function blockedFinding(issuer: string, url: string, status: number): Finding {
+  return { issuer, level: 'BLOCKED', message: `fetch_blocked: HTTP ${status || 'no response'}. A blocked fetch is not marked unchanged. A person checks the issuer page.`, url };
+}
+
+function decodeIssuerHtml(html: string): string {
+  return html.replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/%20/gi, ' ');
+}
+
+function monthYear(month: string, year: string): string | null {
+  const mm = MONTHS[month.toLowerCase()];
+  if (!mm) return null;
+  const yyyy = year.length === 2 ? `20${year}` : year;
+  return /^\d{4}$/.test(yyyy) ? `${yyyy}-${mm}` : null;
+}
+
+function newestMonth(dates: Array<string | null>): string | null {
+  return dates.filter((x): x is string => !!x && /^\d{4}-\d{2}(-\d{2})?$/.test(x)).sort().at(-1) ?? null;
+}
+
+/** Circle lists USDC examination PDFs whose file names carry the month, such as "November 26". */
+export function newestUsdcReportDate(html: string): string | null {
+  const text = decodeIssuerHtml(html).replace(/[_-]+/g, ' ');
+  return newestMonth([...text.matchAll(new RegExp(`USDC\\s+Examination\\s+Report\\s+(${MONTH_NAME})\\s+(\\d{2}|20\\d{2})\\b`, 'gi'))]
+    .map(m => monthYear(m[1], m[2])));
+}
+
+/** BitGo lists USD1 attestation PDFs named USD1_Reserve_Attestation_Report_November_2026.pdf. */
+export function newestUsd1ReportDate(html: string): string | null {
+  const text = decodeIssuerHtml(html).replace(/[_-]+/g, ' ');
+  return newestMonth([...text.matchAll(new RegExp(`USD1\\s+Reserve\\s+Attestation\\s+Report\\s+(${MONTH_NAME})\\s+(20\\d{2})\\b`, 'gi'))]
+    .map(m => monthYear(m[1], m[2])));
+}
+
+/** GUSD report file names, when the static HTML actually includes them. Unrelated "September 2026" copy is ignored. */
+export function newestGusdReportDateFromHtml(html: string): string | null {
+  const text = decodeIssuerHtml(html).replace(/[_-]+/g, ' ');
+  return newestMonth([
+    ...[...text.matchAll(new RegExp(`GUSD(?:\\s+RR|\\s+Reserves?\\s+Report)\\s+(${MONTH_NAME})\\s+(20\\d{2})\\b`, 'gi'))].map(m => monthYear(m[1], m[2])),
+    ...[...text.matchAll(new RegExp(`(?:Gemini(?:\\s+Trust\\s+Company)?|GUSD).{0,40}Reserves?\\s+Report.{0,20}(${MONTH_NAME})\\s+(20\\d{2})\\b`, 'gi'))].map(m => monthYear(m[1], m[2])),
+  ]);
+}
+
+export function geminiContentfulConfig(js: string): { spaces: string[]; tokens: string[] } | null {
+  const spaces = [...new Set([...js.matchAll(/"([a-z0-9]{12})"/g)].map(m => m[1]))];
+  const tokens = [...new Set([...js.matchAll(/accessToken:"([^"]+)"/g)].map(m => m[1]))];
+  return spaces.length && tokens.length ? { spaces, tokens } : null;
+}
+
+export function newestGusdReportFromContentful(payload: unknown): { date: string; url: string | null } | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const doc = payload as { items?: Array<{ fields?: { reportDate?: string; label?: string; assetUrl?: { sys?: { id?: string } } } }>; includes?: { Asset?: Array<{ sys?: { id?: string }; fields?: { file?: { url?: string } } }> } };
+  const assets = new Map((doc.includes?.Asset ?? []).map(asset => [asset.sys?.id ?? '', asset.fields?.file?.url ?? '']));
+  const rows = (doc.items ?? []).map(item => {
+    const raw = item.fields?.reportDate ?? '';
+    const date = raw.slice(0, 10);
+    const id = item.fields?.assetUrl?.sys?.id ?? '';
+    const file = assets.get(id) ?? '';
+    const url = file ? (file.startsWith('//') ? `https:${file}` : file) : null;
+    return { date, url };
+  }).filter(row => /^\d{4}-\d{2}-\d{2}$/.test(row.date));
+  const newest = rows.sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+  return newest ?? null;
+}
+
+/** Newest dated report listed on a GENIUS issuer page. */
+export function newestGeniusReportDate(ticker: string, html: string): string | null {
+  const text = decodeIssuerHtml(html);
+  if (ticker === 'USAT') {
+    const dates = [...text.matchAll(/(\d{2})\.(\d{2})\.(\d{2})_USAT/gi)].map(m => `20${m[3]}-${m[1]}-${m[2]}`);
+    return dates.sort().at(-1) ?? null;
+  }
+  if (ticker === 'RLUSD') {
+    const keyed = [...text.matchAll(/\b(20\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/gi)]
+      .map(m => `${m[1]}-${MONTHS[m[2].toLowerCase()]}`);
+    const files = [...text.matchAll(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*['’]?(\d{2})\b/gi)]
+      .map(m => `20${m[2]}-${MONTHS[m[1].toLowerCase()]}`);
+    const named = [...text.matchAll(/\b(January|February|March|April|May|June|July|August|September|October|November|December)[_ -]?(20\d{2})\b/gi)]
+      .map(m => `${m[2]}-${MONTHS[m[1].toLowerCase()]}`);
+    return [...keyed, ...files, ...named].filter(x => /^\d{4}-\d{2}$/.test(x) && !x.endsWith('-00')).sort().at(-1) ?? null;
+  }
+  if (ticker === 'USDC') return newestUsdcReportDate(html);
+  if (ticker === 'USD1') return newestUsd1ReportDate(html);
+  if (ticker === 'GUSD') return newestGusdReportDateFromHtml(html);
+  if (ticker === 'PYUSD' || ticker === 'USDP') {
+    const labels = [...text.matchAll(/aria-label="Open ([A-Za-z]+) (\d{4}) report"/g)]
+      .map(m => `${m[2]}-${MONTHS[m[1].toLowerCase()] ?? '00'}`)
+      .filter(x => !x.endsWith('-00'));
+    if (labels.length) return labels.sort().at(-1) ?? null;
+  }
+  const cleaned = text.replace(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+20\d{2}:\s*no report\b/gi, ' ');
+  const iso = [...cleaned.matchAll(/\b(20\d{2})-(\d{2})-(\d{2})\b/g)].map(m => m[0]);
+  const named = [...cleaned.matchAll(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b/gi)]
+    .map(m => `${m[2]}-${MONTHS[m[1].toLowerCase()]}`);
+  return [...iso, ...named].sort().at(-1) ?? null;
+}
+
+async function gusdNewestFromPublicFeed(pageHtml: string): Promise<{ date: string; url: string | null } | null> {
+  const scripts = [...pageHtml.matchAll(/src="([^"]*dollar\/page-[^"]+\.js[^"]*)"/g)].map(m => new URL(m[1], 'https://www.gemini.com/dollar').href);
+  for (const src of scripts) {
+    const js = await get(src);
+    if (!js.ok) continue;
+    const config = geminiContentfulConfig(js.text);
+    if (!config) continue;
+    for (const space of config.spaces) {
+      for (const token of config.tokens) {
+        const url = `https://cdn.contentful.com/spaces/${space}/environments/master/entries?content_type=gusdAttestation&order=-fields.reportDate&limit=20&include=1`;
+        try {
+          const res = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' }, signal: AbortSignal.timeout(30_000) });
+          if (!res.ok) continue;
+          const newest = newestGusdReportFromContentful(await res.json());
+          if (newest) return newest;
+        } catch {
+          continue;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function geniusPageFinding(label: string, reserveDate: string, newest: string, pageUrl: string, pdfUrl?: string | null): Finding {
+  const stored = reserveDate.slice(0, 7);
+  const newestMonth = newest.length === 7 ? newest : newest.slice(0, 7);
+  if (newestMonth > stored || newest > reserveDate) {
+    return { issuer: label, level: 'NEW_REPORT', message: `Issuer page lists a report for ${newest}; registry has ${reserveDate}. Read the new PDF and update src/content/genius-act.ts.`, url: pdfUrl || pageUrl, newestSeen: newest };
+  }
+  return { issuer: label, level: 'OK', message: `Newest listed ${newest}; registry has ${reserveDate}.`, url: pageUrl, newestSeen: newest };
+}
+
+async function geniusActPages(): Promise<Finding[]> {
+  return Promise.all(GENIUS_ISSUERS.map(async issuer => {
+    const label = `GENIUS ${issuer.ticker}`;
+    const page = await get(issuer.report.reportPageUrl);
+    if (page.status === 403 || page.status === 0) return blockedFinding(label, issuer.report.reportPageUrl, page.status);
+    if (!page.ok) return { issuer: label, level: 'UNREACHABLE' as Level, message: `Issuer page returned HTTP ${page.status || 'no response'}. The stored PDF hash is still checked.`, url: issuer.report.reportPageUrl };
+    let newest = newestGeniusReportDate(issuer.ticker, page.text);
+    let pdfUrl: string | null = null;
+    if (!newest && issuer.ticker === 'GUSD') {
+      const feed = await gusdNewestFromPublicFeed(page.text);
+      if (feed) {
+        newest = feed.date;
+        pdfUrl = feed.url;
+      }
+    }
+    if (!newest) {
+      const limitation = issuer.ticker === 'GUSD'
+        ? 'gemini.com/dollar does not list GUSD reports in static HTML, and the public report feed could not be read. The stored PDF hash is still checked. A person should open the issuer page.'
+        : 'Report list could not be parsed. The stored PDF hash is still checked. Check the page by hand.';
+      return { issuer: label, level: 'UNREACHABLE' as Level, message: limitation, url: issuer.report.reportPageUrl, newestSeen: null };
+    }
+    return geniusPageFinding(label, issuer.report.reserveDate, newest, issuer.report.reportPageUrl, pdfUrl);
+  }));
+}
+
 /** Re-download every GENIUS Act v1 issuer PDF and compare its SHA-256 with the stored value.
- *  A 403 is UNREACHABLE / fetch_blocked, never an automatic stale mark. */
+ *  A 403 is BLOCKED / fetch_blocked, never an automatic stale mark and never unchanged. */
 async function geniusActPdfHashes(): Promise<Finding[]> {
   return Promise.all(GENIUS_ISSUERS.map(async issuer => {
     const pdf = await get(issuer.report.sourcePdfUrl);
     const label = `GENIUS ${issuer.ticker}`;
-    if (pdf.status === 403) return { issuer: label, level: 'UNREACHABLE' as Level, message: 'fetch_blocked: HTTP 403. A person checks the issuer page; this is not marked stale.', url: issuer.report.sourcePdfUrl };
+    if (pdf.status === 403 || pdf.status === 0) return blockedFinding(label, issuer.report.sourcePdfUrl, pdf.status);
     if (!pdf.ok) return { issuer: label, level: 'UNREACHABLE' as Level, message: `GENIUS PDF returned HTTP ${pdf.status || 'no response'}.`, url: issuer.report.sourcePdfUrl };
     const hash = sha256(pdf.bytes);
     return hash === issuer.report.sourcePdfSha256
@@ -212,6 +363,7 @@ async function geniusActPdfHashes(): Promise<Finding[]> {
 async function pdfHashes(): Promise<Finding[]> {
   return Promise.all(ISSUER_REPORTS.filter(r => r.sourcePdfUrl).map(async r => {
     const pdf = await get(r.sourcePdfUrl!);
+    if (pdf.status === 403 || pdf.status === 0) return blockedFinding(r.issuer, r.sourcePdfUrl!, pdf.status);
     if (!pdf.ok) return { issuer: r.issuer, level: 'UNREACHABLE' as Level, message: `Registry PDF returned HTTP ${pdf.status || 'no response'}.`, url: r.sourcePdfUrl };
     const hash = sha256(pdf.bytes);
     if (!r.sourcePdfSha256) return { issuer: r.issuer, level: 'SHA_MISSING' as Level, message: `Registry has no stored SHA-256 and the PDF is now readable. SHA-256 is ${hash}. Read the PDF, then store it.`, url: r.sourcePdfUrl };
@@ -243,6 +395,7 @@ async function main() {
     state.seen[key] = [...new Set([...seen, ...c.links])].sort();
   }
   findings.push(...await pdfHashes());
+  findings.push(...await geniusActPages());
   findings.push(...await geniusActPdfHashes());
   // Calendar: reports due soon or past their computed date, and a stale registry date.
   const day0 = started.toISOString().slice(0, 10);
@@ -256,12 +409,13 @@ async function main() {
   if (regAge > 7) findings.push({ issuer: 'Registry', level: 'STALE_REGISTRY', message: `Registry checked date ${ATTESTATION_CHECKED} is ${regAge} days old. If nothing else is flagged, run with --stamp.` });
   const day = started.toISOString().slice(0, 10);
   const flagged = findings.filter(f => f.level === 'NEW_REPORT' || f.level === 'PDF_CHANGED' || f.level === 'NEW_PDF_LINK' || f.level === 'SHA_MISSING' || f.level === 'STALE_REGISTRY');
-  const unreachable = findings.filter(f => f.level === 'UNREACHABLE');
+  const unreachable = findings.filter(f => f.level === 'UNREACHABLE' || f.level === 'BLOCKED');
+  const blocked = findings.filter(f => f.level === 'BLOCKED');
   const result = {
     checkedAt: started.toISOString(),
     registryCheckedDate: ATTESTATION_CHECKED,
     firstRun,
-    summary: flagged.length ? `ACTION: ${flagged.length} finding(s) need a person to read the issuer PDF.` : unreachable.length ? `No new reports. ${unreachable.length} page(s) unreachable or unparsed.` : 'No new reports. Registry PDFs unchanged.',
+    summary: flagged.length ? `ACTION: ${flagged.length} finding(s) need a person to read the issuer PDF.` : blocked.length ? `No new reports parsed. ${blocked.length} fetch(es) blocked.` : unreachable.length ? `No new reports. ${unreachable.length} page(s) unreachable or unparsed.` : 'No new reports. Registry PDFs unchanged.',
     flagged,
     unreachable,
     findings,
@@ -288,7 +442,7 @@ async function main() {
 function stampRegistry(findings: Finding[], day: string) {
   const autoIssuers = new Set(ISSUER_REPORTS.filter(r => !r.registryNote).map(r => r.issuer));
   const blocking = findings.filter(f => (autoIssuers.has(f.issuer) || ['Paxos', 'Tether Gold (XAUT / XAUt0)', 'Matrixdock', 'VNX Commodities AG', 'Gold Token SA'].includes(f.issuer))
-    && ['NEW_REPORT', 'PDF_CHANGED', 'NEW_PDF_LINK', 'SHA_MISSING', 'UNREACHABLE'].includes(f.level));
+    && ['NEW_REPORT', 'PDF_CHANGED', 'NEW_PDF_LINK', 'SHA_MISSING', 'UNREACHABLE', 'BLOCKED'].includes(f.level));
   if (blocking.length) { console.log(`Not stamped: ${blocking.length} registry finding(s) need a person first.`); return; }
   if (day === ATTESTATION_CHECKED) { console.log(`Already stamped ${day}.`); return; }
   const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../src/content/attestations.ts');
@@ -299,4 +453,5 @@ function stampRegistry(findings: Finding[], day: string) {
   console.log(`Stamped ATTESTATION_CHECKED = ${day} in src/content/attestations.ts. Review the diff and commit it.`);
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+const invoked = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
+if (invoked) main().catch(e => { console.error(e); process.exit(1); });

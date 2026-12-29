@@ -5,7 +5,7 @@
 // late, safe, or unsafe. ReserveWatch has not audited any reserve.
 
 export const GENIUS_ACT_PATH = '/genius-act';
-export const GENIUS_ACT_CHECKED = '2026-12-26';
+export const GENIUS_ACT_CHECKED = '2026-12-29';
 export const GENIUS_ACT_CSV_PATH = '/genius-act.csv';
 export const GENIUS_ACT_API_PATH = '/api/genius-act';
 
@@ -167,7 +167,26 @@ export const TREASURY_SAFE_HARBOR = {
     'Treasury published a final rule on state-level regulatory regimes. Issuers with consolidated outstanding issuance of up to $10 billion may use a state regime if that regime is certified as substantially similar. A 12-month transitional window, starting January 18, 2027, covers certain state-licensed issuers that were issuing before December 1, 2026. Under 12 C.F.R. § 1523.4(d)(3)(iv), new issuance under that window may not exceed 200 percent of the issuer\'s own new issuance from December 1, 2025 through November 30, 2026. This page does not decide whether any issuer qualifies.',
 };
 
-export const GENIUS_CORRECTIONS: { date: string; path: string; field: string; was: string; now: string; sourceUrl: string; note: string }[] = [];
+export const GENIUS_CORRECTIONS: { date: string; path: string; field: string; was: string; now: string; sourceUrl: string; note: string }[] = [
+  {
+    date: '2026-12-29',
+    path: '/genius-act/rlusd',
+    field: 'RLUSD November 2026 report',
+    was: 'October 30, 2026 PDF: 2,431,297,558 outstanding units and $2,563,810,766 reserves',
+    now: 'November 30, 2026 PDF: 2,723,179,293 outstanding units and $2,869,471,047 reserves',
+    sourceUrl: 'https://cdn.sanity.io/files/ior4a5y3/production/d64cae000667fdbce0e5777528cd99f7fde08cb4.pdf/RLUSD%20Attestation%20Report%20-%20Nov%2726_Final.pdf',
+    note: 'Figures read from the November 2026 RLUSD attestation PDF listed on the issuer transparency page.',
+  },
+  {
+    date: '2026-12-29',
+    path: '/genius-act/usat',
+    field: 'USAT November 2026 report',
+    was: 'October 31, 2026 PDF: 174,700,789 redeemable tokens and $175,379,872 reserves',
+    now: 'November 30, 2026 PDF: 174,644,408 redeemable tokens and $175,340,157 reserves',
+    sourceUrl: 'https://learn.anchorage.com/11.30.26_USAT-Stablecoin-Attestation-Report.pdf',
+    note: 'Figures read from the November 30, 2026 USAT attestation PDF listed on the issuer attestations page.',
+  },
+];
 
 export const GENIUS_ISSUERS: GeniusIssuer[] = [
   {
@@ -240,7 +259,7 @@ export const GENIUS_ISSUERS: GeniusIssuer[] = [
     displayName: 'Ripple USD',
     legalEntity: 'Standard Custody & Trust Company, LLC',
     regulator: 'NYDFS limited purpose trust company',
-    regulatorNote: 'The October 2026 report names Standard Custody & Trust Company, LLC d/b/a Ripple Custody & Trust Co. Ripple National Trust Bank is named in the user terms as collateral trustee. That charter does not issue RLUSD on this snapshot.',
+    regulatorNote: 'The November 2026 report names Standard Custody & Trust Company, LLC d/b/a Ripple Custody & Trust Co. Ripple National Trust Bank is named in the user terms as collateral trustee. That charter does not issue RLUSD on this snapshot.',
     monthlyDeadline: 'NYDFS issuer. OCC noon and FDIC close-of-business rules do not apply to this charter on this snapshot. NYDFS 23 NYCRR Part 202 adoption is unconfirmed.',
     tickerCollision: null,
     contracts: [
@@ -248,40 +267,38 @@ export const GENIUS_ISSUERS: GeniusIssuer[] = [
       { ledger: 'Ethereum', address: '0x8292bb45bf1ee4d140127049757c2e0ff06317ed', sourceUrl: 'https://docs.ripple.com/products/stablecoin/overview/token-addresses' },
     ],
     report: {
-      reserveDate: '2026-10-30',
-      otherSnapshotDates: ['2026-10-13'],
-      reportSignedDate: '2026-11-23',
+      reserveDate: '2026-11-30',
+      otherSnapshotDates: ['2026-11-09'],
+      reportSignedDate: '2026-12-18',
       engagementType: 'Examination of management\'s assertion under AICPA attestation standards',
       independentFirm: 'Deloitte & Touche LLP',
       reportPageUrl: 'https://ripple.com/products/stablecoin/transparency/',
-      sourcePdfUrl: 'https://cdn.sanity.io/files/ior4a5y3/production/cde668014d46ea16250f8eda81d4785b87f31105.pdf/RLUSD_Attestation_Report_-_October_2026%20Final.pdf',
-      sourcePdfSha256: '68f1d59b65a2c3d93e6bcf8c1c5c3731451d3854d25588f09384be7bd6d9fcc3',
+      sourcePdfUrl: 'https://cdn.sanity.io/files/ior4a5y3/production/d64cae000667fdbce0e5777528cd99f7fde08cb4.pdf/RLUSD%20Attestation%20Report%20-%20Nov%2726_Final.pdf',
+      sourcePdfSha256: 'f87c64d55cbda2f8f6976e84bffbbad102ec04d4c04ab64b4f23d7419410281a',
       unitInPdf: 'whole US dollars',
       tokensLabel: 'Outstanding Stablecoin Units',
-      tokensOutstanding: 2431297558,
+      tokensOutstanding: 2723179293,
       reservesLabel: 'Market value of the Reserves',
-      reservesUsd: 2563810766,
+      reservesUsd: 2869471047,
       imageOnlyLetterhead: true,
       imageOnlyNotes: [
-        'The Deloitte & Touche LLP letterhead is a raster image. The firm name on this snapshot was read from that image on 2026-12-26.',
-        'The asset-class breakdown is printed as images without a text layer. Composition figures on this snapshot were read from those images on 2026-12-26. A later month still needs human QA of those images.',
+        'The Deloitte & Touche LLP letterhead is a raster image. The firm name on this snapshot was read from that image on 2026-12-29.',
+        'The asset-class breakdown is printed as an image without a text layer. Composition figures on this snapshot were read from that image on 2026-12-29.',
       ],
-      pendingManualQa: [
-        'A November 2026 RLUSD report was not listed on the transparency page on 2026-12-26.',
-      ],
+      pendingManualQa: [],
     },
     table1: [
-      cell('outstanding', 'Outstanding Stablecoin Units', '2,431,297,558'),
+      cell('outstanding', 'Outstanding Stablecoin Units', '2,723,179,293'),
       missing('insured-deposits'),
-      cell('uninsured-deposits', 'Cash deposits held at U.S. regulated financial institutions (insured vs uninsured not split)', '$393,335,074'),
-      cell('treasuries', 'U.S. Treasury bills: Subtotal', '$1,791,207,637'),
+      cell('uninsured-deposits', 'Cash deposits held at U.S. regulated financial institutions (insured vs uninsured not split)', '$376,464,825'),
+      cell('treasuries', 'U.S. Treasury bills: Subtotal', '$1,938,368,999'),
       missing('other-gov'),
       missing('repo'),
       missing('reverse-repo'),
-      cell('mmf', 'Government money-market funds', '$379,268,055'),
+      cell('mmf', 'Government money-market funds', '$559,637,223'),
       missing('tokenized'),
       missing('coins'),
-      cell('total-reserves', 'Total Market Value of the Reserve', '$2,563,810,766'),
+      cell('total-reserves', 'Total Market Value of the Reserve', '$2,869,471,047'),
       missing('repo-liabilities'),
       missing('reserve-asset-value'),
     ],
@@ -298,7 +315,8 @@ export const GENIUS_ISSUERS: GeniusIssuer[] = [
     stateCapWatch: 'Latest PDF outstanding units are under $10 billion. NYDFS issuers are on the Treasury $10 billion / 200% state transitional-window watch. This page does not decide eligibility.',
     notes: [
       'Ripple robots.txt disallows /files/ and /reports/. This snapshot uses the content-server PDF link from the transparency page.',
-      'Outstanding units include Frozen Units. The October 30 footnote prints 40,845,373 Frozen Units.',
+      'Outstanding units include Frozen Units. The November 30 footnote prints 40,884,708 Frozen Units.',
+      'The November 30 asset-class image also prints an adjustments-due-to-timing line of ($5,000,000). That line is part of the PDF total and is not a separate Table 1 row.',
     ],
   },
   {
@@ -494,44 +512,42 @@ export const GENIUS_ISSUERS: GeniusIssuer[] = [
     displayName: 'USAT',
     legalEntity: 'Anchorage Digital Bank, National Association',
     regulator: 'OCC national trust bank',
-    regulatorNote: 'The October 2026 report names Anchorage Digital Bank, National Association as issuer. Anchorage\'s product page says USAT is issued in collaboration with Tether. The report places the redemption obligation on Anchorage, not on Tether.',
+    regulatorNote: 'The November 2026 report names Anchorage Digital Bank, National Association as issuer. Anchorage\'s product page says USAT is issued in collaboration with Tether. The report places the redemption obligation on Anchorage, not on Tether.',
     monthlyDeadline: 'OCC 12 C.F.R. § 15.11(e): publish by noon on the last day of each month, as of noon on the last day of the previous month, once the GENIUS Act rules apply.',
     tickerCollision: null,
     contracts: [
       { ledger: 'Ethereum', address: '0x07041776f5007ACa2A54844F50503a18A72A8b68', sourceUrl: 'https://docs.anchorage.com/knowledge-base/platform/users/stablecoins' },
     ],
     report: {
-      reserveDate: '2026-10-31',
+      reserveDate: '2026-11-30',
       otherSnapshotDates: [],
-      reportSignedDate: '2026-11-20',
+      reportSignedDate: '2026-12-18',
       engagementType: 'Independent Accountant\'s Report under AICPA attestation standards',
       independentFirm: 'Deloitte & Touche LLP',
       reportPageUrl: 'https://www.anchorage.com/platform/usat-reserve-attestations',
-      sourcePdfUrl: 'https://learn.anchorage.com/10.31.26_USAT-Stablecoin-Attestation-Report.pdf',
-      sourcePdfSha256: '3e41cecb74a43e4586ff71d6bed0d660adb829c17725e6444d170867693da78b',
+      sourcePdfUrl: 'https://learn.anchorage.com/11.30.26_USAT-Stablecoin-Attestation-Report.pdf',
+      sourcePdfSha256: '14f1a1d203677b3c2201eff676f1e9f5d059f8d905b848f0ec46f8a4a844c853',
       unitInPdf: 'whole US dollars',
       tokensLabel: 'Total USAT redeemable tokens outstanding',
-      tokensOutstanding: 174700789,
+      tokensOutstanding: 174644408,
       reservesLabel: 'Total reserve assets in United States Dollar',
-      reservesUsd: 175379872,
+      reservesUsd: 175340157,
       imageOnlyLetterhead: true,
-      imageOnlyNotes: ['Page 1 is a full-page raster of the Deloitte & Touche LLP report. The firm name on this snapshot was read from that image on 2026-12-26. A later month still needs page-1 OCR plus human QA before it is published.'],
-      pendingManualQa: [
-        'A November 30, 2026 USAT PDF URL returned HTTP 404 on 2026-12-26. The attestations page listed months through October.',
-      ],
+      imageOnlyNotes: ['Page 1 is a raster of the Deloitte & Touche LLP report. The firm name on this snapshot was read from that image on 2026-12-29.'],
+      pendingManualQa: [],
     },
     table1: [
-      cell('outstanding', 'Total USAT redeemable tokens outstanding', '174,700,789'),
+      cell('outstanding', 'Total USAT redeemable tokens outstanding', '174,644,408'),
       missing('insured-deposits'),
-      cell('uninsured-deposits', 'Cash in demand deposit accounts at FDIC-insured depository institutions; uninsured FDIC demand deposits printed as $15,433,872', '$15,683,872', 'United States'),
+      cell('uninsured-deposits', 'Cash in demand deposit accounts at FDIC-insured depository institutions; uninsured FDIC demand deposits printed as $16,675,157', '$16,925,157', 'United States'),
       missing('treasuries'),
       missing('other-gov'),
       missing('repo'),
-      cell('reverse-repo', 'Reverse repurchase agreements collateralized by U.S. Treasury securities, at fair value', '$159,696,000'),
+      cell('reverse-repo', 'Reverse repurchase agreements collateralized by U.S. Treasury securities, at fair value', '$158,415,000'),
       missing('mmf'),
       missing('tokenized'),
       missing('coins'),
-      cell('total-reserves', 'Total reserve assets', '$175,379,872'),
+      cell('total-reserves', 'Total reserve assets', '$175,340,157'),
       missing('repo-liabilities'),
       missing('reserve-asset-value'),
     ],
@@ -547,7 +563,7 @@ export const GENIUS_ISSUERS: GeniusIssuer[] = [
     },
     stateCapWatch: null,
     notes: [
-      'USAT is on Ethereum and Celo in the October PDF. Celo is outside the 4 tracked ledgers.',
+      'The November PDF lists Ethereum, Celo, and Avalanche. Celo and Avalanche are outside the 4 tracked ledgers.',
     ],
   },
   {

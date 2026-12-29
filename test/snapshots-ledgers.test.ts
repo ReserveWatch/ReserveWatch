@@ -13,8 +13,9 @@ import { llmsFullTxt, type LlmsFullInput } from '../src/llms-full.ts';
 import type { Snapshot, TokenReport } from '../src/monitor.ts';
 import {
   buildWeeklySnapshot, builtSnapshotProblems, chainBlocksHtml, countText,
-  insertSnapshotEntry, moneyText, supplyText,
+  ethereumSnapshotSection, insertSnapshotEntry, moneyText, supplyText,
 } from '../src/snapshot-build.ts';
+import type { EthReading } from '../src/ledgers/ethereum.ts';
 import { snapshotsDatasetLd } from '../src/seo.ts';
 import { app } from '../src/server.ts';
 import { weeklySnapshotText } from '../src/weekly-snapshots.ts';
@@ -102,7 +103,7 @@ test('missing dollars render as Not measured and a Stellar zero stays measured',
   assert.equal(supplyText(sample().ledgers!.stellar!.tokens[0], 'stellar'), '0 issued on Stellar');
   const html = chainBlocksHtml(sample());
   const solana = html.split('<h2>Solana</h2>')[1]?.split('<h2>Stellar</h2>')[0] ?? '';
-  const stellar = html.split('<h2>Stellar</h2>')[1] ?? '';
+  const stellar = (html.split('<h2>Stellar</h2>')[1] ?? '').split('<h2>Ethereum</h2>')[0] ?? '';
   assert.match(solana, /Not measured/);
   assert.match(solana, /Solana slot: Not measured/);
   assert.match(solana, /readings captured 2026-12-10T15:02:00\.000Z/);
@@ -164,6 +165,7 @@ test('weeks without ledgers stay XRPL-only and a three-ledger week is allowed', 
   const oldHtml = chainBlocksHtml(older);
   assert.match(oldHtml, missingLedger('Solana'));
   assert.match(oldHtml, missingLedger('Stellar'));
+  assert.match(oldHtml, /Ethereum was not part of this week(?:'|&#39;)s snapshot/);
   assert.equal(oldHtml.includes('solana-paxg'), false);
   assert.equal(oldHtml.includes('$0'), false);
 
@@ -189,6 +191,7 @@ test('weeks without ledgers stay XRPL-only and a three-ledger week is allowed', 
     if (!snap.ledgers) {
       assert.match(html, missingLedger('Solana'));
       assert.match(html, missingLedger('Stellar'));
+      assert.match(html, /Ethereum was not part of this week(?:'|&#39;)s snapshot/);
       assert.equal(html.includes('solana-paxg'), false);
       assert.equal(html.includes('$0'), false);
       continue;
@@ -219,6 +222,7 @@ test('the archive text, dataset, and llms file keep ledgers separate', () => {
   const snaps = text.split('## Weekly snapshots')[1]?.split('## Briefs')[0] ?? '';
   assert.match(snaps, /Solana was not part of this week's snapshot/);
   assert.match(snaps, /Stellar was not part of this week's snapshot/);
+  assert.match(snaps, /Ethereum was not part of this week's snapshot/);
   assert.match(snaps, /not added across ledgers/i);
   assert.equal(snaps.includes('111211'), false);
 });
@@ -230,6 +234,40 @@ test('insertSnapshotEntry prepends a week and refuses to rewrite one', () => {
   assert.ok(next.indexOf('"week": "2026-12-10"') < next.indexOf('"week": "2026-11-05"'));
   assert.match(next, /"keep": "untouched"/);
   assert.throws(() => insertSnapshotEntry(next, entry), /refusing to rewrite/);
+});
+
+test('a new snapshot writes an Ethereum section into a live file whose type header omits ethereum', () => {
+  const ethereum: EthReading[] = [{
+    id: 'eth-paxg', ledger: 'ethereum', name: 'PAX Gold (PAXG)', displayCode: 'PAXG',
+    address: '0x45804880De22913dAFE09f4980848ECE6EcbAf78', decimals: 18, supply: 120.5,
+    blockNumber: 23456789, controls: { paused: false, owner: null, supplyControl: null, proxyAdmin: null, implementation: null, restrictionReadable: null, lockBalance: null },
+    rpcHost: 'example.test', updatedAt: '2026-12-10T15:05:00.000Z',
+  }];
+  const entry = buildWeeklySnapshot({
+    week: '2026-12-10',
+    xrpl: xrplSnap(),
+    chain: [
+      chain({ updatedAt: '2026-12-10T15:02:00.000Z' }),
+      chain({
+        id: 'stellar-vnxau', ledger: 'stellar', name: 'VNX Gold (VNXAU)', project: 'VNX', displayCode: 'VNXAU',
+        kind: 'classic', address: 'VNXAU', issuer: 'GCKIYYQVIFBIFDRN7BNDNHL3UZSFHT5NHDAISG2N3MWCZY3WNXL3LXN3',
+        supply: 0, countInTotal: false, pegNote: 'Price vs spot is not available.',
+        updatedAt: '2026-12-10T15:04:00.000Z',
+      }),
+    ],
+    ethereum,
+    solanaSlot: null,
+    stellarLedger: 55001234,
+  });
+  const section = ethereumSnapshotSection(entry);
+  assert.equal(section?.tokens[0]?.supply, 120.5);
+  assert.equal(section?.cursor, 23456789);
+  const source = `export interface WeeklyLedgers {\n  xrpl: SnapXrplSection;\n  solana?: SnapChainSection;\n  stellar?: SnapChainSection;\n}\nexport const SNAPSHOTS: WeeklySnapshot[] = [\n{ "week": "2026-11-05" },\n];\n`;
+  const next = insertSnapshotEntry(source, entry);
+  assert.match(next, /"ethereum":/);
+  assert.match(next, /"id": "eth-paxg"/);
+  assert.equal(source.includes('ethereum'), false);
+  assert.equal(ethereumSnapshotSection(JSON.parse(JSON.stringify(entry)) as WeeklySnapshot)?.tokens[0]?.id, 'eth-paxg');
 });
 
 test('old snapshot pages and JSON keep the XRPL copy and say Solana and Stellar were not included', async () => {

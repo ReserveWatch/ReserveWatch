@@ -33,12 +33,44 @@ export interface Brief {
  * How to add a brief (Monday issuer scan / Thursday cadence / CRITICAL event):
  * 1. Pull live facts from https://thereservewatch.com/api/tokens (or a frozen weekly snapshot).
  * 2. Prepend a Brief object to BRIEFS below — never invent addresses or peg numbers.
- * 3. Redeploy from this tree (`fly deploy -a reservewatch …`). Sitemap picks up /briefs/{slug} automatically.
- * 4. Parent owns UpdateRoutine wiring; this module is the durable content sink.
+ * 3. Commit the new Brief in this file. A brief that is only deployed and never committed is lost on the next clean checkout.
+ * 4. Redeploy from this tree (`fly deploy -a reservewatch …`). Sitemap picks up /briefs/{slug} automatically.
+ * 5. Parent owns UpdateRoutine wiring; this module is the durable content sink.
  */
-export const HOW_TO_ADD = `Prepend to BRIEFS in src/content/briefs.ts from live /api/tokens facts; redeploy; do not invent issuers or pegs.`;
+export const HOW_TO_ADD = `Prepend to BRIEFS in src/content/briefs.ts from live /api/tokens facts; commit the brief to the repo; redeploy; do not invent issuers or pegs.`;
 
 export const BRIEFS: Brief[] = [
+  {
+    slug: '2026-12-24-measurement-snapshot-coverage',
+    date: '2026-12-24',
+    title: 'Dec 24 snapshot adds XRPL PAXG',
+    description:
+      'The 24 December 2026 snapshot is the first weekly record with XRPL PAX Gold and nine more Stellar commodity tokens. Not advice.',
+    kind: 'measurement',
+    tokenIds: ['axelar-paxg', 'stellar-wisdomtree-gold', 'stellar-zeam-xauz', 'stellar-unitedcoin-ucc', 'stellar-unitedcoin-ucs', 'stellar-mintx-gold', 'stellar-mintx-slvr', 'stellar-mintx-plat', 'stellar-mintx-pall', 'stellar-mintx-zinc'],
+    summary:
+      'The 24 December 2026 snapshot lists 18 XRP Ledger commodity tokens and 12 Stellar commodity tokens. The 17 December snapshot listed 17 and 3. Solana still lists 5. No Monday brief covered this coverage change.',
+    asOf: '2026-12-24T15:10:41.752Z',
+    bodyHtml: `
+<p class="notice"><b>Dated note, not advice.</b> This brief records what the frozen weekly snapshot shows. It is not investment advice, not an audit, and not proof of reserves.</p>
+
+<h2>What the snapshot shows</h2>
+<p>The <a href="/snapshots/2026-12-24">weekly snapshot for 24 December 2026</a> is the first frozen week that includes <a href="/token/axelar-paxg">PAX Gold (PAXG)</a> on the XRP Ledger, and the first that includes nine additional Stellar commodity tokens. The <a href="/snapshots/2026-12-17">17 December 2026 snapshot</a> listed 17 XRP Ledger tokens and 3 Stellar tokens. This week lists 18 XRP Ledger tokens and 12 Stellar tokens. Solana still lists 5. Supplies and dollar figures are listed per ledger and are not added together.</p>
+<p>On the XRP Ledger, PAX Gold circulating supply is about 3.90, with 171 holders. Status is warn. AMM liquidity is about $143 across PAXG/XRP, below the $10,000 gate, so peg versus spot is not measurable.</p>
+<p>The Stellar rows that were not in the 17 December snapshot are <a href="/token/stellar-wisdomtree-gold">WisdomTree Gold Token</a>, <a href="/token/stellar-zeam-xauz">Zeam Gold</a>, <a href="/token/stellar-unitedcoin-ucc">United Coin Gold</a>, <a href="/token/stellar-unitedcoin-ucs">United Coin Sterling</a>, <a href="/token/stellar-mintx-gold">MINTX Gold</a>, <a href="/token/stellar-mintx-slvr">MINTX Silver</a>, <a href="/token/stellar-mintx-plat">MINTX Platinum</a>, <a href="/token/stellar-mintx-pall">MINTX Palladium</a>, and <a href="/token/stellar-mintx-zinc">MINTX Zinc</a>. The three Stellar rows already in the prior week, Matrixdock Gold, VNX Gold, and Assetiko Gold, are unchanged in supply.</p>
+<p>Quote assets on the XRP Ledger are unchanged: XRP, RLUSD, and USDV. The two CRITICAL rows are unchanged from last week: the unverified GOLD listing, and BPG XAU, which the issuer has discontinued and which has Global Freeze enabled.</p>
+
+<h2>What this note does not mean</h2>
+<ul>
+<li>It is not a rating, a buy or sell signal, or an opinion on backing.</li>
+<li>A ledger supply is a token count. It does not show that metal is in a vault.</li>
+<li>A row appearing in the weekly archive means ReserveWatch recorded that ledger reading that week. It is not an endorsement.</li>
+</ul>
+
+<h2>Related</h2>
+<p><a href="/snapshots/2026-12-24">Snapshot 2026-12-24</a> · <a href="/token/axelar-paxg">PAX Gold on the XRP Ledger</a> · <a href="/ledger/stellar">Stellar</a> · <a href="/methodology">Methodology</a> · <a href="/disclaimer">Disclaimer</a></p>
+`,
+  },
   {
     slug: '2026-12-08-new-issuer-assetiko-xaua-stellar',
     date: '2026-12-08',

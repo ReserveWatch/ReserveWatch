@@ -10,6 +10,7 @@ import { CHAIN_TOKENS } from '../ledgers/registry.js';
 import { ETH_TOKENS } from '../ledgers/ethereum.js';
 import type { MonthlyReport, ReportSupplyRow } from './reports.js';
 import type { WeeklySnapshot } from './snapshots.js';
+import { ethereumSnapshotSection } from '../snapshot-build.js';
 
 /** A frozen Ethereum supply reading. Supplied by a weekly snapshot section or by a read taken when the report is generated. */
 export interface EthereumReadingInput {
@@ -76,11 +77,8 @@ function bestChainRow(snaps: WeeklySnapshot[], tokenId: string, ledger: 'solana'
   return null;
 }
 
-/** Weekly snapshots do not carry an Ethereum section yet. When one does, it is read here without a type change to the snapshot file. */
-interface LooseEthereumSection { capturedAt?: string; cursor?: number | null; tokens?: { id: string; supply: number | null }[] }
-function ethereumSection(snap: WeeklySnapshot): LooseEthereumSection | null {
-  const section = (snap.ledgers as unknown as { ethereum?: LooseEthereumSection } | undefined)?.ethereum;
-  return section && Array.isArray(section.tokens) ? section : null;
+function ethereumSection(snap: WeeklySnapshot) {
+  return ethereumSnapshotSection(snap);
 }
 
 function bestEthereumRow(snaps: WeeklySnapshot[], tokenId: string) {

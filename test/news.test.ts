@@ -48,6 +48,16 @@ test('the validator rejects HTML, an unknown tag, a missing source, a long summa
   assert.equal(newsTagTitle('xrpl'), 'XRPL news for tokenized commodities · ReserveWatch');
   assert.equal(newsTagTitle('other-chains'), 'Other chains: tokenized commodities news · ReserveWatch');
   assert.ok(newsDayTitle('2026-11-20').length <= 60);
+  const englishOnly = seed();
+  const copy = structuredClone(englishOnly.items[0]);
+  copy.id = '2026-12-30-english-only-item';
+  copy.date = '2026-12-30';
+  copy.publishedAt = '2026-12-30T12:00:00.000Z';
+  delete copy.i18n;
+  englishOnly.items.push(copy);
+  englishOnly.updatedAt = '2026-12-30T12:00:00.000Z';
+  const later = validateNews(englishOnly, '2026-12-30');
+  assert.equal(later.items.some(item => item.id === '2026-12-30-english-only-item' && !item.i18n), true);
 });
 
 test('neighbors point at the older and newer published days', () => {

@@ -2,8 +2,10 @@
 // Build one weekly commodity-token snapshot from the live readings the site already uses.
 //
 // XRPL comes from runSnapshot() (the same pass as the token pages). Solana and Stellar come
-// from readChainLedgers() (the same pass as /ledger/solana and /ledger/stellar). The Solana
+// from readChainLedgers() (the same pass as /ledger/solana and /ledger/stellar). Ethereum
+// comes from readEthereumLedger() (the same pass as /ledger/ethereum). The Solana
 // slot is getSlot on SOLANA_RPC_URL. The Stellar ledger sequence is Horizon's latest ledger.
+// The Ethereum block is eth_blockNumber from the same public JSON-RPC read.
 // When a cursor call does not return a number, the section keeps the reading timestamp and
 // the page shows Not measured for that cursor. Supplies and dollar figures are not added
 // across ledgers.
@@ -20,9 +22,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { readEthereumLedger } from '../src/ledgers/ethereum.ts';
 import { readChainLedgers } from '../src/ledgers/read.ts';
 import { runSnapshot } from '../src/monitor.ts';
-import { buildWeeklySnapshot, insertSnapshotEntry } from '../src/snapshot-build.ts';
+import { buildWeeklySnapshot, ethereumSnapshotSection, insertSnapshotEntry } from '../src/snapshot-build.ts';
 import { closeClient } from '../src/xrplClient.ts';
 
 function arg(flag: string): string | undefined {
@@ -80,16 +83,18 @@ async function main() {
   const day = new Date(`${week}T12:00:00Z`);
   if (day.getUTCDay() !== 4) console.warn(`Warning: ${week} is not a Thursday. The weekly snapshot is published on Thursday.`);
 
-  const [xrpl, chain, solanaSlot, stellarLedger] = await Promise.all([
+  const [xrpl, chain, ethereum, solanaSlot, stellarLedger] = await Promise.all([
     runSnapshot(),
     readChainLedgers(),
+    readEthereumLedger(),
     readSolanaSlot(process.env),
     readStellarLedger(process.env),
   ]);
-  const entry = buildWeeklySnapshot({ week, xrpl, chain, solanaSlot, stellarLedger, notes: notes() });
+  const entry = buildWeeklySnapshot({ week, xrpl, chain, ethereum, solanaSlot, stellarLedger, notes: notes() });
   const solana = entry.ledgers?.solana;
   const stellar = entry.ledgers?.stellar;
-  const summary = `${entry.week} (${entry.isoWeek}): XRPL ${entry.tokens.length} tokens, ledger ${entry.ledgerIndex}; Solana ${solana?.tokens.length ?? 0} tokens, slot ${solana?.cursor ?? 'Not measured'}; Stellar ${stellar?.tokens.length ?? 0} tokens, ledger ${stellar?.cursor ?? 'Not measured'}.`;
+  const ethSection = ethereumSnapshotSection(entry);
+  const summary = `${entry.week} (${entry.isoWeek}): XRPL ${entry.tokens.length} tokens, ledger ${entry.ledgerIndex}; Solana ${solana?.tokens.length ?? 0} tokens, slot ${solana?.cursor ?? 'Not measured'}; Stellar ${stellar?.tokens.length ?? 0} tokens, ledger ${stellar?.cursor ?? 'Not measured'}; Ethereum ${ethSection?.tokens.length ?? 0} tokens, block ${ethSection?.cursor ?? 'Not measured'}.`;
 
   if (!outPath) {
     process.stdout.write(JSON.stringify(entry, null, 1) + '\n');

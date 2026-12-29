@@ -8,10 +8,10 @@
 //   --snapshots <path-to-snapshots.ts>   Use a snapshots module that has later weeks
 //                                         without changing src/content/snapshots.ts.
 //   --out <path>                         Defaults to src/content/reports/YYYY-MM.json
-//   --read-ethereum                      Weekly snapshots have no Ethereum section yet. This reads
-//                                         ERC-20 totalSupply from public Ethereum JSON-RPC now and
+//   --read-ethereum                      When no in-period weekly snapshot has an Ethereum section, this
+//                                         reads ERC-20 totalSupply from public Ethereum JSON-RPC now and
 //                                         stamps each row with its real read date and block. Without
-//                                         the flag, Ethereum rows are Not measured.
+//                                         the flag, those Ethereum rows stay Not measured.
 //
 // The script freezes on-chain supply per chain for every tracked chain (XRPL, Solana,
 // Stellar, Ethereum). It never adds figures across ledgers or unlike assets. A missing

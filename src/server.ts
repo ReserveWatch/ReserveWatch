@@ -20,7 +20,7 @@ import { renderCardShell, renderDetailLead, renderHomeCard, renderLeadShell } fr
 import { activityPlain, industryTotal, isoWeek, loadActivities, pctLabel, rememberWeek, unknownActivity, VOLUME_METHOD, VOLUME_SOURCE, type VolumeWeek } from './volume.js';
 import { stateAnswer, summarizeState, type StateToken } from './state.js';
 import { BADGE_HEIGHT, BADGE_PAGE_DESCRIPTION, BADGE_PAGE_PATH, BADGE_PAGE_TITLE, BADGE_WIDTH, badgeEmbed, badgePageBody, factBadgeSvg, type BadgeListRow } from './badge.js';
-import { LEDGER_NAME, dayBodyHtml, dayDescription, dayPath, dayTitle, neighbourDays, pointForDay, tokenDayRecord, tokenDaySha256, tokenDaySig, tokenDayText, validDay, type DayTokenInfo } from './cite-day.js';
+import { LEDGER_NAME, dayBodyHtml, dayDescription, dayPath, dayTitle, neighbourDays, pointForDay, pointFromDailyReading, tokenDayRecord, tokenDaySha256, tokenDaySig, tokenDayText, validDay, type DayTokenInfo } from './cite-day.js';
 import { attestationFor } from './content/attestations.js';
 import { clipAtWord, dayNeighbors, describeHeadlines, latestNews, loadNews, newsAnchor, newsByLedger, newsByTag, newsDayTitle, newsDays, newsItemPath, newsLongDay, newsMonDay, newsMonths, newsRss, newsTagTitle, newsText, newsWeek, newsWeekTitle, NEWS_ARCHIVE_TITLE, NEWS_INDEX_TITLE, NEWS_LEDGERS, NEWS_TAGS, snapshotPath, weekItems, type NewsFile, type NewsItem, type NewsLedger, type NewsTag } from './content/news.js';
 import { CHAIN_TOKENS, chainTokenById, chainTokenTitle, chainTokensByClass, type ChainToken } from './ledgers/registry.js';
@@ -41,6 +41,7 @@ import { attestationBlock, attestationsOverviewHtml, cardEvidenceHtml, chainExpl
 import { EMBED_HOWTO_DESCRIPTION, EMBED_HOWTO_TITLE, EMBED_PATH, embedDocument, embedFoldHtml, embedHowToBody, embedHowToJsonLd, embedPath, embedTitle, type EmbedReading } from './embed.js';
 import { commodityEscrowRows, escrowPayload, escrowTableHtml, readAllowTrustLineLocking, rlusdEscrowRow, RLUSD_ISSUER } from './escrow.js';
 import { handleMcpMessage, wantsEventStream, type McpContext } from './mcp.js';
+import { aiCatalogDocument, mcpDiscoveryDocument, mcpServerCard } from './mcp-discovery.js';
 import { openApiDocument } from './openapi.js';
 import { sparkSection } from './sparklines.js';
 import { classDailyTrendSection, dailyFromChain, dailyFromEth, dailyFromXrpl, dailyHistory, dailyHistoryPayload, dailyTrendSection, recordDailyLog, type ClassTrendToken, type DailyLedger } from './daily-log.js';
@@ -68,10 +69,10 @@ import { chainBlocksHtml, ledgerReadingLine, snapshotIndexClause, snapshotLedger
 import { COMPARE_PATH, COMPARE_H1, comparePageModel, compareTableHtml, compareArticleHtml } from './content/compare-paxg-xaut.js';
 import { LEARN_ATTESTATION_PATH, LEARN_ATTESTATION_SLUG, registryTableHtml, learnAttestationBody, learnAttestationJsonLd } from './content/learn-attestation.js';
 import { tokenProductFaqs, attestationsFaqs, faqBlockHtml, compareFaqs, learnAttestationFaqs } from './content/token-faqs.js';
-import { numbersDifferFaq, numbersDifferHtml } from './content/numbers-differ.js';
+import { numbersDifferFaq, numbersDifferHtml, type NumbersDifferLive } from './content/numbers-differ.js';
 import { goldProductOf } from './content/attestation-fields.js';
 import { listReports, loadReport, reportPageModel, reportsIndexHtml, reportCsv, reportJsonPayload, REPORTS_PATH, REPORTS_INDEX_TITLE, REPORTS_INDEX_DESCRIPTION } from './content/reports.js';
-import { alternatePaths, alternatePathsFor, hasLocaleRoute, isLocale, localizedHref, localizedPath, stripLocale, type Locale, type TranslatedPath } from './i18n/locales.js';
+import { alternatePaths, alternatePathsFor, hasLocaleRoute, isLocale, localizedHref, localizedPath, newsDayHasLocale, stripLocale, type Locale, type TranslatedPath } from './i18n/locales.js';
 import { msg } from './i18n/messages.js';
 import { languageSwitcher, legalEnglishNote, localeSectionNav, attestationsLocaleIntro, compareLocaleIntro, learnLocaleProse, disclaimersHtml, translatedStateAnswer, volumeDepthPhrases } from './i18n/pages.js';
 import { fill, formatCount, formatPct, formatReadingEt, formatUsd, formatWhen, legacyStatusWord, metalOunce, ui } from './i18n/ui.js';
@@ -83,6 +84,7 @@ import { historyCue, readingFactHtml, usdVolumeKind, type ReadingFact } from './
 import { homeSummaryHtml, kinesisHubHtml, type HomeSummaryInput } from './content/home-summary.js';
 import { issuerTermsTableHtml } from './content/issuer-terms.js';
 import { GENIUS_ACT_API_PATH, GENIUS_ACT_CSV_PATH, GENIUS_ACT_PATH } from './content/genius-act.js';
+import { learnFiguresHtml } from './content/learn-figures.js';
 import { geniusActCsv, geniusActHubPage, geniusActIssuerPage, geniusActIssuerPayload, geniusActPayload } from './genius-act.js';
 const PORT = Number(process.env.PORT || 3000);
 const POLL_SEC = Number(process.env.POLL_INTERVAL_SEC || 300);
@@ -1833,12 +1835,12 @@ function snapshotsIndex() {
   }).join('');
   return page({
     title: 'Weekly commodity snapshots · ReserveWatch',
-    description: 'Frozen weekly commodity-token readings by ledger. Solana and Stellar only when that week included them. Not added across ledgers. Not advice.',
+    description: 'Frozen weekly commodity-token readings by ledger. Solana, Stellar, and Ethereum only when that week included them. Not added across ledgers. Not advice.',
     path: '/snapshots', ogType: 'website',
     jsonLd: [breadcrumbLd([{ name: 'ReserveWatch', path: '/' }, { name: 'Weekly snapshots', path: '/snapshots' }]), snapshotsDatasetLd()],
     body: `<div class="legal"><h1>Weekly commodity snapshots</h1>
 <p class="answer">These pages are frozen weekly copies of commodity-token readings. Each ledger is listed on its own. Supplies and dollar figures are not added across ledgers. They are not rewritten when the live comparison changes. The current XRPL reading is on the <a href="/state">state page</a>.</p>
-<p>Once a week we save a frozen copy of the XRP Ledger raw checks for every tracked commodity token: the legacy OK, WARN, or CRITICAL overall, why, and what changed since the week before. Those archived labels are not relabeled when the live site's comparison menu changes. Weeks that include Solana and Stellar also freeze the supply, issuer, mint, or contract fields those ledger pages show. Older weeks say so instead of inventing a section. Live comparison is on the <a href="/">home page</a>, <a href="/ledger/solana">Solana</a>, and <a href="/ledger/stellar">Stellar</a>. Every XRPL legacy-label change between snapshots is in the <a href="/alerts">alert log</a>. Each week also has a canonical JSON file at <code>/snapshots/YYYY-MM-DD.json</code> and, when a signing key is configured, a detached Ed25519 signature at <code>.json.sig</code>. <a href="/developers#verify-signatures">How to verify</a>.</p>
+<p>Once a week we save a frozen copy of the XRP Ledger raw checks for every tracked commodity token: the legacy OK, WARN, or CRITICAL overall, why, and what changed since the week before. Those archived labels are not relabeled when the live site's comparison menu changes. Weeks that include Solana, Stellar, and Ethereum also freeze the supply and contract fields those ledger pages show. Older weeks say so instead of inventing a section. Live comparison is on the <a href="/">home page</a>, <a href="/ledger/solana">Solana</a>, <a href="/ledger/stellar">Stellar</a>, and <a href="/ledger/ethereum">Ethereum</a>. Every XRPL legacy-label change between snapshots is in the <a href="/alerts">alert log</a>. Each week also has a canonical JSON file at <code>/snapshots/YYYY-MM-DD.json</code> and, when a signing key is configured, a detached Ed25519 signature at <code>.json.sig</code>. <a href="/developers#verify-signatures">How to verify</a>.</p>
 <ul>${rows}</ul>
 <p class="notice">Automated readings of public ledger data, not investment advice, not an audit, and not proof of reserves. See the <a href="/methodology">methodology</a>.</p>
 ${citeLine('/snapshots')}</div>` });
@@ -1933,7 +1935,17 @@ function learnGuidePage(g: LearnGuide) {
       ...(g.faq ? [faqPageLd(g.faq(ctx))] : []),
     ],
     body: `<div class="legal"><h1>${esc(g.h1)}</h1><p class="muted">${esc(g.dateline ?? `Last updated ${longDate(g.dateModified)}`)} · <a href="/learn">All guides</a></p>
+${learnFiguresHtml(g.slug, learnFigureInput())}
 ${g.body(ctx)}</div>` });
+}
+
+function learnFigureInput(): { asOf: string; supplies: Record<string, number | null> } {
+  const supplies: Record<string, number | null> = {};
+  for (const t of snap?.tokens ?? []) supplies[t.id] = t.supply.circulating;
+  for (const row of chainReadings) supplies[row.id] = row.supply;
+  for (const row of ethReadings) supplies[row.id] = row.supply;
+  const stamps = [snap?.updatedAt ?? '', ...chainReadings.map(r => r.updatedAt), ...ethReadings.map(r => r.updatedAt)].filter(Boolean).sort();
+  return { asOf: (stamps.at(-1) || todayUtc()).slice(0, 10), supplies };
 }
 
 function learnIndex() {
@@ -2234,6 +2246,12 @@ const briefKindLabel: Record<Brief['kind'], string> = {
   'flag-change': 'Flag change',
 };
 
+/** Keep dated snapshot links when that week is in this checkout. Otherwise point at the archive. */
+function briefBodyHtml(html: string): string {
+  return html.replace(/href="\/snapshots\/(\d{4}-\d{2}-\d{2})"/g, (full, week: string) =>
+    SNAPSHOTS.some(snap => snap.week === week) ? full : 'href="/snapshots"');
+}
+
 function briefPage(b: Brief) {
   const tokens = b.tokenIds.map(id => {
     const def = TOKENS.find(t => t.id === id);
@@ -2266,7 +2284,7 @@ function briefPage(b: Brief) {
 <p class="muted">${esc(longDate(b.date))} · ${esc(briefKindLabel[b.kind])}${b.asOf ? ` · facts as of ${esc(etTime(b.asOf))}` : ''} · <a href="/briefs">All briefs</a></p>
 ${tokens.length ? `<p>Tokens: ${tokens.join(' · ')}</p>` : ''}
 <p class="notice"><b>How to read the labels in this dated note.</b> Briefs keep the words they were published with. Where a note says CRITICAL or WARN, that is the legacy worst-check aggregate as of that date. Live token pages now lead with market readings, issuer controls, and identity. Conflicting issuer records stay a prominent caution. A thin pool stays "not measurable", not a graded peg break. The legacy aggregate is still on the token page and in the API <code>status</code> field. This note does not rewrite the facts below.</p>
-${b.bodyHtml}
+${briefBodyHtml(b.bodyHtml)}
 <p class="muted">Related: <a href="/methodology">Methodology</a> · <a href="/snapshots">Weekly snapshots</a> · <a href="/alerts">Alert log</a> · <a href="/learn/unverified-listings">Soft labels</a> · <a href="/disclaimer">Disclaimer</a></p></div>`,
   });
 }
@@ -2617,7 +2635,7 @@ function chainTokenPage(token: NonNullable<ReturnType<typeof chainTokenById>>, l
   const faqs = [
     { q: `Is ${token.displayCode} on ${chainName} backed?`, a: `${token.name} on ${chainName} is a public ledger reading. ReserveWatch can show reported supply and issuer controls. It cannot show that ${metalName} is in a vault, that a reserve was audited, or that a holder can redeem. ReserveWatch has not checked any vault. This is not a buy or sell rating.` },
     { q: `What can the ${chainName} ledger not show for ${token.displayCode}?`, a: boundary },
-    ...(goldProductOf(token.id, token.displayCode) ? [numbersDifferFaq()] : []),
+    ...(goldProductOf(token.id, token.displayCode) ? [numbersDifferFaq(todayUtc())] : []),
     ...(token.bridged ? [{ q: `Is ${token.displayCode} on ${chainName} a bridged commodity token?`, a: `${token.name} is labeled bridged. ReserveWatch reads the ${chainName} token the project publishes. It does not check the token on another network, and it does not check a vault.` }] : []),
     ...tokenProductFaqs(token.id, (row.updatedAt || new Date().toISOString()).slice(0, 10)),
   ];
@@ -2654,7 +2672,7 @@ ${citeSummary([
       'ReserveWatch has not audited any vault, and the reading is not a buy or sell rating.',
     ])}
 ${attestationBlock(token.id)}
-${goldProductOf(token.id, token.displayCode) ? numbersDifferHtml() : ''}
+${goldProductOf(token.id, token.displayCode) ? numbersDifferHtml(numbersDifferLive(), todayUtc()) : ''}
 <h2>Short answers</h2>${faqs.map(item => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join('')}
 ${renderLeadShell({ presentation: view.presentation, facts: view.facts, meterVoice: 'quote' })}
 <div class="card stats grid">
@@ -2804,6 +2822,18 @@ app.get('/.well-known/llms.txt', (_q, r) => {
   r.set('Cache-Control', 'public, max-age=3600');
   r.redirect(301, `${SITE_URL}/llms.txt`);
 });
+app.get('/.well-known/ai-catalog.json', (_q, r) => {
+  r.set('Cache-Control', 'public, max-age=3600');
+  r.type('application/ai-catalog+json').send(JSON.stringify(aiCatalogDocument()));
+});
+app.get('/.well-known/mcp.json', (_q, r) => {
+  r.set('Cache-Control', 'public, max-age=3600');
+  r.type('application/json').send(JSON.stringify(mcpDiscoveryDocument()));
+});
+app.get('/.well-known/mcp/server-card.json', (_q, r) => {
+  r.set('Cache-Control', 'public, max-age=3600');
+  r.type('application/mcp-server-card+json').send(JSON.stringify(mcpServerCard()));
+});
 app.get('/sitemap.xml', (_q, r) => {
   const live = (snap?.updatedAt ?? new Date().toISOString()).slice(0, 10);
   const xml = sitemapXml(/^\d{4}-\d{2}-\d{2}$/.test(live) ? live : new Date().toISOString().slice(0, 10), LEGAL_UPDATED_ISO, undefined, [
@@ -2832,7 +2862,7 @@ app.get('/ledger/:ledger', (q, r) => {
 });
 app.get('/token/:id', (q, r) => {
   const eth = ethTokenById(String(q.params.id));
-  if (eth) return void r.send(pageFrom(ethTokenPage(eth, ethReadings.find(row => row.id === eth.id))));
+  if (eth) return void r.send(pageFrom(ethTokenPage(eth, ethReadings.find(row => row.id === eth.id), numbersDifferLive())));
   const chain = chainTokenById(String(q.params.id));
   if (chain) return void r.send(chainTokenPage(chain, chainReadings.find(row => row.id === chain.id)));
   const t = snap?.tokens.find(x => x.id === q.params.id);
@@ -3240,8 +3270,14 @@ app.get('/token/:id/on/:file', (q, r) => {
     if (m && m[2]) return void r.status(404).type('text/plain').send('no reading for that token and day');
     return void r.status(404).send(dayNotFound(q.path, !f ? 'Unknown token.' : 'Use a date written YYYY-MM-DD.'));
   }
-  const days = tokenHistory(id, DATA_DIR).days;
-  const point = pointForDay(days, m[1]);
+  const historyDays = tokenHistory(id, DATA_DIR).days;
+  const daily = dailyHistory(id, f.ledger, DATA_DIR);
+  const dailyPoints = (daily?.days ?? []).map(pointFromDailyReading);
+  const fromHistory = pointForDay(historyDays, m[1]);
+  const fromDaily = pointForDay(dailyPoints, m[1]);
+  const point = fromHistory ?? fromDaily;
+  const dailyHistoryPage = !fromHistory && !!fromDaily;
+  const days = historyDays.length ? historyDays : dailyPoints;
   if (!point) {
     noindex();
     if (m[2]) return void r.status(404).type('text/plain').send('no reading for that token and day');
@@ -3261,12 +3297,12 @@ app.get('/token/:id/on/:file', (q, r) => {
     return void r.set('Content-Type', 'application/json; charset=utf-8').set('Cache-Control', cache).set('X-Content-SHA256', tokenDaySha256(text)).send(text);
   }
   const sig = tokenDaySig(text);
-  const near = neighbourDays(days, m[1]);
+  const near = neighbourDays(days.length ? days : dailyPoints, m[1]);
   r.set('Cache-Control', cache);
   r.send(page({
     title: dayTitle(f.displayCode, f.ledger, m[1]), description: dayDescription(record), path: dayPath(id, m[1]), noindex: true, canonical: true,
     jsonLd: [breadcrumbLd([{ name: 'Home', path: '/' }, { name: f.name, path: `/token/${id}` }, { name: m[1], path: dayPath(id, m[1]) }])],
-    body: dayBodyHtml({ record, sha256: tokenDaySha256(text), signature: sig ? sig.trim() : null, siteUrl: SITE_URL, openDay: open, prev: near.prev, next: near.next }),
+    body: dayBodyHtml({ record, sha256: tokenDaySha256(text), signature: sig ? sig.trim() : null, siteUrl: SITE_URL, openDay: open, prev: near.prev, next: near.next, dailyHistory: dailyHistoryPage }),
   }));
 });
 
@@ -3345,6 +3381,29 @@ for (const g of LEARN_GUIDES) {
 }
 
 function todayUtc(): string { return new Date().toISOString().slice(0, 10); }
+
+function numbersDifferLive(): NumbersDifferLive {
+  const supplyOf = (id: string): number | null => {
+    const eth = ethReadings.find(row => row.id === id);
+    if (eth) return eth.supply;
+    const chain = chainReadings.find(row => row.id === id);
+    if (chain) return chain.supply;
+    const xrpl = snap?.tokens.find(row => row.id === id);
+    return xrpl?.supply.circulating ?? null;
+  };
+  const stamps = [
+    ...ethReadings.map(row => row.updatedAt),
+    ...chainReadings.map(row => row.updatedAt),
+    snap?.updatedAt ?? '',
+  ].filter(Boolean).sort();
+  return {
+    asOf: (stamps.at(-1) || new Date().toISOString()).slice(0, 10),
+    ethereumPaxg: supplyOf('ethereum-paxg'),
+    solanaPaxg: supplyOf('solana-paxg'),
+    ethereumXaut: supplyOf('ethereum-xaut'),
+    solanaXaut0: supplyOf('solana-xaut0'),
+  };
+}
 
 function attestationsPage(locale: Locale, asOf: string): string {
   const views = presentAttestations(asOf);
@@ -3429,7 +3488,7 @@ function learnAttestationPage(locale: Locale, asOf: string): string {
       title: copy.titleLearn, description: copy.descriptionLearn, path, ogType: 'article', locale: 'en',
       alternates: alternatePaths(LEARN_ATTESTATION_PATH),
       jsonLd: learnAttestationJsonLd(asOf),
-      body: `<div class="legal legal-wide"><h1>${esc(copy.h1Learn)}</h1><p class="muted">${esc(LEARN_DEC16_LINE)} · <a href="/learn">All guides</a></p>${learnAttestationBody(asOf, table)}${citeLine(LEARN_ATTESTATION_PATH, asOf)}</div>`,
+      body: `<div class="legal legal-wide"><h1>${esc(copy.h1Learn)}</h1><p class="muted">${esc(LEARN_DEC16_LINE)} · <a href="/learn">All guides</a></p>${learnFiguresHtml('attestation-vs-audit-vs-proof-of-reserves', learnFigureInput())}${learnAttestationBody(asOf, table)}${citeLine(LEARN_ATTESTATION_PATH, asOf)}</div>`,
     });
   }
   return page({
@@ -3830,6 +3889,7 @@ for (const lang of ['es', 'ja', 'ko'] as const) {
   });
   app.get(`/${lang}/news/:date`, (q, r, next) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(q.params.date))) return next();
+    if (!newsDayHasLocale(String(q.params.date))) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1><p>News days after 2026-12-29 are English-only.</p>' }));
     const html = localeNewsDay(lang, String(q.params.date));
     if (!html) return void r.status(404).send(page({ title: 'Not found · ReserveWatch', description: 'This page does not exist on ReserveWatch.', path: q.path, noindex: true, body: '<h1>Not found</h1>' }));
     r.send(html);
@@ -4200,7 +4260,7 @@ function localeBrief(slug: string, locale: ProseLocale): string | null {
   return page({
     title: titled.title, description: pageNotice(locale, 'brief').slice(0, 155), path: localizedHref(locale, `/briefs/${slug}`), locale,
     alternates: alternatePathsFor(`/briefs/${slug}`),
-    body: `<div class="legal"><h1>${esc(titled.h1)}</h1><p class="notice">${esc(pageNotice(locale, 'brief'))}</p>${b.bodyHtml}</div>`,
+    body: `<div class="legal"><h1>${esc(titled.h1)}</h1><p class="notice">${esc(pageNotice(locale, 'brief'))}</p>${briefBodyHtml(b.bodyHtml)}</div>`,
   });
 }
 function localeAlerts(locale: ProseLocale): string {
@@ -4344,7 +4404,7 @@ function localeLearn(slug: string, locale: ProseLocale): string | null {
   return page({
     title: titled.title, description: pageNotice(locale, 'learn').slice(0, 155), path: localizedHref(locale, `/learn/${slug}`), locale,
     alternates: alternatePathsFor(`/learn/${slug}`),
-    body: `<div class="legal"><h1>${esc(titled.h1)}</h1><p class="notice">${esc(pageNotice(locale, 'learn'))}</p>${body}</div>`,
+    body: `<div class="legal"><h1>${esc(titled.h1)}</h1><p class="notice">${esc(pageNotice(locale, 'learn'))}</p>${learnFiguresHtml(slug, learnFigureInput())}${body}</div>`,
   });
 }
 
