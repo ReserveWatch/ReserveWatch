@@ -173,8 +173,9 @@ function nativeNote(reading: AmendmentReading): string {
 function validatorSection(validators: ValidatorReading): string {
   if (validators.origin !== 'live') {
     return `<h2 id="validators">Validator votes</h2>
-<p>The validator vote table is unavailable. The public XRPScan validator registry did not answer, so no validator row is shown. An older table is not used in its place.</p>`;
+<p>The validator vote table is unavailable. The public XRPScan validator registry did not answer, or UNL membership could not be determined, so no validator row is shown. An older table is not used in its place.</p>`;
   }
+  const yesLine = validators.amendments.map(name => `${esc(name)} ${validators.yesCounts?.[name] ?? 'Not measured'}`).join('; ');
   const head = validators.amendments.map(name => `<th><code>${esc(name)}</code></th>`).join('');
   const body = validators.rows.map(row => {
     const cells = validators.amendments.map(name => {
@@ -187,7 +188,7 @@ function validatorSection(validators: ValidatorReading): string {
     return `<tr><td>${label}</td><td>${unl}</td>${cells}</tr>`;
   }).join('');
   return `<h2 id="validators">Validator votes</h2>
-<p>Each row is one validator returned by the public XRPScan validator registry. Yes means that validator's published amendment list includes the amendment. No means the list was read and does not include it. The UNL column is the publisher list XRPScan returned for that validator. Rows are ordered by domain, then master key. This table does not rank validators.</p>
+<p>Each row is one validator XRPScan lists on a UNL, unl.xrplf.org or vl.ripple.com. These are the UNL-listed validators whose votes make up the tally. Yes means that validator's published amendment list includes the amendment. No means the list was read and does not include it. Yes counts for this table: ${yesLine}. Rows are ordered by domain, then master key. This table does not rank validators.</p>
 <div class="table-wrap"><table><thead><tr><th>Validator</th><th>UNL listed by XRPScan</th>${head}</tr></thead><tbody>
 ${body}
 </tbody></table></div>

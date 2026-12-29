@@ -11,8 +11,8 @@ import { dailyVoteChart, dailyVotesCsv, loadDailyVotes, recordDailyVotes } from 
 import { cachedMajorityScan, resetMajorityScan } from '../src/vaults/majority-scan.ts';
 import { noRelatedReading, resetRelatedCache, RELATED_CLEANUP, RELATED_V1_2 } from '../src/vaults/related.ts';
 import { vaultsStatusPage } from '../src/vaults/status.ts';
-import { parseValidatorRegistry, resetValidatorCache, unavailableValidators } from '../src/vaults/validators.ts';
-import { noReading, parseVotes } from '../src/vaults/votes.ts';
+import { parseValidatorRegistry, resetValidatorCache, tallyValidators, unavailableValidators, validatorYesCounts } from '../src/vaults/validators.ts';
+import { amendmentStateDisclaimer, noReading, parseVotes } from '../src/vaults/votes.ts';
 import { app } from '../src/server.ts';
 
 const GRADE_WORDS = /\b(safe|unsafe|risky|grade [a-f]\b|score|rating:|recommend|buy|sell)\b/i;
@@ -108,6 +108,54 @@ test('validator registry rows keep source order keys and do not guess a missing 
   assert.equal(rows[0].votes.SingleAssetVault, null);
   assert.equal(rows[1].votes.SingleAssetVault, 'yes');
   assert.equal(rows[1].votes.LendingProtocol, 'no');
+});
+
+test('UNL-listed validator Yes counts equal the amendment tally in the fixture', () => {
+  const sav = '81BD2619B6B3C8625AC5D0BC01DE17F06C3F0AB95C7C87C93715B87A4FD240D8';
+  const lp = '565B90CA1AB2B9D42208ED10884188C64F9E19083DECB9634AAF06EB03299509';
+  const fixture = [
+    { master_key: 'nUnlYes', domain: 'unl-yes.example', unl: ['unl.xrplf.org', 'vl.ripple.com'], votes: { amendments: [sav, lp] } },
+    { master_key: 'nUnlNo', domain: 'unl-no.example', unl: ['vl.ripple.com'], votes: { amendments: [sav] } },
+    { master_key: 'nOutside', domain: 'outside.example', unl: [], votes: { amendments: [sav, lp] } },
+    { master_key: 'nMissing', domain: 'missing.example', votes: { amendments: [sav, lp] } },
+  ];
+  const tally = { SingleAssetVault: 2, LendingProtocol: 1 };
+  const rows = tallyValidators(fixture, ['SingleAssetVault', 'LendingProtocol']);
+  assert.ok(rows);
+  assert.equal(rows.length, 2);
+  assert.deepEqual(validatorYesCounts(rows, ['SingleAssetVault', 'LendingProtocol']), tally);
+  assert.equal(tallyValidators(fixture.map(({ unl, ...rest }) => rest), ['SingleAssetVault']), null);
+
+  const related = noRelatedReading();
+  const page = vaultsStatusPage(reading(false), '2026-12-29T15:01:00.000Z', noReading(), {
+    related,
+    validators: {
+      asOf: '2026-12-29T15:00:00.000Z',
+      origin: 'live',
+      source: 'https://api.xrpscan.com/api/v1/validatorregistry',
+      amendments: ['SingleAssetVault', 'LendingProtocol'],
+      rows,
+      yesCounts: validatorYesCounts(rows, ['SingleAssetVault', 'LendingProtocol']),
+    },
+  });
+  assert.match(page.body, /UNL-listed validators whose votes make up the tally/);
+  assert.match(page.body, /SingleAssetVault 2/);
+  assert.match(page.body, /LendingProtocol 1/);
+  assert.equal(page.body.includes('outside.example'), false);
+  assert.equal(page.body.includes('missing.example'), false);
+});
+
+test('amendment API disclaimer follows enabled and majority state', () => {
+  const off = amendmentStateDisclaimer(reading(false));
+  assert.match(off, /not enabled and no activation date exists/);
+  const held = reading(false);
+  held.amendments[0] = { ...held.amendments[0], majorityAt: '2026-12-17T20:28:00.000Z' };
+  assert.match(amendmentStateDisclaimer(held), /majority is held for SingleAssetVault/);
+  assert.equal(/no activation date exists/.test(amendmentStateDisclaimer(held)), false);
+  const on = amendmentStateDisclaimer(reading(true));
+  assert.match(on, /are enabled on mainnet/);
+  assert.equal(/not enabled and no activation date exists/.test(on), false);
+  assert.match(amendmentStateDisclaimer(reading(null)), /was not measured/);
 });
 
 test('glossary ties the new terms to ledger fields, and amendment APIs stay noindex', async () => {

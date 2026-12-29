@@ -8,7 +8,7 @@ import {
   vaultsMeta, VAULTS_DISCLAIMER, CALENDAR_HORIZON_DAYS, type VaultsDataCtx,
 } from './vaults/tools.js';
 import { CC_BY_URL, LICENSE_SPDX, NOTICE_URL } from './vaults/licence.js';
-import { amendmentStatusPayload, noReading, VOTES_DISCLAIMER } from './vaults/votes.js';
+import { amendmentStatusPayload, noReading } from './vaults/votes.js';
 import type { AmendmentReading } from './vaults/amendments.js';
 
 export const MCP_PROTOCOL = '2025-06-18';
@@ -268,7 +268,7 @@ async function callTool(name: string, args: Record<string, unknown>, ctx: McpCon
   if (name === 'get_amendment_status') {
     const live = ctx.amendmentStatus?.();
     const data = amendmentStatusPayload(live?.votes ?? noReading(), live?.amendments ?? null);
-    return toolResult(data, `${SITE_URL}/vaults#votes`, false, VOTES_DISCLAIMER);
+    return toolResult(data, `${SITE_URL}/vaults#votes`, false, data.disclaimer);
   }
   if (name === 'get_xrpl_escrow_readiness') {
     return toolResult(await ctx.escrow(), `${SITE_URL}/#token-escrow`);

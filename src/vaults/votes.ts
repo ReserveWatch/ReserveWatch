@@ -204,7 +204,29 @@ export function historyCsv(rows: HistoryRow[]): string {
 
 // ---------- shared payload (HTTP JSON and MCP) ----------
 
-export const VOTES_DISCLAIMER = 'Public ledger and validator-vote readings, not investment advice, not a forecast, and not an audit. The amendments are not enabled and no activation date exists. XRPL lending loans carry no on-ledger collateral.';
+export const VOTES_DISCLAIMER = 'Public ledger and validator-vote readings, not investment advice, not a forecast, and not an audit. XRPL lending loans carry no on-ledger collateral.';
+
+/** Disclaimer that follows the live enabled and majority state of the three lending amendments. */
+export function amendmentStateDisclaimer(amendments: AmendmentReading | null): string {
+  const rows = amendments?.amendments ?? [];
+  const measured = rows.length === 3 && rows.every(a => a.enabled !== null);
+  if (!measured) {
+    return `${VOTES_DISCLAIMER} Whether SingleAssetVault, LendingProtocol, and LendingProtocolV1_1 are enabled was not measured.`;
+  }
+  const enabled = rows.filter(a => a.enabled === true).map(a => a.name);
+  const majority = rows.filter(a => a.enabled === false && a.majorityAt).map(a => a.name);
+  if (enabled.length === rows.length) {
+    return `${VOTES_DISCLAIMER} SingleAssetVault, LendingProtocol, and LendingProtocolV1_1 are enabled on mainnet.`;
+  }
+  if (enabled.length) {
+    const rest = rows.filter(a => a.enabled !== true).map(a => a.name);
+    return `${VOTES_DISCLAIMER} Enabled on mainnet: ${enabled.join(', ')}. Not enabled: ${rest.join(', ')}.`;
+  }
+  if (majority.length) {
+    return `${VOTES_DISCLAIMER} A majority is held for ${majority.join(', ')}. Those amendments are not enabled. An amendment activates no earlier than 14 days after it reaches majority, and only if that majority holds.`;
+  }
+  return `${VOTES_DISCLAIMER} The XRPL lending amendments are not enabled and no activation date exists.`;
+}
 
 export const SOURCE_LINKS = {
   xrplOperationsPost: { label: 'XRP Ledger Operations on X, Dec 1, 2026, 11:57 AM ET', url: 'https://x.com/XRPLOperations/status/2127809412936925343' },
@@ -246,6 +268,6 @@ export function amendmentStatusPayload(votes: VotesReading, amendments: Amendmen
     status,
     history: historyWithLive(amendments).map(h => ({ amendment: h.amendment, event: h.event, ledgerIndex: h.ledgerIndex > 0 ? h.ledgerIndex : null, closeTimeUtc: h.closeTimeUtc, enableAmendmentTxHash: h.txHash, ledgerUrl: ledgerUrl(h.ledgerIndex) || null, recordedFromLiveFeature: h.unrecorded, note: h.note ?? null })),
     sources: SOURCE_LINKS,
-    disclaimer: VOTES_DISCLAIMER,
+    disclaimer: amendmentStateDisclaimer(amendments),
   };
 }

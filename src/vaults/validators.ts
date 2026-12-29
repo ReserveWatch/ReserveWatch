@@ -6,6 +6,8 @@ import { AMENDMENT_IDS } from './majority-scan.js';
 
 export const VALIDATOR_REGISTRY_URL = 'https://api.xrpscan.com/api/v1/validatorregistry';
 export const VALIDATOR_SOURCE_PAGE = 'https://xrpscan.com/validators';
+/** UNL publishers whose listed validators make up the amendment tally. */
+export const TALLY_UNL_PUBLISHERS = ['unl.xrplf.org', 'vl.ripple.com'] as const;
 
 export { AMENDMENT_IDS };
 
@@ -23,6 +25,8 @@ export interface ValidatorReading {
   source: string | null;
   amendments: string[];
   rows: ValidatorVoteRow[];
+  /** Yes votes among the UNL-listed rows. Null when the table is unavailable. */
+  yesCounts: Record<string, number> | null;
 }
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
@@ -30,7 +34,29 @@ let memory: { reading: ValidatorReading; fetchedAt: number } | null = null;
 let inflight: Promise<ValidatorReading> | null = null;
 
 export function unavailableValidators(): ValidatorReading {
-  return { asOf: new Date(0).toISOString(), origin: 'unavailable', source: null, amendments: [], rows: [] };
+  return { asOf: new Date(0).toISOString(), origin: 'unavailable', source: null, amendments: [], rows: [], yesCounts: null };
+}
+
+export function onTallyUnl(unl: string[]): boolean {
+  return unl.some(publisher => (TALLY_UNL_PUBLISHERS as readonly string[]).includes(publisher));
+}
+
+/**
+ * Keep validators XRPScan lists on unl.xrplf.org or vl.ripple.com.
+ * Null means UNL membership could not be determined, so the table must not be shown.
+ */
+export function tallyValidators(list: unknown, amendments: string[]): ValidatorVoteRow[] | null {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const membershipReadable = list.some(raw => raw && typeof raw === 'object' && Array.isArray((raw as any).unl));
+  if (!membershipReadable) return null;
+  const rows = parseValidatorRegistry(list, amendments).filter(row => onTallyUnl(row.unl));
+  return rows.length ? rows : null;
+}
+
+export function validatorYesCounts(rows: ValidatorVoteRow[], amendments: string[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const name of amendments) counts[name] = rows.filter(row => row.votes[name] === 'yes').length;
+  return counts;
 }
 
 export function validatorAmendments(related: RelatedReading = cachedRelated(null)): string[] {
@@ -78,14 +104,15 @@ export async function refreshValidators(related: RelatedReading = cachedRelated(
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const amendments = validatorAmendments(related);
-      const rows = parseValidatorRegistry(await res.json(), amendments);
-      if (!rows.length) throw new Error('validator registry empty');
+      const rows = tallyValidators(await res.json(), amendments);
+      if (!rows) throw new Error('UNL membership not determined');
       const reading: ValidatorReading = {
         asOf: new Date().toISOString(),
         origin: 'live',
         source: VALIDATOR_REGISTRY_URL,
         amendments,
         rows,
+        yesCounts: validatorYesCounts(rows, amendments),
       };
       memory = { reading, fetchedAt: Date.now() };
       return reading;
