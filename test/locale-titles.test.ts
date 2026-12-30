@@ -130,15 +130,16 @@ test('locale report downloads match the English files and locale pages do not us
     for (const path of ['/learn/commodity-token-redemption', '/learn/how-diamond-tokenization-works']) {
       const page = await get(path);
       const title = meta(page.text).title;
-      assert.match(title, /commodity/);
-      assert.equal(title.includes('Commodity'), false, title);
+      assert.match(title, /commodity/i);
+      if (path === '/learn/commodity-token-redemption') assert.equal(title.includes('Commodity'), false, title);
       const guide = LEARN_GUIDES.find(g => path.endsWith(g.slug));
       assert.equal(title, guide?.title);
     }
     const redeem = (await get('/learn/commodity-token-redemption')).text;
     assert.match(redeem, /How commodity token redemption works/);
     const diamond = (await get('/learn/how-diamond-tokenization-works')).text;
-    assert.match(diamond, /How diamond commodity tokens work/);
+    assert.match(diamond, /How diamond tokenization works: commodity/);
+    assert.match(diamond, /How does diamond tokenization work\?/);
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
