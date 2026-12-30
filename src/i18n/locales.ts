@@ -84,6 +84,7 @@ export function isLocaleInnerPath(path: string): boolean {
   if (path === '/snapshots' || /^\/snapshots\/\d{4}-\d{2}-\d{2}$/.test(path)) return true;
   if (path === '/briefs' || /^\/briefs\/[^/]+$/.test(path)) return true;
   if (path === '/alerts') return true;
+  if (path === '/learn/how-tokenized-silver-works' || path === '/learn/independent-proof-of-reserves-commodity-tokens') return false;
   if (path === '/learn' || /^\/learn\/[a-z0-9-]+$/.test(path)) return true;
   return false;
 }

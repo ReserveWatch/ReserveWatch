@@ -5,6 +5,7 @@ import test from 'node:test';
 import { BRIEFS } from '../src/content/briefs.ts';
 import { CLASS_PAGES } from '../src/content/commodities.ts';
 import { LEARN_GUIDES } from '../src/content/learn.ts';
+import '../src/content/learn-dec30.ts';
 import { SNAPSHOTS } from '../src/content/snapshots.ts';
 import { TOKENS } from '../src/config/tokens.ts';
 import { loadNews, NEWS_LEDGERS, NEWS_TAGS, newsByTag, newsDays } from '../src/content/news.ts';

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { LEARN_GUIDES } from '../src/content/learn.ts';
+import '../src/content/learn-dec30.ts';
 import { BRIEFS } from '../src/content/briefs.ts';
 import { GENIUS_ISSUERS } from '../src/content/genius-act.ts';
 

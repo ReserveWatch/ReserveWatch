@@ -18,6 +18,9 @@ const PAGE_TOKENS: Record<string, { ids: string[]; registryIds?: string[] }> = {
   'stellar-gold-commodity-tokens': { ids: ['stellar-vnxau', 'stellar-xaum', 'stellar-assetiko-xaua'] },
   'stellar-gold-supply': { ids: ['stellar-vnxau', 'stellar-xaum'] },
   'xrpl-silver-commodity-tokens': { ids: ['assetiko-xaga', 'meld-slv'] },
+  'how-tokenized-silver-works': { ids: ['assetiko-xaga', 'meld-slv', 'ethereum-xagm', 'stellar-unitedcoin-ucs', 'stellar-mintx-slvr', 'kinesis-kag'], registryIds: ['ethereum-xagm', 'kinesis-kag'] },
+  'independent-proof-of-reserves-commodity-tokens': { ids: ['ethereum-paxg', 'solana-paxg', 'ethereum-xaut', 'meld-gld', 'kinesis-kau'], registryIds: ['ethereum-paxg', 'ethereum-xaut', 'kinesis-kau'] },
+  'how-diamond-tokenization-works': { ids: ['ctrl-alt-dia-ad-col1', 'ctrl-alt-dia-ag-col1'] },
   'peg-vs-spot': { ids: ['meld-gld', 'solana-paxg', 'ethereum-paxg'] },
   'xrpl-amm-commodity-tokens': { ids: ['meld-gld'] },
   'attestation-vs-audit-vs-proof-of-reserves': { ids: [], registryIds: ['ethereum-paxg', 'ethereum-xaut'] },
@@ -38,6 +41,13 @@ const NAMES: Record<string, string> = {
   'stellar-assetiko-xaua': 'Assetiko XAUa on Stellar',
   'assetiko-xaga': 'Assetiko XAGa on XRPL',
   'meld-slv': 'Meld SLV on XRPL',
+  'ethereum-xagm': 'XAGm on Ethereum',
+  'stellar-unitedcoin-ucs': 'United Coin UCS on Stellar',
+  'stellar-mintx-slvr': 'MINTX SLVR on Stellar',
+  'kinesis-kag': 'Kinesis KAG',
+  'kinesis-kau': 'Kinesis KAU',
+  'ctrl-alt-dia-ad-col1': 'Ctrl Alt Diamonds AD Collection 1 on XRPL',
+  'ctrl-alt-dia-ag-col1': 'Ctrl Alt Diamonds AG Collection 1 on XRPL',
 };
 
 function supplyText(n: number | null | undefined): string {
