@@ -41,6 +41,47 @@ export const HOW_TO_ADD = `Prepend to BRIEFS in src/content/briefs.ts from live 
 
 export const BRIEFS: Brief[] = [
   {
+    slug: '2026-12-31-measurement-ethereum-kinesis-stellar',
+    date: '2026-12-31',
+    title: 'Dec 31 commodity: Ethereum, Kinesis',
+    description:
+      'The 31 December 2026 weekly snapshot adds separate Ethereum and Kinesis sections and two Stellar commodity tokens. Not advice.',
+    kind: 'measurement',
+    tokenIds: [],
+    summary:
+      'The 31 December 2026 snapshot is the first weekly record with Ethereum and Kinesis sections. Stellar lists 14 commodity tokens, up from 12 on 24 December.',
+    asOf: '2026-12-31T15:20:31.506Z',
+    bodyHtml: `
+<p class="notice"><b>Dated note, not advice.</b> This brief records what the frozen weekly snapshot shows. It is not investment advice, not an audit, and not proof of reserves.</p>
+
+<h2>What the snapshot shows</h2>
+<p>The <a href="/snapshots/2026-12-31">weekly snapshot for 31 December 2026</a> has separate sections for the XRP Ledger, Solana, Stellar, Ethereum, and Kinesis. The <a href="/snapshots/2026-12-24">24 December 2026 snapshot</a> had no Ethereum or Kinesis section.</p>
+
+<h2>Ethereum</h2>
+<p>At Ethereum block 26751112, the snapshot recorded total supply of 427,514.329403 for PAX Gold (PAXG), 827,417.63 for Tether Gold (XAUT), and 33,104.705130457 for Matrixdock Silver (XAGm).</p>
+
+<h2>Kinesis</h2>
+<p>Kinesis circulation comes from the endpoint Kinesis operates. The snapshot recorded 2,701,485.8154 Kinesis Gold (KAU), in grams, with a record date of 9 December 2026, and 3,661,749.9826 Kinesis Silver (KAG), in troy ounces, with a record date of 31 December 2026.</p>
+
+<h2>Stellar</h2>
+<p>Stellar lists 14 commodity tokens, compared with 12 on 24 December 2026. The added rows are MINTX Copper (COPR), with a reported supply of 2,000,000,000 and 1,488 holders, and United Coin Crude (UCR), with a reported supply of 802,466.0604811 and 10 holders. The MINTX Copper figure includes balances in distribution accounts, which MINTX says are not client circulation.</p>
+
+<h2>XRP Ledger and Solana</h2>
+<p>The XRP Ledger still lists 18 commodity tokens, and Solana still lists 5, the same tokens as the previous week. Quote assets on the XRP Ledger remain XRP, RLUSD, and USDV.</p>
+
+<h2>What this note does not mean</h2>
+<ul>
+<li>It is not a rating, a buy or sell signal, or an opinion on backing.</li>
+<li>A ledger supply is a token count. It does not show that a commodity is in a vault.</li>
+<li>Supplies and dollar figures are listed per ledger and are not added together.</li>
+<li>A row appearing in the weekly archive means ReserveWatch recorded that reading that week. It is not an endorsement.</li>
+</ul>
+
+<h2>Related</h2>
+<p><a href="/snapshots/2026-12-31">Snapshot 2026-12-31</a> · <a href="/snapshots/2026-12-24">Snapshot 2026-12-24</a> · <a href="/methodology">Methodology</a> · <a href="/disclaimer">Disclaimer</a></p>
+`,
+  },
+  {
     slug: '2026-12-24-measurement-snapshot-coverage',
     date: '2026-12-24',
     title: 'Dec 24 snapshot adds XRPL PAXG',
