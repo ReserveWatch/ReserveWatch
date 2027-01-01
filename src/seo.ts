@@ -320,6 +320,7 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs('/compare/paxg-vs-xaut'), lastmod: '2026-12-01', changefreq: 'weekly', priority: '0.7' },
     { loc: abs('/reports'), lastmod: '2026-12-01', changefreq: 'monthly', priority: '0.6' },
     { loc: abs('/reports/2026-11'), lastmod: '2026-11-30', changefreq: 'monthly', priority: '0.6' },
+    { loc: abs('/reports/2026-12'), lastmod: '2026-12-31', changefreq: 'monthly', priority: '0.6' },
     { loc: abs('/methodology'), lastmod: '2026-12-04', changefreq: 'monthly', priority: '0.6' },
     { loc: abs('/about'), lastmod: '2026-12-04', changefreq: 'monthly', priority: '0.5' },
     // /embed and /embed/{id} stay live for iframes. They are not listed here.

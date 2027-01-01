@@ -74,13 +74,13 @@ test('the attestation explainer has a dated registry table and valid FAQ JSON-LD
     assert.equal(page.status, 200);
     assert.match(page.html, /ISAE 3000/);
     assert.match(page.html, /ISRS 4400/);
-    assert.match(page.html, /As of 2026-/);
+    assert.match(page.html, /As of 202[67]-/);
     assert.match(page.html, /PAXG/);
     const faq = jsonLdBlocks(page.html).find(block => (block as { '@type'?: string })['@type'] === 'FAQPage') as { mainEntity: { acceptedAnswer: { text: string } }[] };
     assert.ok(faq);
     for (const item of faq.mainEntity) {
       assert.equal(/<[^>]+>/.test(item.acceptedAnswer.text), false);
-      assert.match(item.acceptedAnswer.text, /As of 2026-/);
+      assert.match(item.acceptedAnswer.text, /As of 202[67]-/);
     }
   });
 });
@@ -93,7 +93,7 @@ test('PAXG and XAUT token pages carry dated FAQ answers from the registry', asyn
     const pax = await get('/token/solana-paxg');
     assert.equal(pax.status, 200);
     assert.match(pax.html, /Does PAXG have a live proof-of-reserves feed\?/);
-    assert.match(pax.html, /As of 2026-/);
+    assert.match(pax.html, /As of 202[67]-/);
     const faq = jsonLdBlocks(pax.html).find(block => (block as { '@type'?: string })['@type'] === 'FAQPage') as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
     assert.ok(faq);
     assert.ok(faq.mainEntity.some(item => item.name.includes('live proof-of-reserves feed')));
