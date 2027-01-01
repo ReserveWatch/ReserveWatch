@@ -301,7 +301,7 @@ test('news pages, the feed, the archive, the homepage, and IndexNow', async () =
     assert.equal(key.html, 'indexnowtestkey1');
 
     const privacy = await get('/privacy');
-    assert.match(privacy.html, /December 4, 2026/);
+    assert.match(privacy.html, /January 1, 2027/);
     assert.match(privacy.html, /Weekly email \(optional\)/);
     assert.match(privacy.html, /josh@thereservewatch\.com/);
     assert.equal(privacy.html.includes('no sign-up'), false);

@@ -1,11 +1,30 @@
 // First-party page-view totals. No cookies, no raw IP, no full user agent.
 // A human view is counted only when the cookieless page script calls /internal/beacon.
+// The same script reports engaged time, scroll depth, and link/button click counts.
 // Bot and script HTML responses are kept in a separate filtered total.
 // Daily aggregates live in memory and, in production, in DATA_DIR/analytics.json on the existing volume.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {
+  addEngageSample,
+  emptyPageEngage,
+  ENGAGE_PAGE_CAP,
+  loadEngageMap,
+  mergePageEngage,
+  reportPageEngage,
+  TIME_BUCKET_EDGES_MS,
+  TIME_BUCKET_LABELS,
+  campaignPostKey,
+  parseCampaign,
+  CAMPAIGN_POST_CAP,
+  type EngageSample,
+  type PageEngage,
+  type PageEngageReport,
+} from './engagement.js';
+
+export { BEACON_SNIPPET, parseBeaconBody, parseCampaign } from './engagement.js';
 
 const RETAIN_DAYS = 120;
 const PATH_CAP = 400;
@@ -29,7 +48,7 @@ const SELF_HOSTS = new Set([
   '::1',
 ]);
 
-const COUNT_NOTE = ' Human views are page loads confirmed by the first-party script. filtered counts HTML responses classed as bots, scripts, or requests without a browser-like user agent and an Accept-Language header. uniques is a per-day count of salted hashes of the IP address and user agent. totals.uniques adds those daily counts and is not a count of distinct people across days. Raw IP addresses and full user agents are not stored. The unique estimate stops at 8000 hashes per day.';
+const COUNT_NOTE = ' Human views are page loads confirmed by the first-party script. filtered counts HTML responses classed as bots, scripts, or requests without a browser-like user agent and an Accept-Language header. uniques is a per-day count of salted hashes of the IP address and user agent. totals.uniques adds those daily counts and is not a count of distinct people across days. Raw IP addresses and full user agents are not stored. The unique estimate stops at 8000 hashes per day. engagement holds daily per-page samples of visible time, max scroll depth, and click counts. Time is capped at 30 minutes. avgMs and medianMs are null when a page has no engagement samples. Click ids are a link path, an external host, or a short button label. Form values and typed text are not stored. campaigns counts landing views that carried an allowlisted src tag, plus src:post when the post slug is valid.';
 const FILE_NOTE = 'Counts for this process are kept in memory and saved to analytics.json on this machine\'s data directory (the existing Fly volume when DATA_DIR=/data). They survive a restart of this process. They are not shared across machines. fly.toml sets min_machines_running = 1. If more than one machine is running, add the totals. Each response is one process: use machineId and startedAt.' + COUNT_NOTE;
 const MEMORY_NOTE = 'Counts are in memory for this process only and reset when the process exits. This response is one process (machineId and startedAt). If more than one machine is running, add the totals. Production (NODE_ENV=production) also saves analytics.json on the existing data volume so a restart of that machine keeps the totals.' + COUNT_NOTE;
 
@@ -45,6 +64,8 @@ export interface ViewEvent {
   acceptLanguage?: string;
   /** Value of the operator opt-out header, when the client sent one. */
   selfHeader?: string;
+  campaignSrc?: string;
+  campaignPost?: string;
   at?: Date;
 }
 
@@ -59,6 +80,8 @@ export interface DayRow {
   locales: Record<string, number>;
   aiPaths: Record<string, number>;
   filteredPaths: Record<string, number>;
+  engagement: Record<string, PageEngageReport>;
+  campaigns: { bySrc: Record<string, number>; bySrcPost: Record<string, number> };
 }
 
 export interface AnalyticsReport {
@@ -73,6 +96,12 @@ export interface AnalyticsReport {
   to: string;
   totals: { views: number; aiCrawlers: number; filtered: number; uniques: number };
   series: DayRow[];
+  engagement: {
+    timeBucketsMs: number[];
+    timeBucketLabels: string[];
+    pages: Record<string, PageEngageReport>;
+  };
+  campaigns: { bySrc: Record<string, number>; bySrcPost: Record<string, number> };
   note: string;
 }
 
@@ -87,6 +116,9 @@ interface DayCounts {
   filteredPaths: Record<string, number>;
   /** Daily salted hashes. Not included in the report. */
   visitors: string[];
+  engagement: Record<string, PageEngage>;
+  campaignSrc: Record<string, number>;
+  campaignSrcPost: Record<string, number>;
 }
 
 interface StoreFile {
@@ -406,7 +438,41 @@ function shiftDay(day: string, delta: number): string {
 }
 
 function emptyCounts(): DayCounts {
-  return { views: 0, aiCrawlers: 0, filtered: 0, paths: {}, referrers: {}, locales: {}, aiPaths: {}, filteredPaths: {}, visitors: [] };
+  return { views: 0, aiCrawlers: 0, filtered: 0, paths: {}, referrers: {}, locales: {}, aiPaths: {}, filteredPaths: {}, visitors: [], engagement: {}, campaignSrc: {}, campaignSrcPost: {} };
+}
+
+function copyCampaigns(day: DayCounts): { bySrc: Record<string, number>; bySrcPost: Record<string, number> } {
+  return { bySrc: { ...day.campaignSrc }, bySrcPost: { ...day.campaignSrcPost } };
+}
+
+function rollupCampaigns(days: DayCounts[]): { bySrc: Record<string, number>; bySrcPost: Record<string, number> } {
+  const bySrc: Record<string, number> = {};
+  const bySrcPost: Record<string, number> = {};
+  for (const day of days) {
+    for (const [key, n] of Object.entries(day.campaignSrc)) bySrc[key] = (bySrc[key] ?? 0) + n;
+    for (const [key, n] of Object.entries(day.campaignSrcPost)) bySrcPost[key] = (bySrcPost[key] ?? 0) + n;
+  }
+  return { bySrc, bySrcPost };
+}
+
+function copyEngage(map: Record<string, PageEngage>): Record<string, PageEngageReport> {
+  const out: Record<string, PageEngageReport> = {};
+  for (const [pathName, row] of Object.entries(map)) out[pathName] = reportPageEngage(row);
+  return out;
+}
+
+function rollupEngage(days: DayCounts[]): Record<string, PageEngageReport> {
+  const merged: Record<string, PageEngage> = {};
+  for (const day of days) {
+    for (const [pathName, row] of Object.entries(day.engagement)) {
+      if (!merged[pathName]) {
+        if (Object.keys(merged).length >= ENGAGE_PAGE_CAP) continue;
+        merged[pathName] = emptyPageEngage();
+      }
+      mergePageEngage(merged[pathName]!, row);
+    }
+  }
+  return copyEngage(merged);
 }
 
 function bump(map: Record<string, number>, key: string, cap: number) {
@@ -436,6 +502,8 @@ function copyRow(date: string, day: DayCounts | undefined): DayRow {
     locales: { ...src.locales },
     aiPaths: { ...src.aiPaths },
     filteredPaths: { ...src.filteredPaths },
+    engagement: copyEngage(src.engagement),
+    campaigns: copyCampaigns(src),
   };
 }
 
@@ -456,6 +524,8 @@ export interface AnalyticsCounter {
   note(event: ViewEvent): void;
   /** Count one confirmed human page load. Bot and script beacons are ignored. */
   confirm(event: ViewEvent): void;
+  /** Record one engagement sample from a confirmed human page. */
+  engage(event: ViewEvent, sample: EngageSample): void;
   report(days: number, now?: Date): AnalyticsReport;
   flush(): void;
   reset(): void;
@@ -508,6 +578,9 @@ export function createAnalytics(options: AnalyticsOptions = {}): AnalyticsCounte
           aiPaths: countMap(row.aiPaths),
           filteredPaths: countMap(row.filteredPaths),
           visitors,
+          engagement: loadEngageMap((row as DayCounts).engagement),
+          campaignSrc: countMap((row as DayCounts).campaignSrc),
+          campaignSrcPost: countMap((row as DayCounts).campaignSrcPost),
         });
       }
       saved = true;
@@ -579,7 +652,28 @@ export function createAnalytics(options: AnalyticsOptions = {}): AnalyticsCounte
     bump(row.paths, kind.path, PATH_CAP);
     bumpReferrer(row.referrers, kind.referrer ?? 'direct');
     row.locales[kind.locale ?? 'en'] = (row.locales[kind.locale ?? 'en'] ?? 0) + 1;
+    const campaign = parseCampaign(event.campaignSrc, event.campaignPost);
+    if (campaign) {
+      bump(row.campaignSrc, campaign.src, 20);
+      if (campaign.post) bump(row.campaignSrcPost, campaignPostKey(campaign.src, campaign.post), CAMPAIGN_POST_CAP);
+    }
     rememberVisitor(row, event, date);
+    prune(date);
+    schedule();
+  }
+
+  function engage(event: ViewEvent, sample: EngageSample) {
+    const kind = classifyView({ ...event, method: 'GET', status: 200, contentType: 'text/html', path: sample.path }, options.excludeIps?.(), options.selfHeader?.());
+    if (kind.kind !== 'human' || !kind.path) return;
+    const at = event.at ?? now();
+    const { date, row } = rowFor(at);
+    let page = row.engagement[kind.path];
+    if (!page) {
+      if (Object.keys(row.engagement).length >= ENGAGE_PAGE_CAP) return;
+      page = emptyPageEngage();
+      row.engagement[kind.path] = page;
+    }
+    addEngageSample(page, { ...sample, path: kind.path });
     prune(date);
     schedule();
   }
@@ -589,18 +683,21 @@ export function createAnalytics(options: AnalyticsOptions = {}): AnalyticsCounte
     const n = Math.min(Math.max(1, window), RETAIN_DAYS);
     const start = shiftDay(end, -(n - 1));
     const series: DayRow[] = [];
+    const windowDays: DayCounts[] = [];
     let views = 0;
     let aiCrawlers = 0;
     let filtered = 0;
     let uniques = 0;
     for (let i = 0; i < n; i++) {
       const date = shiftDay(start, i);
-      const row = copyRow(date, days.get(date));
+      const stored = days.get(date);
+      const row = copyRow(date, stored);
       views += row.views;
       aiCrawlers += row.aiCrawlers;
       filtered += row.filtered;
       uniques += row.uniques;
       series.push(row);
+      windowDays.push(stored ?? emptyCounts());
     }
     return {
       version: 1,
@@ -614,6 +711,12 @@ export function createAnalytics(options: AnalyticsOptions = {}): AnalyticsCounte
       to: end,
       totals: { views, aiCrawlers, filtered, uniques },
       series,
+      engagement: {
+        timeBucketsMs: [...TIME_BUCKET_EDGES_MS],
+        timeBucketLabels: [...TIME_BUCKET_LABELS],
+        pages: rollupEngage(windowDays),
+      },
+      campaigns: rollupCampaigns(windowDays),
       note: file ? FILE_NOTE : MEMORY_NOTE,
     };
   }
@@ -625,7 +728,7 @@ export function createAnalytics(options: AnalyticsOptions = {}): AnalyticsCounte
   }
 
   load();
-  return { note, confirm, report, flush, reset, filePath: () => file };
+  return { note, confirm, engage, report, flush, reset, filePath: () => file };
 }
 
 function num(value: unknown): number {
@@ -683,6 +786,10 @@ export function notePageView(event: ViewEvent): void {
 
 export function noteConfirmedView(event: ViewEvent): void {
   try { current().confirm(event); } catch { /* a counting failure must not surface on the request */ }
+}
+
+export function noteEngagement(event: ViewEvent, sample: EngageSample): void {
+  try { current().engage(event, sample); } catch { /* a counting failure must not surface on the request */ }
 }
 
 export function analyticsReport(days: number): AnalyticsReport {

@@ -56,16 +56,22 @@ export interface SeoMeta {
   alternates?: { lang: string; path: string }[];
 }
 
+/** Drop query and hash so campaign tags cannot become a second canonical URL. */
+export function seoPath(path: string): string {
+  const cut = (path || '/').split('#')[0]?.split('?')[0] || '/';
+  return cut.startsWith('/') ? cut : `/${cut}`;
+}
+
 /** <head> tags: description, canonical, robots, Open Graph, Twitter card, JSON-LD. */
 export function seoHead(m: SeoMeta): string {
-  const url = abs(m.path);
+  const url = abs(seoPath(m.path));
   const img = abs(OG_IMAGE_PATH);
   const ld = (m.jsonLd ?? []).map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('');
   const robots = m.noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large';
   const canonical = !m.noindex || m.canonical ? `<link rel="canonical" href="${escAttr(url)}">` : '';
   const feed = m.rss ? `<link rel="alternate" type="application/rss+xml" title="ReserveWatch news" href="${escAttr(m.rssHref ?? '/news/feed.xml')}">` : '';
   const ogLocale = m.locale && m.locale !== 'en' && m.locale in LOCALE_META ? LOCALE_META[m.locale as Locale].og : 'en_US';
-  const hreflang = (m.alternates ?? []).map(a => `<link rel="alternate" hreflang="${escAttr(a.lang)}" href="${escAttr(abs(a.path))}">`).join('');
+  const hreflang = (m.alternates ?? []).map(a => `<link rel="alternate" hreflang="${escAttr(a.lang)}" href="${escAttr(abs(seoPath(a.path)))}">`).join('');
   const ogAlts = (m.alternates ?? []).filter(a => a.lang !== 'x-default' && a.lang !== (m.locale ?? 'en')).map(a => {
     const og = a.lang in LOCALE_META ? LOCALE_META[a.lang as Locale].og : a.lang;
     return `<meta property="og:locale:alternate" content="${escAttr(og)}">`;
@@ -339,7 +345,7 @@ export function sitemapXml(liveDate: string, legalDate: string, news: NewsFile =
     { loc: abs('/learn/clawback-freeze-trust-lines'), lastmod: LEARN_REVIEWED_ISO, changefreq: 'monthly', priority: '0.6' },
     ...LEARN_GUIDES.map(g => ({ loc: abs(`/learn/${g.slug}`), lastmod: g.dateModified, changefreq: 'monthly', priority: '0.6' })),
     { loc: abs('/faq'), lastmod: '2026-11-24', changefreq: 'monthly', priority: '0.6' },
-    { loc: abs('/privacy'), lastmod: '2026-12-04', changefreq: 'monthly', priority: '0.4' },
+    { loc: abs('/privacy'), lastmod: '2027-01-01', changefreq: 'monthly', priority: '0.4' },
     { loc: abs('/disclaimer'), lastmod: '2026-11-06', changefreq: 'yearly', priority: '0.3' },
     { loc: abs(DATA_LICENSE_PATH), lastmod: '2026-11-20', changefreq: 'yearly', priority: '0.3' },
     { loc: abs('/terms'), lastmod: legalDate, changefreq: 'yearly', priority: '0.3' },
