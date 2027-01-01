@@ -147,7 +147,7 @@ test('sitemap, llms.txt, learn index, and locale pages include the new guides', 
     }
     const reports = await get('/reports/2026-11');
     assert.equal(reports.status, 200);
-    assert.equal((await get('/reports/2026-12')).status, 404);
+    assert.equal((await get('/reports/2026-12')).status, 200);
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
