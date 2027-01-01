@@ -92,8 +92,8 @@ test('every internal link on built es, ja, and ko pages resolves to an existing 
     const targets = [...from.entries()];
     await pool(targets, 8, async ([path, source]) => {
       const res = await fetch(origin + path);
-      await res.text();
-      if (res.status === 404 || (res.status >= 400 && res.status !== 503)) {
+      const html = await res.text();
+      if (res.status === 404 || /<title>Not found · ReserveWatch<\/title>/.test(html) || (res.status >= 400 && res.status !== 503)) {
         broken.push(`${path} -> ${res.status} (linked from ${source})`);
       }
     });

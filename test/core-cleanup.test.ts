@@ -100,7 +100,7 @@ test('gold, silver, and diamond hubs use cross-ledger H1s, a dynamic date, and h
       assert.equal(h1.includes('on the XRP Ledger'), false, path);
       assert.match(page.html, /XRP Ledger/);
       assert.equal(page.html.includes('Last updated November 22, 2026'), false, path);
-      assert.match(page.html, /Last updated [A-Z][a-z]+ \d{1,2}, 2026/);
+      assert.match(page.html, /Last updated [A-Z][a-z]+ \d{1,2}, \d{4}/);
       const title = page.html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '';
       assert.match(title, /commodity/i, path);
       assert.ok(title.length <= 60, `${path} ${title}`);

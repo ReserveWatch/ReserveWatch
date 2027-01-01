@@ -136,7 +136,12 @@ function table1Html(issuer: GeniusIssuer): string {
 export function geniusActIssuerHtml(id: string): string | null {
   const issuer = geniusIssuerById(id);
   if (!issuer) return null;
-  const contracts = issuer.contracts.map(c => `<li>${esc(c.ledger)}: <code>${esc(c.address)}</code> · <a href="${esc(c.sourceUrl)}">source</a></li>`).join('');
+  const contracts = issuer.contracts.map(c => {
+    const source = /^https?:\/\//i.test(c.sourceUrl)
+      ? `<a href="${esc(c.sourceUrl)}">source</a>`
+      : esc(c.sourceUrl);
+    return `<li>${esc(c.ledger)}: <code>${esc(c.address)}</code> · ${source}</li>`;
+  }).join('');
   const notes = issuer.notes.map(n => `<li>${esc(n)}</li>`).join('');
   const qa = issuer.report.pendingManualQa.map(n => `<li>${esc(n)}</li>`).join('');
   const images = issuer.report.imageOnlyNotes.map(n => `<li>${esc(n)}</li>`).join('');
