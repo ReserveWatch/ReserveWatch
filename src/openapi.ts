@@ -234,10 +234,10 @@ export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unkno
         get: {
           operationId: 'listTokens',
           summary: 'List commodity-token readings',
-          description: 'XRPL is the default. ledger=solana, stellar, ethereum, or all selects the other public readings. ledger=ethereum lists PAXG and XAUT on Ethereum on their own (totalSupply, contract-readable issuer controls, and the issuer report facts). ledger=all keeps the XRPL, Solana, and Stellar rows and adds Ethereum PAXG and XAUT with ledger ethereum. status on XRPL rows is the legacy worst raw check, not a rating. marketActivity is that ledger\'s 7-day volume, with method, source, and asOf. ledger=all returns marketActivity.xrpl, marketActivity.solana, marketActivity.stellar, and marketActivity.ethereum (Not measured, not zero). Those totals are not added together. Stellar token rows include claimableBalances (count and amount held). A missing read is not measured, not zero.',
+          description: 'XRPL is the default. ledger=solana, stellar, ethereum, kinesis, or all selects the other public readings. ledger=ethereum lists PAXG and XAUT on Ethereum on their own (totalSupply, contract-readable issuer controls, and the issuer report facts). ledger=kinesis lists KAU and KAG circulation from the endpoints Kinesis operates. ledger=all keeps the XRPL, Solana, and Stellar rows and adds Ethereum and Kinesis rows on their own ledgers. status on XRPL rows is the legacy worst raw check, not a rating. marketActivity is that ledger\'s 7-day volume, with method, source, and asOf. ledger=all returns marketActivity.xrpl, marketActivity.solana, marketActivity.stellar, and marketActivity.ethereum (Not measured, not zero). Those totals are not added together. Stellar token rows include claimableBalances (count and amount held). A missing read is not measured, not zero. Known token ids stay listed before the background read finishes.',
           parameters: [{
             name: 'ledger', in: 'query', required: false,
-            schema: { type: 'string', enum: ['xrpl', 'solana', 'stellar', 'ethereum', 'all'] },
+            schema: { type: 'string', enum: ['xrpl', 'solana', 'stellar', 'ethereum', 'kinesis', 'all'] },
           }],
           responses: {
             '200': json({
@@ -302,8 +302,9 @@ export function openApiDocument(opts: OpenApiOptions = {}): Record<string, unkno
           summary: 'One commodity-token reading',
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
           responses: {
-            '200': json({ type: 'object', additionalProperties: true }, 'One token reading.'),
+            '200': json({ type: 'object', additionalProperties: true }, 'One token reading. A known id with no reading yet still returns 200, with supply null (Not measured), not zero.'),
             '404': json({ type: 'object', properties: { error: { type: 'string' } } }, 'Unknown token id.'),
+            '503': json({ type: 'object', properties: { error: { type: 'string' } } }, 'Known XRPL token whose snapshot is not loaded yet.'),
           },
         },
       },
