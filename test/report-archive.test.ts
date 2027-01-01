@@ -5,11 +5,15 @@ import test from 'node:test';
 import { app } from '../src/server.ts';
 import { archivedIssuerReports, archivedReportBySlug } from '../src/content/issuer-report-archive.ts';
 import { reportArchivePage } from '../src/issuer-report-pages.ts';
+import { TOKENS } from '../src/config/tokens.ts';
+import { ETH_TOKENS } from '../src/ledgers/ethereum.ts';
+import { KINESIS_TOKENS } from '../src/ledgers/kinesis.ts';
+import { CHAIN_TOKENS } from '../src/ledgers/registry.ts';
+import { ISSUER_REPORTS, REGISTRY_ONLY_TOKENS } from '../src/content/attestations.ts';
 import { buildMonthlyReport } from '../src/content/report-build.ts';
 import { ensureSnapshotFileTypes, insertSnapshotEntry } from '../src/snapshot-build.ts';
 import type { WeeklySnapshot } from '../src/content/snapshots.ts';
 import { parseKinesisCirculation } from '../src/ledgers/kinesis.ts';
-import { ISSUER_REPORTS } from '../src/content/attestations.ts';
 
 test('every current registry report has an archive page, and older reports stay listed', () => {
   const rows = archivedIssuerReports();
@@ -58,6 +62,30 @@ test('new token pages have no es, ja, or ko route', async () => {
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
+});
+
+test('archive pages link only token ids that have a token page', () => {
+  const pageIds = new Set([
+    ...TOKENS.map(token => token.id),
+    ...CHAIN_TOKENS.map(token => token.id),
+    ...ETH_TOKENS.map(token => token.id),
+    ...KINESIS_TOKENS.map(token => token.id),
+  ]);
+  const registryOnly = new Set(REGISTRY_ONLY_TOKENS.map(row => row.tokenId));
+  for (const row of archivedIssuerReports()) {
+    const html = reportArchivePage(row.slug)!.body;
+    for (const id of row.tokenIds) {
+      assert.equal(registryOnly.has(id), false, `${row.slug} lists registry-only id ${id}`);
+      assert.equal(pageIds.has(id), true, `${row.slug} lists ${id} with no token page`);
+      assert.match(html, new RegExp(`href="/token/${id}"`));
+    }
+    for (const id of registryOnly) {
+      assert.equal(html.includes(`/token/${id}`), false, `${row.slug} links /token/${id}`);
+    }
+  }
+  const xagm = reportArchivePage('matrixdock-xagm-2026-06')!.body;
+  assert.match(xagm, /href="\/token\/ethereum-xagm"/);
+  assert.equal(xagm.includes('/token/matrixdock-xagm'), false);
 });
 
 test('report titles use the token name, including DGLD', () => {

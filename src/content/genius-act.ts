@@ -340,7 +340,7 @@ export const GENIUS_ISSUERS: GeniusIssuer[] = [
     contracts: [
       { ledger: 'Ethereum', address: '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8', sourceUrl: 'https://docs.paxos.com/guides/stablecoin/pyusd/mainnet' },
       { ledger: 'Solana', address: '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo', sourceUrl: 'https://docs.paxos.com/guides/stablecoin/pyusd/mainnet' },
-      { ledger: 'Stellar', address: 'GDQE7IXJ4HUHV6RQHIUPRJSEZE4DRS5WY577O2FY6YQ5LVWZ7JZTU2V5', sourceUrl: 'November 2026 PYUSD PDF Exhibit A footnote' },
+      { ledger: 'Stellar', address: 'GDQE7IXJ4HUHV6RQHIUPRJSEZE4DRS5WY577O2FY6YQ5LVWZ7JZTU2V5', sourceUrl: 'https://framerusercontent.com/assets/a6gPmqlTHzJPJwIGBUfLe5Nl9x0.pdf' },
     ],
     report: {
       reserveDate: '2026-11-30',

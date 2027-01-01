@@ -1,12 +1,24 @@
 // English pages for the issuer-report archive. Each report keeps its own URL.
 
+import { TOKENS } from './config/tokens.js';
 import { ATTESTATION_DISCLAIMER, PUBLIC_RECORD_DISCLAIMER } from './content/attestations.js';
 import { archivedIssuerReports, archivedReportBySlug, networkCountText, reportPath, type ArchivedIssuerReport } from './content/issuer-report-archive.js';
 import { evidenceFor } from './content/evidence-details.js';
+import { ETH_TOKENS } from './ledgers/ethereum.js';
+import { KINESIS_TOKENS } from './ledgers/kinesis.js';
+import { CHAIN_TOKENS } from './ledgers/registry.js';
 import { feedText, type ReserveFeedReading } from './ledgers/reserve-feeds.js';
 import { breadcrumbLd, SITE_URL } from './seo.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+/** Token ids that have a public /token/{id} page. Registry-only ids stay off this list. */
+const TOKEN_PAGE_IDS = new Set([
+  ...TOKENS.map(token => token.id),
+  ...CHAIN_TOKENS.map(token => token.id),
+  ...ETH_TOKENS.map(token => token.id),
+  ...KINESIS_TOKENS.map(token => token.id),
+]);
 
 export const REPORTS_ARCHIVE_PATH = '/attestations/reports';
 
@@ -62,7 +74,7 @@ export function reportArchivePage(slug: string, feeds: ReserveFeedReading[] = []
   if (!row) return null;
   const report = row.report;
   const path = reportPath(row.slug);
-  const tokens = row.tokenIds.map(id => `<a href="/token/${esc(id)}">${esc(id)}</a>`).join(', ');
+  const tokens = row.tokenIds.filter(id => TOKEN_PAGE_IDS.has(id)).map(id => `<a href="/token/${esc(id)}">${esc(id)}</a>`).join(', ');
   const sha = report.sourcePdfSha256 ?? 'Not recorded';
   const pdf = report.sourcePdfUrl ? `<a href="${esc(report.sourcePdfUrl)}" target="_blank" rel="noopener">${esc(report.sourcePdfUrl)}</a>` : 'Not recorded';
   return {

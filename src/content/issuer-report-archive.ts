@@ -40,7 +40,7 @@ const SLUGS: Record<string, { slug: string; tokenIds: string[] }> = {
   'Matrixdock|2026-06-30': { slug: 'matrixdock-xaum-2026-06', tokenIds: ['solana-xaum', 'stellar-xaum'] },
   'Gold Token SA|2026-09-28': { slug: 'gold-token-sa-dgld-2026-09', tokenIds: ['solana-dgld'] },
   'VNX Commodities AG|2025-12-31': { slug: 'vnx-vnxau-2025-12', tokenIds: ['solana-vnxau', 'stellar-vnxau'] },
-  'Matrixdock (XAGm)|2026-06-30': { slug: 'matrixdock-xagm-2026-06', tokenIds: ['ethereum-xagm', 'matrixdock-xagm'] },
+  'Matrixdock (XAGm)|2026-06-30': { slug: 'matrixdock-xagm-2026-06', tokenIds: ['ethereum-xagm'] },
   'Kinesis Money (KAU)|2026-10-26': { slug: 'kinesis-kau-2026-10', tokenIds: ['kinesis-kau'] },
   'Kinesis Money (KAG)|2026-10-26': { slug: 'kinesis-kag-2026-10', tokenIds: ['kinesis-kag'] },
 };

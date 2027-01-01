@@ -71,6 +71,19 @@ test('v1 roster is eight U.S. issuers keyed by legal entity and contract, and cu
   assert.equal(geniusIssuerById('usdc')!.report.reservesUsd, 68097666030);
 });
 
+test('every contract source is an http(s) URL, including the PYUSD Stellar footnote PDF', () => {
+  for (const issuer of GENIUS_ISSUERS) {
+    for (const contract of issuer.contracts) {
+      assert.match(contract.sourceUrl, /^https?:\/\//, `${issuer.id} ${contract.ledger}`);
+    }
+  }
+  const pyusd = geniusIssuerById('pyusd')!;
+  const stellar = pyusd.contracts.find(row => row.ledger === 'Stellar')!;
+  assert.equal(stellar.address, 'GDQE7IXJ4HUHV6RQHIUPRJSEZE4DRS5WY577O2FY6YQ5LVWZ7JZTU2V5');
+  assert.equal(stellar.sourceUrl, pyusd.report.sourcePdfUrl);
+  assert.equal(stellar.sourceUrl, 'https://framerusercontent.com/assets/a6gPmqlTHzJPJwIGBUfLe5Nl9x0.pdf');
+});
+
 test('PDF coverage uses two figures from the same report and never treats missing supply as zero', () => {
   const usdc = geniusIssuerById('usdc')!;
   const pct = pdfCoveragePct(usdc.report.reservesUsd, usdc.report.tokensOutstanding);
@@ -144,6 +157,11 @@ test('GENIUS pages stay English-only, carry the federal notice, and avoid grades
         assert.match(page.html, /2026-11-30/);
         assert.match(page.html, /BPM LLP/);
         assert.match(page.html, /4b7e929c08844d588b7e18214e2336c7beb364757fc2028f310f0ebc52a8321b/);
+      }
+      if (id === 'pyusd') {
+        assert.match(page.html, /href="https:\/\/framerusercontent\.com\/assets\/a6gPmqlTHzJPJwIGBUfLe5Nl9x0\.pdf"/);
+        assert.equal(page.html.includes('November 2026 PYUSD PDF Exhibit A footnote'), false);
+        assert.equal(page.html.includes('href="November'), false);
       }
       assert.equal(BANNED.test(page.html), false, id);
       assert.equal(page.html.includes('$0'), false, id);
