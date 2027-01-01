@@ -88,7 +88,7 @@ import { languageSwitcher, legalEnglishNote, localeSectionNav, attestationsLocal
 import { fill, formatCount, formatPct, formatReadingEt, formatUsd, formatWhen, legacyStatusWord, metalOunce, ui } from './i18n/ui.js';
 import { aboutHtml, applyLabels, faqItems, methodologyHtml, pageNotice, type ProseLocale } from './i18n/reference.js';
 import { localeBriefCopy, localeCommodityCopy, localeLearnCopy, localeLedgerCopy, localeNewsLedgerCopy, localeNewsTagCopy, localeNewsWeekCopy, localeSnapshotCopy } from './i18n/page-titles.js';
-import { analyticsAuthorized, analyticsReport, beaconSameOrigin, flushAnalytics, noteConfirmedView, notePageView, parseDays, presentedToken, selfOptOut, useAnalyticsDir } from './analytics.js';
+import { analyticsAuthorized, analyticsReport, BEACON_SNIPPET, beaconSameOrigin, flushAnalytics, noteConfirmedView, noteEngagement, notePageView, parseBeaconBody, parseDays, presentedToken, selfOptOut, useAnalyticsDir } from './analytics.js';
 import { hubLinks, directoryRows } from './directory.js';
 import { historyCue, readingFactHtml, usdVolumeKind, type ReadingFact } from './token-facts.js';
 import { homeSummaryHtml, kinesisHubHtml, type HomeSummaryInput } from './content/home-summary.js';
@@ -1706,7 +1706,7 @@ const infoPage = (title: string, h1: string, path: string, description: string, 
 
 // ---------- Privacy (honest description of what the site actually does) ----------
 const PRIVACY = () => `
-<p class="notice"><b>Short version:</b> ${SITE_NAME} has no accounts, no wallets, and no login cookies. Our host keeps normal server logs. The site counts page views without cookies or personal data. We do not sell personal data.</p>
+<p class="notice"><b>Short version:</b> ${SITE_NAME} has no accounts, no wallets, and no login cookies. Our host keeps normal server logs. The site counts page views, time on page, scroll depth, and clicks without cookies or personal data. We do not sell personal data.</p>
 
 <h2>What this site is</h2>
 <p>${SITE_NAME} is a public, read-only website and JSON API that shows automated readings of public XRPL, Solana, Stellar, and Ethereum data for tokenized commodities. Supplies are listed per ledger and never added together. You do not need an account. We never ask for wallet seeds, private keys, or payments, and we do not set cookies to log anyone in.</p>
@@ -1722,7 +1722,7 @@ const PRIVACY = () => `
 <p>If you subscribe, your email address is stored by our email provider Kit (ConvertKit) to send the weekly digest, with double opt-in. We don't sell it. Unsubscribe from any email or write to <a href="mailto:josh@thereservewatch.com">josh@thereservewatch.com</a>.</p>
 
 <h2>Analytics</h2>
-<p>The site counts page views on the server, in daily totals by path, without cookies and without storing IP addresses or full browser identifiers. A small first-party script tells the server that the page loaded in a browser. The human total counts those loads. Requests from bots, scripts, and clients that do not run the script are counted separately and are not added into that total. A daily unique estimate is a salted hash of the IP address and the browser string. The hash changes every UTC day and is kept only to count that day's uniques. The raw IP address and the full browser string are not stored in the analytics file.</p>
+<p>The site counts page views on the server, in daily totals by path, without cookies and without storing IP addresses or full browser identifiers. A small first-party script tells the server that the page loaded in a browser. The human total counts those loads. The same script records how long the page stayed visible, how far the page was scrolled, and counts of clicks on links and buttons. Those figures are kept as daily totals per page. A click count uses the link path, the destination host for an outside link, or a short button label. Form fields and text you type are not recorded. If a visit arrives with a short campaign tag on the link, the site counts that tag in daily totals by source and post. Requests from bots, scripts, and clients that do not run the script are counted separately and are not added into that total. A daily unique estimate is a salted hash of the IP address and the browser string. The hash changes every UTC day and is kept only to count that day's uniques. The raw IP address and the full browser string are not stored in the analytics file.</p>
 
 <h2>Cookies</h2>
 <p>${SITE_NAME} does not set cookies for logins, ads, or tracking.</p>
@@ -2775,7 +2775,6 @@ function publicSnap(s: Snapshot) {
 // ---------- Routes ----------
 const app = express();
 app.disable('x-powered-by');
-const BEACON_SNIPPET = '<script>(function(){try{var b=JSON.stringify({p:location.pathname,r:document.referrer||""});if(navigator.sendBeacon)navigator.sendBeacon("/internal/beacon",new Blob([b],{type:"text/plain"}));}catch(e){}})();</script>';
 // Count after the response is finished so the status and content type are final, and the visitor is not waiting on it.
 app.use((q, r, next) => {
   if (selfOptOut(q.get('x-rw-self'), process.env.ANALYTICS_SELF_HEADER)) {
@@ -3192,7 +3191,7 @@ app.get('/disclaimer', (_q, r) => { r.send(legalPage('Disclaimer', '/disclaimer'
 app.get('/terms', (_q, r) => { r.send(legalPage('Terms of use', '/terms', 'Terms for the ReserveWatch site and JSON API. Informational service, no warranty, credit when you reuse a reading.', TERMS + (paidTierEnabled() ? paidTermsBlock() : ''))); });
 mountPaidRoutes(app, { dataDir: DATA_DIR, siteUrl: SITE_URL, page: o => page({ title: o.title, description: o.description, path: o.path, body: o.body }) });
 app.get('/contact', (_q, r) => { r.send(legalPage('Contact', '/contact', 'Contact ReserveWatch about a correction, a data question, or a press inquiry.', CONTACT)); });
-app.get('/privacy', (_q, r) => { r.send(legalPage('Privacy', '/privacy', 'ReserveWatch counts page views without cookies or personal data. No accounts or login cookies. The host keeps ordinary server logs.', PRIVACY(), 'December 4, 2026')); });
+app.get('/privacy', (_q, r) => { r.send(legalPage('Privacy', '/privacy', 'ReserveWatch counts page views, time on page, scroll depth, and clicks without cookies or personal data. No accounts or login cookies.', PRIVACY(), 'January 1, 2027')); });
 app.get('/license', (_q, r) => { r.send(legalPage('Data license', '/license', 'Cite and reuse ReserveWatch readings with credit and a link back. No warranty. Not investment advice.', `${vaultsPublic() ? scopeLineHtml() : ''}
 ${vaultsPublic() ? '<h2 id="reuse-note">Other readings: ReserveWatch reuse note</h2>' : '<span id="reuse-note"></span>'}
 <p>ReserveWatch's published on-ledger facts and weekly snapshots may be cited and reused if you give a visible credit and a link back to <a href="https://thereservewatch.com">https://thereservewatch.com</a>.</p>
@@ -4204,34 +4203,27 @@ app.get('/api/tokens/:id', (q, r) => {
   if (!snap && TOKENS.some(token => token.id === q.params.id)) return void r.status(503).set('Retry-After', '60').json({ error: lastError ?? 'warming up' });
   r.status(404).json({ error: 'not found' });
 });
-app.post('/internal/beacon', express.text({ type: () => true, limit: '512b' }), (q, r) => {
+app.post('/internal/beacon', express.text({ type: () => true, limit: '4kb' }), (q, r) => {
   r.set('X-Robots-Tag', 'noindex');
   r.set('Cache-Control', 'private, no-store');
-  const raw = typeof q.body === 'string' ? q.body.slice(0, 500) : '';
-  let pathName = '';
-  let referrer = '';
-  try {
-    const parsed = JSON.parse(raw) as { p?: unknown; r?: unknown };
-    if (parsed && typeof parsed === 'object') {
-      pathName = typeof parsed.p === 'string' ? parsed.p : '';
-      referrer = typeof parsed.r === 'string' ? parsed.r.slice(0, 500) : '';
-    }
-  } catch {
-    pathName = raw;
-  }
-  if (pathName.startsWith('/') && beaconSameOrigin({ site: q.get('sec-fetch-site') ?? '', referrer: q.get('referer') ?? '', host: q.hostname })) {
-    noteConfirmedView({
-      method: 'GET',
-      path: pathName,
-      status: 200,
-      contentType: 'text/html',
-      userAgent: q.get('user-agent') ?? '',
-      referrer,
-      ip: clientIp(q),
-      acceptLanguage: q.get('accept-language') ?? '',
-      selfHeader: q.get('x-rw-self') ?? '',
-    });
-  }
+  const raw = typeof q.body === 'string' ? q.body.slice(0, 4000) : '';
+  const parsed = parseBeaconBody(raw);
+  const sameOrigin = beaconSameOrigin({ site: q.get('sec-fetch-site') ?? '', referrer: q.get('referer') ?? '', host: q.hostname });
+  const event = {
+    method: 'GET',
+    path: parsed.kind === 'view' ? parsed.path : parsed.kind === 'engage' ? parsed.sample.path : '',
+    status: 200,
+    contentType: 'text/html',
+    userAgent: q.get('user-agent') ?? '',
+    referrer: parsed.kind === 'view' ? parsed.referrer : '',
+    ip: clientIp(q),
+    acceptLanguage: q.get('accept-language') ?? '',
+    selfHeader: q.get('x-rw-self') ?? '',
+    campaignSrc: parsed.kind === 'view' ? parsed.src : '',
+    campaignPost: parsed.kind === 'view' ? parsed.post : '',
+  };
+  if (sameOrigin && parsed.kind === 'view' && parsed.path.startsWith('/')) noteConfirmedView(event);
+  if (sameOrigin && parsed.kind === 'engage') noteEngagement(event, parsed.sample);
   r.status(204).end();
 });
 app.get('/internal/analytics', (q, r) => {

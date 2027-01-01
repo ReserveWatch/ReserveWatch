@@ -21,13 +21,27 @@ import {
   selfOptOut,
   tokensMatch,
   visitorHash,
+  BEACON_SNIPPET,
+  parseBeaconBody,
+  parseCampaign,
   type ViewEvent,
 } from '../src/analytics.ts';
-import { robotsTxt, sitemapXml } from '../src/seo.ts';
+import {
+  capMs,
+  medianFromBuckets,
+  sanitizeClick,
+  scrollBucket,
+  timeBucketIndex,
+} from '../src/engagement.ts';
+import { robotsTxt, seoHead, seoPath, sitemapXml } from '../src/seo.ts';
 import { app } from '../src/server.ts';
 
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const CUBOT = 'Mozilla/5.0 (Linux; Android 10; CUBOT Note 20) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Mobile Safari/537.36';
+
+function viewEvent(over: Partial<ViewEvent> = {}): ViewEvent {
+  return view(over);
+}
 
 function view(over: Partial<ViewEvent> = {}): ViewEvent {
   return {
@@ -377,9 +391,14 @@ test('GET /internal/analytics is token-gated, noindex, and counts only human HTM
     const privacy = await get('/privacy', { ...human, referer: 'https://copilot.microsoft.com/chats' });
     assert.equal(privacy.status, 200);
     const privacyHtml = await privacy.text();
-    assert.match(privacyHtml, /December 4, 2026/);
-    assert.match(privacyHtml, /The site counts page views without cookies or personal data/);
+    assert.match(privacyHtml, /January 1, 2027/);
+    assert.match(privacyHtml, /The site counts page views, time on page, scroll depth, and clicks without cookies or personal data/);
     assert.match(privacyHtml, /without storing IP addresses or full browser identifiers/);
+    assert.match(privacyHtml, /how long the page stayed visible/);
+    assert.match(privacyHtml, /how far the page was scrolled/);
+    assert.match(privacyHtml, /counts of clicks on links and buttons/);
+    assert.match(privacyHtml, /Form fields and text you type are not recorded/);
+    assert.match(privacyHtml, /short campaign tag/);
     assert.equal(privacyHtml.includes('Website analytics are'), false);
     assert.equal(privacyHtml.includes('plausible.io'), false);
     assert.equal(privacy.headers.get('set-cookie'), null);
@@ -522,6 +541,7 @@ test('GET /internal/analytics is token-gated, noindex, and counts only human HTM
     assert.equal(today.paths['/state'], undefined);
     const encoded = JSON.stringify(body);
     assert.equal(encoded.includes('secret-token'), false);
+    assert.equal(typeof (body as { engagement?: unknown }).engagement, 'object');
     assert.equal(encoded.includes('203.0.113'), false);
     assert.equal(encoded.includes('2001:db8'), false);
     assert.equal(encoded.includes('198.51.100'), false);
@@ -538,6 +558,253 @@ test('GET /internal/analytics is token-gated, noindex, and counts only human HTM
     else process.env.ANALYTICS_TOKEN = previousToken;
     if (previousExclude == null) delete process.env.ANALYTICS_EXCLUDE_IPS;
     else process.env.ANALYTICS_EXCLUDE_IPS = previousExclude;
+    resetAnalyticsForTests();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+test('engagement helpers cap time, bucket scroll, and keep click ids non-personal', () => {
+  assert.equal(capMs(-4), 0);
+  assert.equal(capMs(1_900_000), 1_800_000);
+  assert.equal(timeBucketIndex(0), 0);
+  assert.equal(timeBucketIndex(4_999), 0);
+  assert.equal(timeBucketIndex(5_000), 1);
+  assert.equal(timeBucketIndex(1_800_000), 12);
+  assert.equal(scrollBucket(0), 'below25');
+  assert.equal(scrollBucket(25), 'd25');
+  assert.equal(scrollBucket(50), 'd50');
+  assert.equal(scrollBucket(75), 'd75');
+  assert.equal(scrollBucket(100), 'd100');
+  assert.deepEqual(sanitizeClick('i', '/about?email=a@b.c'), { kind: 'internal', key: '/about' });
+  assert.deepEqual(sanitizeClick('e', 'www.Example.com'), { kind: 'external', key: 'example.com' });
+  assert.deepEqual(sanitizeClick('b', '  Menu  '), { kind: 'button', key: 'Menu' });
+  assert.equal(sanitizeClick('b', 'user@example.com')?.key, 'button');
+  assert.equal(sanitizeClick('i', '/../etc/passwd'), null);
+  assert.equal(sanitizeClick('e', '203.0.113.9'), null);
+  const view = parseBeaconBody(JSON.stringify({ p: '/methodology', r: 'https://www.google.com/' }));
+  assert.equal(view.kind, 'view');
+  const engage = parseBeaconBody(JSON.stringify({ p: '/methodology', e: 1, ms: 12_000, s: 80, c: [['i', '/about', 2], ['e', 'xrpscan.com', 1], ['b', 'Menu', 1]] }));
+  assert.equal(engage.kind, 'engage');
+  if (engage.kind === 'engage') {
+    assert.equal(engage.sample.ms, 12_000);
+    assert.equal(engage.sample.scroll, 80);
+    assert.equal(engage.sample.clicks.length, 3);
+  }
+  assert.equal(parseBeaconBody(JSON.stringify({ p: '/methodology', e: 1, s: 10 })).kind, 'ignore');
+  assert.equal(medianFromBuckets([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), null);
+  assert.equal(BEACON_SNIPPET.includes('localStorage'), false);
+  assert.equal(BEACON_SNIPPET.includes('document.cookie'), false);
+  assert.equal(BEACON_SNIPPET.includes('sessionStorage'), false);
+  assert.match(BEACON_SNIPPET, /pagehide/);
+  assert.match(BEACON_SNIPPET, /visibilitychange/);
+  assert.match(BEACON_SNIPPET, /sendBeacon/);
+  assert.match(BEACON_SNIPPET, /replaceState/);
+  assert.match(BEACON_SNIPPET, /src/);
+  assert.equal(BEACON_SNIPPET.includes('replace(/\\s+/g'), true);
+  assert.equal(BEACON_SNIPPET.includes('replace(/s+/g'), false);
+});
+
+test('campaign tags allowlist src, drop invalid posts, and stay aggregate', () => {
+  assert.deepEqual(parseCampaign('bsky', 'exp-06'), { src: 'bsky', post: 'exp-06' });
+  assert.deepEqual(parseCampaign('YT', 'Launch_1'), { src: 'yt', post: null });
+  assert.deepEqual(parseCampaign('facebook', 'exp-06'), { src: 'other', post: 'exp-06' });
+  assert.deepEqual(parseCampaign('email', 'this-slug-is-way-too-long-xx'), { src: 'email', post: null });
+  assert.equal(parseCampaign('', 'exp-06'), null);
+  assert.equal(parseCampaign(undefined, 'exp-06'), null);
+  const view = parseBeaconBody(JSON.stringify({ p: '/methodology', r: '', src: 'li', post: 'exp-06' }));
+  assert.equal(view.kind, 'view');
+  if (view.kind === 'view') {
+    assert.equal(view.src, 'li');
+    assert.equal(view.post, 'exp-06');
+  }
+
+  const clock = new Date('2026-12-04T12:00:00Z');
+  const counter = createAnalytics({ now: () => clock });
+  counter.confirm(viewEvent({ path: '/methodology', campaignSrc: 'bsky', campaignPost: 'exp-06', at: clock }));
+  counter.confirm(viewEvent({ path: '/about', campaignSrc: 'bsky', campaignPost: 'exp-06', at: clock }));
+  counter.confirm(viewEvent({ path: '/faq', campaignSrc: 'newsletter', campaignPost: 'BAD SLUG', at: clock }));
+  counter.confirm(viewEvent({ path: '/learn', campaignSrc: 'yt', campaignPost: 'clip-2', at: clock, userAgent: 'axios/1.6.2' }));
+  const skipped = createAnalytics({ selfHeader: () => 'monitor-secret' });
+  skipped.confirm(viewEvent({ campaignSrc: 'x', campaignPost: 'exp-06', selfHeader: 'monitor-secret' }));
+  const report = counter.report(1, clock);
+  assert.equal(report.totals.views, 3);
+  assert.equal(report.campaigns.bySrc.bsky, 2);
+  assert.equal(report.campaigns.bySrc.other, 1);
+  assert.equal(report.campaigns.bySrc.yt, undefined);
+  assert.equal(report.campaigns.bySrcPost['bsky:exp-06'], 2);
+  assert.equal(report.campaigns.bySrcPost['other:BAD SLUG'], undefined);
+  assert.equal(report.series[0]?.campaigns.bySrc.bsky, 2);
+  assert.equal(skipped.report(1).campaigns.bySrc.x, undefined);
+  assert.equal(JSON.stringify(report).includes('198.51.100.20'), false);
+});
+
+test('tagged campaign URLs keep an untagged canonical and do not become a second indexable page', async () => {
+  assert.equal(seoPath('/methodology?src=bsky&post=exp-06'), '/methodology');
+  const head = seoHead({ title: 'Methodology · ReserveWatch', description: 'How ReserveWatch reads public ledgers.', path: '/methodology?src=bsky&post=exp-06' });
+  assert.match(head, /rel="canonical" href="https:\/\/thereservewatch\.com\/methodology"/);
+  assert.equal(head.includes('src=bsky'), false);
+  assert.match(head, /property="og:url" content="https:\/\/thereservewatch\.com\/methodology"/);
+
+  const server = http.createServer(app);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
+  const port = (server.address() as AddressInfo).port;
+  try {
+    const tagged = await fetch(`http://127.0.0.1:${port}/methodology?src=bsky&post=exp-06`);
+    const plain = await fetch(`http://127.0.0.1:${port}/methodology`);
+    assert.equal(tagged.status, 200);
+    assert.equal(plain.status, 200);
+    const taggedHtml = await tagged.text();
+    const plainHtml = await plain.text();
+    assert.match(taggedHtml, /rel="canonical" href="https:\/\/thereservewatch\.com\/methodology"/);
+    assert.match(plainHtml, /rel="canonical" href="https:\/\/thereservewatch\.com\/methodology"/);
+    assert.equal(taggedHtml.includes('rel="canonical" href="https://thereservewatch.com/methodology?'), false);
+    assert.match(taggedHtml, /name="robots" content="index,follow/);
+    assert.match(taggedHtml, /replaceState/);
+    const sitemap = await (await fetch(`http://127.0.0.1:${port}/sitemap.xml`)).text();
+    assert.equal(sitemap.includes('src=bsky'), false);
+    assert.equal(sitemap.includes('post=exp-06'), false);
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+test('engagement aggregates stay per page and report average, median, scroll, and clicks', () => {
+  const clock = new Date('2026-12-04T12:00:00Z');
+  const counter = createAnalytics({ now: () => clock, machineId: 'engage-machine' });
+  counter.confirm(view({ path: '/methodology', at: clock }));
+  counter.engage(view({ path: '/methodology', at: clock }), {
+    path: '/methodology',
+    ms: 12_000,
+    scroll: 80,
+    clicks: [{ kind: 'internal', key: '/about', n: 2 }, { kind: 'button', key: 'Menu', n: 1 }],
+  });
+  counter.engage(view({ path: '/methodology', at: clock }), {
+    path: '/methodology',
+    ms: 40_000,
+    scroll: 100,
+    clicks: [{ kind: 'external', key: 'xrpscan.com', n: 1 }],
+  });
+  counter.engage(view({ path: '/methodology', at: clock, userAgent: 'axios/1.6.2' }), {
+    path: '/methodology',
+    ms: 9_000,
+    scroll: 10,
+    clicks: [],
+  });
+  const skipped = createAnalytics({ selfHeader: () => 'monitor-secret' });
+  skipped.engage(view({ selfHeader: 'monitor-secret' }), { path: '/methodology', ms: 1000, scroll: 10, clicks: [] });
+  assert.equal(skipped.report(1).engagement.pages['/methodology'], undefined);
+
+  const report = counter.report(1, clock);
+  const page = report.engagement.pages['/methodology'];
+  assert.ok(page);
+  assert.equal(page.samples, 2);
+  assert.equal(page.sumMs, 52_000);
+  assert.equal(page.avgMs, 26_000);
+  assert.equal(page.medianMs, 12_500);
+  assert.equal(page.scroll.d75, 1);
+  assert.equal(page.scroll.d100, 1);
+  assert.equal(page.scroll.reached75, 2);
+  assert.equal(page.scroll.reached100, 1);
+  assert.equal(page.clicks.find(row => row.id === '/about')?.count, 2);
+  assert.equal(page.clicks.find(row => row.id === 'Menu')?.kind, 'button');
+  assert.equal(page.clicks.find(row => row.id === 'xrpscan.com')?.kind, 'external');
+  assert.equal(report.series[0]?.engagement['/methodology']?.samples, 2);
+  assert.equal(report.totals.views, 1);
+  const raw = JSON.stringify(report);
+  assert.equal(raw.includes('198.51.100.20'), false);
+  assert.equal(raw.includes('Chrome/120'), false);
+});
+
+test('engagement survives a restart and older files without engagement still load', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-engage-'));
+  const counter = createAnalytics({ dir, persist: true, now: () => new Date('2026-12-04T12:00:00Z') });
+  counter.engage(view({ at: new Date('2026-12-04T12:00:00Z') }), {
+    path: '/methodology?utm=secret-token',
+    ms: 8_000,
+    scroll: 50,
+    clicks: [{ kind: 'internal', key: '/about', n: 1 }],
+  });
+  counter.flush();
+  const text = fs.readFileSync(path.join(dir, 'analytics.json'), 'utf8');
+  assert.equal(text.includes('secret-token'), false);
+  assert.equal(text.includes('198.51.100.20'), false);
+  const again = createAnalytics({ dir, persist: true, now: () => new Date('2026-12-04T13:00:00Z') });
+  assert.equal(again.report(1).engagement.pages['/methodology']?.samples, 1);
+  assert.equal(again.report(1).engagement.pages['/methodology']?.scroll.d50, 1);
+
+  const oldDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-engage-old-'));
+  fs.writeFileSync(path.join(oldDir, 'analytics.json'), JSON.stringify({
+    version: 1,
+    days: { '2026-12-04': { views: 4, paths: { '/about': 4 }, referrers: { direct: 4 }, locales: { en: 4 } } },
+  }));
+  const loaded = createAnalytics({ dir: oldDir, persist: true, now: () => new Date('2026-12-04T12:00:00Z') });
+  assert.equal(loaded.report(1).totals.views, 4);
+  assert.deepEqual(loaded.report(1).engagement.pages, {});
+});
+
+test('POST /internal/beacon records engagement without adding a second view', async () => {
+  const previousToken = process.env.ANALYTICS_TOKEN;
+  const previousSelf = process.env.ANALYTICS_SELF_HEADER;
+  process.env.ANALYTICS_TOKEN = 'weekly-report-token';
+  process.env.ANALYTICS_SELF_HEADER = 'monitor-secret';
+  resetAnalyticsForTests();
+  const server = http.createServer(app);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
+  const port = (server.address() as AddressInfo).port;
+  const origin = `http://127.0.0.1:${port}`;
+  const headers = {
+    'content-type': 'text/plain',
+    'user-agent': CHROME,
+    'accept-language': 'en-US,en;q=0.9',
+    'sec-fetch-site': 'same-origin',
+    'fly-client-ip': '198.51.100.20',
+  };
+  const post = (body: unknown, extra: Record<string, string> = {}) => fetch(origin + '/internal/beacon', {
+    method: 'POST',
+    headers: { ...headers, ...extra },
+    body: JSON.stringify(body),
+  });
+  try {
+    const home = await fetch(origin + '/methodology', { headers: { 'user-agent': CHROME, 'accept-language': 'en-US' } });
+    const html = await home.text();
+    assert.match(html, /pagehide/);
+    assert.equal(html.includes('localStorage'), false);
+    assert.equal((await post({ p: '/methodology', r: '' })).status, 204);
+    assert.equal((await post({ p: '/methodology', e: 1, ms: 15000, s: 75, c: [['i', '/about', 1], ['b', 'Menu', 1], ['e', 'xrpscan.com', 1]] })).status, 204);
+    assert.equal((await post({ p: '/about', r: '', src: 'bsky', post: 'exp-06' })).status, 204);
+    assert.equal((await post({ p: '/faq', r: '', src: 'tiktok', post: 'nope!' })).status, 204);
+    assert.equal((await post({ p: '/methodology', e: 1, ms: 15000, s: 75, c: [['b', 'typed secret', 1]] }, { 'sec-fetch-site': 'cross-site' })).status, 204);
+    assert.equal((await post({ p: '/about', e: 1, ms: 4000, s: 10, c: [] }, { 'x-rw-self': 'monitor-secret' })).status, 204);
+    assert.equal((await post({ p: '/terms', e: 1, ms: 4000, s: 10, c: [] }, { 'user-agent': 'axios/1.6.2' })).status, 204);
+    const ok = await fetch(origin + '/internal/analytics?days=1', { headers: { authorization: 'Bearer weekly-report-token' } });
+    const body = await ok.json() as {
+      totals: { views: number };
+      engagement: { pages: Record<string, { samples: number; avgMs: number | null; medianMs: number | null; scroll: { d75: number }; clicks: Array<{ id: string; kind: string; count: number }> }> };
+      campaigns: { bySrc: Record<string, number>; bySrcPost: Record<string, number> };
+    };
+    assert.equal(body.totals.views, 3);
+    assert.equal(body.campaigns.bySrc.bsky, 1);
+    assert.equal(body.campaigns.bySrc.other, 1);
+    assert.equal(body.campaigns.bySrcPost['bsky:exp-06'], 1);
+    assert.equal(body.campaigns.bySrcPost['other:nope!'], undefined);
+    const page = body.engagement.pages['/methodology'];
+    assert.ok(page);
+    assert.equal(page.samples, 1);
+    assert.equal(page.avgMs, 15000);
+    assert.equal(page.scroll.d75, 1);
+    assert.equal(page.clicks.some(row => row.id === '/about' && row.kind === 'internal'), true);
+    assert.equal(page.clicks.some(row => row.id === 'Menu' && row.kind === 'button'), true);
+    assert.equal(page.clicks.some(row => row.id === 'xrpscan.com' && row.kind === 'external'), true);
+    assert.equal(body.engagement.pages['/about'], undefined);
+    assert.equal(body.engagement.pages['/terms'], undefined);
+    const encoded = JSON.stringify(body);
+    assert.equal(encoded.includes('typed secret'), false);
+    assert.equal(encoded.includes('198.51.100'), false);
+  } finally {
+    if (previousToken == null) delete process.env.ANALYTICS_TOKEN;
+    else process.env.ANALYTICS_TOKEN = previousToken;
+    if (previousSelf == null) delete process.env.ANALYTICS_SELF_HEADER;
+    else process.env.ANALYTICS_SELF_HEADER = previousSelf;
     resetAnalyticsForTests();
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
