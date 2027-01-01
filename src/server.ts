@@ -36,7 +36,7 @@ import { ATTESTATION_CHECKED, ATTESTATION_DISCLAIMER, COVERAGE_RULE, NEXT_REPORT
 import { CORRECTIONS_PATH, correctionsNewestFirst } from './content/corrections.js';
 import { CALENDAR_API_PATH, CALENDAR_DESCRIPTION, CALENDAR_H1, CALENDAR_ICS_PATH, CALENDAR_PATH, CALENDAR_TITLE, calendarBodyHtml, calendarData, calendarIcs, registryOnlyTableHtml } from './content/attestation-calendar.js';
 import { ETH_TOKENS, ethTokenById, readEthereumLedger, ethereumEndpoints, type EthReading } from './ledgers/ethereum.js';
-import { KINESIS_TOKENS, kinesisSupplyText, kinesisTokenById, readKinesisLedger, type KinesisReading } from './ledgers/kinesis.js';
+import { KINESIS_TOKENS, emptyKinesisReading, kinesisSupplyText, kinesisTokenById, readKinesisLedger, type KinesisReading } from './ledgers/kinesis.js';
 import { feedText, readKinesisReserveFeeds, readPaxgyFeed, type ReserveFeedReading } from './ledgers/reserve-feeds.js';
 import { currentReportSlug, reportPath } from './content/issuer-report-archive.js';
 import { evidenceFor } from './content/evidence-details.js';
@@ -118,6 +118,15 @@ let snap: Snapshot | null = null;
 let chainReadings: ChainReading[] = [];
 let ethReadings: EthReading[] = [];
 let kinesisReadings: KinesisReading[] = [];
+/** Known Kinesis ids stay listed before the background read. A missing figure is Not measured, never 0. */
+function kinesisReadingOrEmpty(id: string): KinesisReading | undefined {
+  const token = kinesisTokenById(id);
+  if (!token) return undefined;
+  return kinesisReadings.find(row => row.id === token.id) ?? emptyKinesisReading(token);
+}
+function kinesisPublicRows(): KinesisReading[] {
+  return KINESIS_TOKENS.map(token => kinesisReadingOrEmpty(token.id)!);
+}
 let reserveFeeds: ReserveFeedReading[] = [];
 const ETH_REFRESH_MS = Math.max(60, Number(process.env.ETHEREUM_REFRESH_SEC) || 600) * 1000;
 async function refreshEthereum(): Promise<void> {
@@ -2521,6 +2530,8 @@ function mcpContext(): McpContext {
     tokenReading: (id: string) => {
       const eth = ethTokenById(id);
       if (eth) return publicEth(eth, ethReadings.find(row => row.id === eth.id));
+      const kinesis = kinesisReadingOrEmpty(id);
+      if (kinesis) return kinesis;
       const chain = chainReadings.find(row => row.id === id);
       if (chain) return publicChain(chain);
       const token = snap?.tokens.find(row => row.id === id);
@@ -4159,14 +4170,14 @@ app.get('/api/tokens', (q, r) => {
     return;
   }
   if (which === 'kinesis') {
-    r.json({ ledger: 'kinesis', note: 'Kinesis operates these endpoints. Circulation is not added to any other ledger.', tokens: kinesisReadings });
+    r.json({ ledger: 'kinesis', note: 'Kinesis operates these endpoints. Circulation is not added to any other ledger. A missing reading is Not measured.', tokens: kinesisPublicRows() });
     return;
   }
   if (which === 'solana' || which === 'stellar' || which === 'all') {
     const extra = chainReadings.filter(row => which === 'all' || row.ledger === which).map(row => publicChain(row));
     const xrpl = which === 'all' && snap ? publicSnap(snap).tokens : [];
     const eth = which === 'all' ? ETH_TOKENS.map(token => publicEth(token, ethReadings.find(row => row.id === token.id))) : [];
-    const kinesis = which === 'all' ? kinesisReadings : [];
+    const kinesis = which === 'all' ? kinesisPublicRows() : [];
     const parts = separateLedgers([ledgerMarket('xrpl'), ledgerMarket('solana'), ledgerMarket('stellar')]);
     const marketActivity = which === 'all'
       ? { ...Object.fromEntries(parts.map(row => [row.ledger, row])), ethereum: ethereumVolumeMarket() }
@@ -4189,7 +4200,7 @@ app.get('/api/daily-history/:tokenId', (q, r) => {
   });
 });
 app.get('/api/tokens/:id', (q, r) => {
-  const kinesis = kinesisReadings.find(row => row.id === q.params.id);
+  const kinesis = kinesisReadingOrEmpty(String(q.params.id));
   if (kinesis) return void r.json(kinesis);
   const eth = ethTokenById(String(q.params.id));
   if (eth) return void r.json(publicEth(eth, ethReadings.find(row => row.id === eth.id)));

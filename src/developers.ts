@@ -79,8 +79,8 @@ ${vaultRows}
 <p>OpenAPI 3.1: <a href="/openapi.json">${esc(u)}/openapi.json</a> · MCP: <code>${esc(u)}/mcp</code> · Snapshot signing key: <a href="${SNAPSHOT_KEY_PATH}">${esc(u)}${SNAPSHOT_KEY_PATH}</a> · Full text for AI crawlers: <a href="/llms-full.txt">/llms-full.txt</a></p>
 <h2 id="commodity">Commodity token readings</h2>
 <div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>What it returns</th></tr></thead><tbody>
-${row('GET', '/api/tokens', 'XRPL readings; ?ledger=solana, stellar, ethereum or all. Volumes are per ledger, never added together', '/api/tokens')}
-${row('GET', '/api/tokens/{id}', 'One token reading', '/api/tokens/solana-paxg')}
+${row('GET', '/api/tokens', 'XRPL readings; ?ledger=solana, stellar, ethereum, kinesis or all. Volumes are per ledger, never added together. A missing reading is Not measured.', '/api/tokens')}
+${row('GET', '/api/tokens/{id}', 'One token reading. A known id is not 404 before the reading loads; a missing figure is Not measured.', '/api/tokens/solana-paxg')}
 ${row('GET', '/api/attestations', 'Issuer report registry: reserve date, signed date, engagement, firm, PDF SHA-256, next report expected by, report coverage per network', '/api/attestations')}
 ${row('GET', '/api/genius-act', 'GENIUS Act v1 baseline matrix for eight U.S. issuers. PDF figures only. On-chain supply is Not measured.', '/api/genius-act')}
 ${row('GET', '/api/genius-act/{issuerId}', 'One GENIUS Act issuer row, keyed by legal entity and contract', '/api/genius-act/usdc')}
